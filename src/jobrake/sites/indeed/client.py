@@ -2,8 +2,8 @@
 
 API_URL = "https://apis.indeed.com/graphql"
 
-# Taken from jobspy
-# Indeed ships this public key in its iOS app, if changed, 401/403 results will be returned.
+# Indeed ships this public key in its iOS app, taken from jobspy.
+# If changed, 401/403 results will be returned.
 INDEED_APP_KEY = "REDACTED"
 
 API_HEADERS = {
