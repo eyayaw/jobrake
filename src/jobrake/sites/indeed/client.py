@@ -2,9 +2,8 @@
 
 API_URL = "https://apis.indeed.com/graphql"
 
-# Indeed ships this public key in its iOS app. It is taken from JobSpy
-# (https://github.com/speedyapply/JobSpy, checked 2026-11-14).
-# The API answers another key with HTTP 401 or 403.
+# Public key from Indeed's iOS app, taken from JobSpy (https://github.com/speedyapply/JobSpy).
+# The API rejects other keys with HTTP 401 or 403.
 INDEED_APP_KEY = "REDACTED"
 
 API_HEADERS = {
