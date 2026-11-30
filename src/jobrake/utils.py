@@ -65,56 +65,9 @@ def _style(tag: Tag) -> dict[str, str]:
 
 
 def _zero(value: str | None) -> bool:
-    """Return whether a CSS number or length is zero, such as ``0``, ``.0``, or ``0px``."""
-    number = re.fullmatch(r"(\d*\.?\d+)[a-z%]*", value or "")
+    """Return whether a CSS number or percentage is zero, such as ``0``, ``.0``, or ``0%``."""
+    number = re.fullmatch(r"(\d*\.?\d+)%?", value or "")
     return number is not None and float(number[1]) == 0
-
-
-_CSS_INHERITED = frozenset({"", "inherit", "unset", "revert", "revert-layer"})
-_RELATIVE_FONT = re.compile(r"[\d.]+\s*(?:em|%)")
-
-
-def _child_hidden_state(
-    style: dict[str, str], *, vis_hidden: bool, zero_font: bool
-) -> tuple[bool, bool]:
-    vis = style.get("visibility", "")
-    if vis in ("hidden", "collapse"):
-        child_vis = True
-    elif vis in ("visible", "initial"):
-        child_vis = False
-    else:
-        child_vis = vis_hidden
-    size = style.get("font-size", "")
-    if size in _CSS_INHERITED:
-        child_font = zero_font
-    else:
-        child_font = _zero(size) or (zero_font and bool(_RELATIVE_FONT.fullmatch(size)))
-    return child_vis, child_font
-
-
-def _strip_hidden(soup: BeautifulSoup) -> None:
-    """Remove script/style elements and text hidden by HTML attributes or inline CSS."""
-    stack: list[tuple[Tag, bool, bool]] = [(soup, False, False)]
-    while stack:
-        node, vis_hidden, zero_font = stack.pop()
-        for child in list(node.children):
-            if not isinstance(child, Tag) and (vis_hidden or zero_font):
-                child.extract()
-                continue
-            if not isinstance(child, Tag):
-                continue
-            style = _style(child)
-            if (
-                child.name in ("style", "script")
-                or child.has_attr("hidden")
-                or style.get("display") == "none"
-                or _zero(style.get("opacity"))
-            ):
-                child.decompose()
-                continue
-            stack.append(
-                (child, *_child_hidden_state(style, vis_hidden=vis_hidden, zero_font=zero_font))
-            )
 
 
 def html_text(html: str) -> str:
@@ -122,13 +75,24 @@ def html_text(html: str) -> str:
     Extract the text a reader sees from an HTML fragment.
 
     Block tags become line breaks. Inline tags join without spaces. Style and script bodies,
-    elements hidden by the ``hidden`` attribute or an inline style, invisible characters, and empty
-    lines are omitted. A stylesheet's classes are not resolved, so an element they hide stays.
+    elements hidden by the ``hidden`` attribute or by an inline ``display: none`` or zero
+    ``opacity``, invisible characters, and empty lines are omitted. No other inline property is
+    read and a stylesheet's classes are not resolved, so text hidden another way stays.
     """
     if not html:
         return ""
     soup = BeautifulSoup(html, "html.parser")
-    _strip_hidden(soup)
+    for tag in soup.find_all(True):
+        if tag.decomposed:  # inside an element removed earlier in this loop
+            continue
+        style = _style(tag)
+        if (
+            tag.name in ("style", "script")
+            or tag.has_attr("hidden")
+            or style.get("display") == "none"
+            or _zero(style.get("opacity"))
+        ):
+            tag.decompose()
     for tag in soup.find_all(_BLOCK_TAGS):
         tag.insert_before("\n")
         tag.insert_after("\n")

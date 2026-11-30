@@ -23,6 +23,8 @@
   of raw module keys, and Indeed's `--company-ids` help and errors refer to "employer key".
 - The warning at Indeed's and LinkedIn's result cap now advises splitting the search by place or by
   posting age.
+- Extracted `description` text now strips only `hidden`, inline `display: none`, and zero
+  `opacity` elements, instead of also stripping inline `visibility: hidden` and `font-size: 0`.
 
 ### Fixed
 
@@ -30,8 +32,6 @@
   accepting them.
 - When no home directory can be resolved, the default cache is disabled with a warning instead of
   crashing.
-- Extracted `description` text no longer leaks hidden inline-styled content (including inherited
-  `visibility` and `font-size` rules, hidden descendants, and split overrides).
 - Missing positional arguments on `postings` / lookup functions no longer append `"It takes no
   options"` to the `TypeError` message.
 
