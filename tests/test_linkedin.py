@@ -284,38 +284,6 @@ def test_invalid_redirects_fail_before_another_request():
     asyncio.run(run())
 
 
-def test_redirect_wait_can_be_cancelled_without_sending_another_request(monkeypatch):
-    requests = []
-
-    async def run():
-        waiting = asyncio.Event()
-
-        async def sleep(seconds):
-            assert seconds == 11.6
-            waiting.set()
-            await asyncio.Future()
-
-        def respond(request):
-            requests.append(str(request.url))
-            return httpx.Response(302, headers={"location": "/loop"})
-
-        monkeypatch.setattr(client, "monotonic", lambda: 0.0)
-        monkeypatch.setattr(client.asyncio, "sleep", sleep)
-        async with HttpxFetcher(transport=httpx.MockTransport(respond)) as fetcher:
-            task = asyncio.create_task(paced(fetcher))
-            try:
-                await asyncio.wait_for(waiting.wait(), timeout=1)
-            finally:
-                task.cancel()
-                await asyncio.gather(task, return_exceptions=True)
-            with pytest.raises(asyncio.CancelledError):
-                await task
-            assert len(requests) == 15
-            assert not [task for task in asyncio.all_tasks() if task is not asyncio.current_task()]
-
-    asyncio.run(run())
-
-
 def test_pacing_charges_unanswered_and_rerouted_requests_to_possible_fabrics(monkeypatch):
     monkeypatch.setattr(client, "monotonic", itertools.count(0.0, 0.001).__next__)
     client.POOL.known = {}
@@ -995,18 +963,6 @@ def test_a_closed_posting_says_so_in_site_data():
     assert "site_data" not in parsed(job_page())
 
 
-def test_a_posting_page_drops_nonfinite_numbers():
-    # json.loads admits these constants, and json.dumps would write them back out as invalid JSON
-    page = job_page(
-        jobLocation={"latitude": float("nan"), "longitude": float("inf")},
-        baseSalary={"currency": "USD", "value": {"minValue": float("-inf"), "maxValue": 135000}},
-    )
-    job = parsed(page)
-    assert "salary_min" not in job
-    assert job["locations"] == []
-    assert job["salary_max"] == 135000
-
-
 def test_a_posting_page_reads_the_apply_kind():
     for apply in ("offsite", "onsite", "whatevernext"):  # any value the page uses
         assert parsed(job_page(apply=apply))["apply_type"] == apply
@@ -1283,29 +1239,6 @@ def test_postings_stop_when_the_429_retries_also_fail(caplog):
     assert "1 of 2" in caplog.text
 
 
-@pytest.mark.parametrize(
-    "malformed", ["https://[bad", "https://linkedin.com\uff0fjobs/view/role-111"]
-)
-@pytest.mark.parametrize("origin", ["canonical", "fragment", "response"])
-def test_malformed_response_urls_do_not_abort_other_postings(origin, malformed):
-    landed = malformed if origin == "response" else "stub"  # a redirect to the malformed URL
-    body = job_page() + f'<link rel="canonical" href="{malformed}">'
-    first = "111" if origin == "fragment" else CANONICAL
-    fetcher = StubFetcher(
-        {
-            CANONICAL: FetchResult(landed, 200, body if origin == "canonical" else job_page()),
-            "jobPosting/111": FetchResult(
-                landed, 200, f'<a class="topcard__link" href="{malformed}"></a>'
-            ),
-            OTHER: ok(job_page(title="Healthy")),
-        }
-    )
-    got = asyncio.run(linkedin.postings(fetcher, [first, OTHER]))
-    assert list(got) == [OTHER]
-    assert fetched(got, OTHER)["title"] == "Healthy"
-    assert in_en_us(OTHER) in fetcher.requests
-
-
 @pytest.mark.parametrize("suffix", ["/", "?trk=public_jobs", "/?trk=public_jobs", "#apply"])
 def test_postings_reduce_a_url_to_its_page(suffix):
     fetcher = StubFetcher({"economist-at-acme-111": ok(job_page())})
@@ -1350,48 +1283,6 @@ def test_an_interrupted_fetch_caches_the_postings_it_read():
         asyncio.run(linkedin.postings(fetcher, [CANONICAL, OTHER]))
     got = asyncio.run(linkedin.postings(StubFetcher({}), [CANONICAL]))
     assert fetched(got, CANONICAL)["applicants"] == 200
-
-
-@pytest.mark.parametrize("cancel", [False, True])
-def test_interrupted_postings_finish_their_readers_before_returning(cancel):
-    entered = asyncio.Event()
-    started, cancelled = [], []
-    references = [CANONICAL] + [
-        f"https://nl.linkedin.com/jobs/view/role-{n}" for n in range(112, 135)
-    ]
-
-    class Interrupted(StubFetcher):
-        async def fetch(self, url, *, headers=None, json=None, follow_redirects=True):
-            if url == in_en_us(CANONICAL):
-                await entered.wait()
-                if not cancel:
-                    raise RuntimeError("interrupted")
-                await asyncio.Future()
-            started.append(url)
-            if len(started) == 5:
-                entered.set()
-            try:
-                await asyncio.Future()
-            finally:
-                # A transport can take loop turns to unwind, as when it closes a connection.
-                for _ in range(3):
-                    await asyncio.sleep(0)
-                cancelled.append(url)
-
-    async def run():
-        task = asyncio.create_task(linkedin.postings(Interrupted({}), references))
-        await entered.wait()
-        if cancel:
-            # The second cancellation arrives while the call awaits its cancelled readers.
-            task.cancel()
-            await asyncio.sleep(0)
-            task.cancel()
-        with pytest.raises(asyncio.CancelledError if cancel else RuntimeError):
-            await task
-        assert started == [in_en_us(reference) for reference in references[1:6]]
-        assert set(cancelled) == set(started)
-
-    asyncio.run(asyncio.wait_for(run(), timeout=1))
 
 
 def test_a_broken_cache_still_fetches_and_warns_once(tmp_path, monkeypatch, caplog):

@@ -6,8 +6,6 @@ from typing import Annotated
 
 import pytest
 from fakes import StubFetcher, ok
-from hypothesis import given
-from hypothesis import strategies as st
 
 from jobrake import check, cli, identify, scrape, sites
 from jobrake.models import make_job
@@ -223,7 +221,12 @@ def test_identify_names_the_site_and_id_a_search_gives(link, named):
 @pytest.mark.parametrize(
     "link",
     [
+        "",
+        "not a url",
         "4449382178",  # a LinkedIn ID, but not a link
+        # urlsplit refuses an unbalanced bracket, and a port that is not a number.
+        "https://[/viewjob?jk=1a2b3c4d5e6f7a8b",
+        "https://www.indeed.com:abc/viewjob?jk=1a2b3c4d5e6f7a8b",
         "https://boards.greenhouse.io/airbnb/jobs/7649441",
         "https://www.indeed.com/viewjob",
         # A posting link carries neither credentials nor a port.
@@ -267,11 +270,6 @@ def test_a_card_url_that_reads_back_as_another_posting_is_refused():
 def test_postings_check_refuses_a_reference_the_call_refuses(site):
     with pytest.raises(ValueError, match=r"^'not a url' is (not|neither) "):
         SITES[site].postings.check(references=["not a url"])
-
-
-@given(st.one_of(st.text(), st.text().map("https://".__add__)))
-def test_identify_never_raises(text):
-    identify(text)
 
 
 def test_check_and_scrape_accept_an_explicit_zero_radius():

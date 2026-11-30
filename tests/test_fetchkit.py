@@ -6,8 +6,6 @@ import math
 
 import httpx
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
 
 from jobrake.fetchkit import FetchResult, HttpxFetcher
 
@@ -109,7 +107,7 @@ def test_httpx_fetcher_lets_cancellation_propagate():
         run_with(cancel, "https://example.test")
 
 
-@given(timeout=st.floats(max_value=0) | st.sampled_from([math.nan, math.inf]))
+@pytest.mark.parametrize("timeout", [0, -1.0, math.nan, math.inf, -math.inf])
 def test_httpx_fetcher_rejects_a_timeout_not_positive_or_not_finite(timeout):
     with pytest.raises(ValueError, match="timeout must be finite"):
         HttpxFetcher(timeout=timeout)

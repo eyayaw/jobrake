@@ -1,8 +1,6 @@
 """Tests for the text/date helpers."""
 
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
 
 from jobrake.utils import epoch_ms_to_iso, html_text
 
@@ -78,18 +76,14 @@ def test_html_text_keeps_styled_text_a_reader_sees(shown):
     assert html_text(shown) == "x"
 
 
-@given(
-    st.text(alphabet="ab \u0645\u0646\u200c\u200d\u200e\u200f"),
-    st.lists(st.tuples(st.integers(min_value=0), st.sampled_from(_INVISIBLE_CHARACTERS))),
+@pytest.mark.parametrize(
+    "character", _INVISIBLE_CHARACTERS, ids=lambda character: f"U+{ord(character):04X}"
 )
-def test_html_text_drops_invisible_characters_and_keeps_joiners(text, inserts):
-    # ZWNJ, ZWJ, LRM, and RLM in the alphabet carry meaning in Persian, Arabic, and Indic text,
-    # so they survive while every inserted character goes.
-    spliced = text
-    for position, character in inserts:
-        index = position % (len(spliced) + 1)
-        spliced = spliced[:index] + character + spliced[index:]
-    assert html_text(spliced) == " ".join(text.split())
+def test_html_text_drops_invisible_characters_and_keeps_joiners(character):
+    # ZWNJ, ZWJ, LRM, and RLM carry meaning in Persian, Arabic, and Indic text, so they stay.
+    # The invisible character goes wherever it sits, here between every two characters.
+    text = "\u0645\u200c\u0646 a\u200db \u200e\u200f"
+    assert html_text(character.join(text)) == text
 
 
 def test_epoch_ms_to_iso_drops_with_a_warning_what_cannot_be_milliseconds(caplog):

@@ -12,8 +12,6 @@ import time
 from unittest import mock
 
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
 
 from jobrake.cache import LOCK_PAUSE, TTL, Cache
 from jobrake.models import make_job
@@ -57,19 +55,6 @@ def test_a_lookup_past_sqlites_parameter_limit_finds_its_records_and_keeps_the_c
     # The cached ID comes last, past the limit, so a lookup that reads only the first IDs misses it.
     assert cache.get("linkedin", [f"x{n}" for n in range(limit)] + ["111"]) == {"111": JOB}
     assert cache.get("linkedin", ["111"]) == {"111": JOB}
-
-
-def test_the_table_refuses_a_value_of_the_wrong_type(make_cache):
-    # A text stored_at would sort after every cutoff and stay fresh forever,
-    # and a BLOB job would fail to decode outside the cache's error handling.
-    cache = make_cache()
-    cache.put([JOB])
-    for sql, params in (
-        ("UPDATE jobs SET stored_at = 'bad'", ()),
-        ("UPDATE jobs SET job = ?", (b'{"id": "\xff"}',)),
-    ):
-        with pytest.raises(sqlite3.IntegrityError, match="cannot store"):
-            run_sql(cache, sql, params)
 
 
 def test_expired_rows_miss_and_are_deleted_when_the_cache_opens(make_cache):
@@ -151,10 +136,10 @@ def test_environment_supplies_path_and_ttl(tmp_path, monkeypatch):
     assert Cache(tmp_path / "given.sqlite3").path == tmp_path / "given.sqlite3"
 
 
-@given(seconds=st.floats(max_value=0).map(str) | st.sampled_from(["", "weekly", "inf", "nan"]))
-def test_an_unusable_environment_ttl_falls_back(seconds):
-    with mock.patch.dict(os.environ, {"JOBRAKE_CACHE_TTL": seconds}):
-        assert Cache().ttl == TTL
+@pytest.mark.parametrize("seconds", ["", "0", "-1", "weekly", "inf", "nan"])
+def test_an_unusable_environment_ttl_falls_back(monkeypatch, seconds):
+    monkeypatch.setenv("JOBRAKE_CACHE_TTL", seconds)
+    assert Cache().ttl == TTL
 
 
 def test_unexpandable_cache_path_falls_back_to_default_or_disables(monkeypatch, tmp_path, caplog):

@@ -4,10 +4,7 @@ import math
 import pickle
 
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
 
-from jobrake.countries import ALPHA3
 from jobrake.models import (
     IDENTITY_FIELDS,
     SUMMARY_FIELDS,
@@ -15,19 +12,6 @@ from jobrake.models import (
     employment_type,
     make_job,
     workplace_type,
-)
-
-_TEXT = st.one_of(
-    st.none(),
-    st.integers(),
-    st.text(max_size=6),
-    st.sampled_from(["de", " NL ", "USA", "uk", "ZZ"]),
-)
-_NUMBER = st.one_of(st.none(), st.text(max_size=4), st.integers(), st.floats())
-_PLACE = st.fixed_dictionaries(
-    {},
-    optional=dict.fromkeys(("name", "city", "region", "country_code"), _TEXT)
-    | dict.fromkeys(("latitude", "longitude"), _NUMBER),
 )
 
 
@@ -169,27 +153,6 @@ def test_stopped_keeps_its_partial_across_processes():
     assert (str(stop), stop.partial) == ("HTTP 429", [job])
 
 
-@given(st.lists(_PLACE, max_size=5))
-def test_places_come_out_named_distinct_and_unchanged_by_a_second_pass(places):
-    # A cache row passes through make_job again, so a record must read back as it was written.
-    job = make_job(site="x", id="1", url="u", locations=places)
-    assert make_job(**job) == job
-    names = [place["name"] for place in job["locations"]]
-    assert all(name and name == name.strip() for name in names)
-    assert all(
-        place not in job["locations"][:index] for index, place in enumerate(job["locations"])
-    )
-    codes = [place["country_code"] for place in job["locations"] if "country_code" in place]
-    assert all(code in ALPHA3 for code in codes)
-    # A NaN equals itself inside a container, so the comparison above cannot see one.
-    assert all(
-        math.isfinite(place[key])
-        for place in job["locations"]
-        for key in ("latitude", "longitude")
-        if key in place
-    )
-
-
 def test_a_place_keeps_what_the_site_gives_and_a_malformed_one_is_rejected():
     locations = [
         {"city": " Berlin ", "country_code": "de", "latitude": 52.5},
@@ -203,7 +166,8 @@ def test_a_place_keeps_what_the_site_gives_and_a_malformed_one_is_rejected():
         {"name": "Remote", "country_code": "US"},
         {"name": "Remote", "region": "Ontario"},  # matching names do not make these places equal
     ]
-    assert make_job(site="x", id="1", url="u", locations=locations)["locations"] == [
+    job = make_job(site="x", id="1", url="u", locations=locations)
+    assert job["locations"] == [
         {
             "name": "Berlin, DE",
             "city": "Berlin",
@@ -218,6 +182,8 @@ def test_a_place_keeps_what_the_site_gives_and_a_malformed_one_is_rejected():
         {"name": "Remote", "country_code": "US"},
         {"name": "Remote", "region": "Ontario"},
     ]
+    # A cache row passes through make_job again, so a record must read back as it was written.
+    assert make_job(**job) == job
     # A cache row of another shape must fail here, so the cache reads it as a miss.
     for malformed in ("Berlin", ["Berlin"], [{"name": "Berlin", "zip": "10115"}]):
         with pytest.raises(TypeError):

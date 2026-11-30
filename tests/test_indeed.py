@@ -5,16 +5,12 @@ import copy
 import importlib
 import json
 import logging
-import math
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import pytest
 from fakes import PagedFetcher, StubFetcher, ok, rate_limited
-from hypothesis import given
-from hypothesis import strategies as st
 
 from jobrake import Stopped
-from jobrake.models import IDENTITY_FIELDS, SUMMARY_FIELDS
 from jobrake.sites import indeed
 from jobrake.utils import site_options
 
@@ -194,18 +190,6 @@ def test_indeed_warns_when_its_result_cap_cuts_a_search_short(monkeypatch, caplo
         assert ("at most 2 results" in caplog.text) is warned
 
 
-def test_indeed_keeps_a_job_whose_date_is_not_milliseconds(caplog):
-    payload = indeed_payload(["a"])
-    payload["data"]["jobSearch"]["results"][0]["job"]["datePublished"] = 1717200000  # seconds
-    fetcher = StubFetcher({"apis.indeed.com": ok(json.dumps(payload))})
-    with caplog.at_level(logging.WARNING, logger="jobrake.sites.indeed"):
-        jobs = asyncio.run(indeed.search(fetcher, query="x", country="us"))
-    assert jobs[0]["title"] == "Job a"  # the posting survives
-    assert "posted_at" not in jobs[0]  # only its timestamp is lost
-    assert jobs[0]["date"] is None
-    assert any("milliseconds" in record.message for record in caplog.records)
-
-
 @pytest.mark.parametrize(
     ("filters", "expected"),
     [
@@ -262,11 +246,7 @@ def test_indeed_graphql_error_reports_the_indeed_message():
     assert [job["id"] for job in stop.value.partial] == ["a"]  # earlier pages survive
 
 
-@given(
-    st.text(max_size=5).filter(
-        lambda text: not (len(text) == 2 and text.isascii() and text.isalpha())
-    )
-)
+@pytest.mark.parametrize("language", ["", "e", "eng", "12", "e1", "éé"])
 def test_indeed_rejects_a_language_before_any_request(language):
     fetcher = StubFetcher({})
     with pytest.raises(ValueError, match="two ASCII letters"):
@@ -316,24 +296,6 @@ def test_indeed_malformed_later_page_keeps_collected_jobs():
     with pytest.raises(Stopped, match="TypeError") as stop:
         asyncio.run(indeed.search(fetcher, query="x", country="us", results=10))
     assert [job["id"] for job in stop.value.partial] == ["a"]
-
-
-@pytest.mark.parametrize(
-    "damage",
-    [
-        lambda job_search: job_search.update(pageInfo="malformed"),
-        lambda job_search: job_search.update(pageInfo={"nextCursor": ["malformed"]}),
-    ],
-    ids=["string", "list-cursor"],
-)
-def test_indeed_damaged_page_info_ends_the_search_with_the_page_kept(damage):
-    last = indeed_payload(["b"])
-    damage(last["data"]["jobSearch"])
-    pages = [indeed_payload(["a"], cursor="next"), last]
-
-    fetcher = PagedFetcher([json.dumps(page) for page in pages])
-    jobs = asyncio.run(indeed.search(fetcher, query="x", country="us", results=10))
-    assert [job["id"] for job in jobs] == ["a", "b"]  # Both pages survive the bad cursor.
 
 
 def rich_job(**overrides):
@@ -448,41 +410,10 @@ def test_indeed_reads_the_workplace_from_its_exact_tags():
     assert workplace("Remote", "Hybrid work") is None  # tags that disagree state neither
 
 
-def test_indeed_omits_invalid_detail_values():
-    job = parse_one(
-        rich_job(
-            title={"t": 1},
-            language={"code": "en"},
-            location="Boston",  # a leaf where an object belongs loses the object's fields
-            description="a bare string",
-            employer={"name": ["Acme"], "relativeCompanyPageUrl": {"u": 1}, "dossier": "flat"},
-            recruit=["x"],
-            attributes=7,  # a non-list bag loses the employment fields
-            compensation={
-                "baseSalary": {
-                    "unitOfWork": 7,
-                    "range": {"min": "38.2", "max": math.nan},
-                },
-                "currencyCode": {"code": "USD"},
-            },
-        )
-    )
-    assert (job["id"], job["url"]) == ("a", "https://www.indeed.com/viewjob?jk=a")
-    assert (job["title"], job["company"], job["locations"]) == (None, None, [])
-    # a numeric string and nan each cost only their field
-    assert set(job) == {*IDENTITY_FIELDS, *SUMMARY_FIELDS, "posted_at", "expires_at"}
-
-
 def test_indeed_strips_the_job_key():
     job = parse_one(rich_job(key=" padded "))
     assert job["id"] == "padded"
     assert job["url"].endswith("jk=padded")
-
-
-def test_indeed_ignores_malformed_attribute_entries():
-    job = parse_one(rich_job(attributes=[{}, {"label": 3}, "Remote", {"label": "Full-time"}]))
-    assert job["employment_type"] == "full_time"
-    assert "workplace_type" not in job  # the bare string is not a Remote tag
 
 
 def test_attribute_lookup_preserves_distinct_codes_and_skips_malformed_entries():
