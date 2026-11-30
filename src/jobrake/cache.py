@@ -54,14 +54,9 @@ def _env_seconds(name: str, default: float) -> float:
 
 
 def _default_path() -> Path | None:
-    if override := os.environ.get("JOBRAKE_CACHE_PATH"):
-        try:
-            return Path(override).expanduser()
-        except RuntimeError:
-            logger.warning(
-                "JOBRAKE_CACHE_PATH=%r has an unknown home directory; using the default", override
-            )
     try:
+        if override := os.environ.get("JOBRAKE_CACHE_PATH"):
+            return Path(override).expanduser()
         match sys.platform:
             case "darwin":
                 base = Path.home() / "Library" / "Caches"
@@ -70,7 +65,10 @@ def _default_path() -> Path | None:
             case _:
                 base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     except RuntimeError:
-        logger.warning("cannot determine home directory for default cache path; cache disabled")
+        logger.warning(
+            "cannot determine the home directory for the cache path; cache disabled. "
+            "Set JOBRAKE_CACHE_PATH to an absolute path"
+        )
         return None
     return base / "jobrake" / "jobrake.sqlite3"
 

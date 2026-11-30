@@ -30,8 +30,8 @@
 
 - AcademicTransfer now skips vacancies with non-integer string `external_id` values instead of
   accepting them.
-- When no home directory can be resolved, the default cache is disabled with a warning instead of
-  crashing.
+- When no home directory can be resolved for the cache path, the cache is disabled with a warning
+  instead of crashing.
 - Missing positional arguments on `postings` / lookup functions no longer append `"It takes no
   options"` to the `TypeError` message.
 

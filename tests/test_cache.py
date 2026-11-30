@@ -142,21 +142,15 @@ def test_an_unusable_environment_ttl_falls_back(monkeypatch, seconds):
     assert Cache().ttl == TTL
 
 
-def test_unexpandable_cache_path_falls_back_to_default_or_disables(monkeypatch, tmp_path, caplog):
+def test_an_unexpandable_cache_path_disables_the_cache(monkeypatch, tmp_path, caplog):
+    # A default path is available, and the cache must not move there from the path the user set.
     monkeypatch.setenv("JOBRAKE_CACHE_PATH", "~nonexistent_user_xyz/jobrake.sqlite3")
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     monkeypatch.setattr("jobrake.cache.sys.platform", "linux")
-    fallback = Cache()
-    assert fallback.path == tmp_path / "jobrake" / "jobrake.sqlite3"
-    assert "unknown home directory" in caplog.text
-
-    caplog.clear()
-    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
-    monkeypatch.setattr("jobrake.cache.Path.home", mock.Mock(side_effect=RuntimeError("no home")))
-    disabled = Cache()
-    assert disabled.path is None
-    assert disabled.get("linkedin", ["111"]) == {}
-    assert "cache disabled" in caplog.text
+    cache = Cache()
+    assert cache.path is None
+    assert cache.get("linkedin", ["111"]) == {}
+    assert "cache disabled. Set JOBRAKE_CACHE_PATH to an absolute path" in caplog.text
 
 
 def test_unset_home_disables_default_cache_instead_of_crashing(monkeypatch, caplog):
