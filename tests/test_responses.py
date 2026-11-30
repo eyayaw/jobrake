@@ -33,7 +33,6 @@ UNREADABLE = r"^acme sent a response this version cannot read \("
         ),
         (ok("not JSON"), {}, UNREADABLE + "JSONDecodeError"),
         (ok("\n<!DOCTYPE html><title>Maintenance</title>"), {}, "^acme sent a web page where"),
-        (ok("[" + "9" * 5000 + "]"), {}, UNREADABLE + "ValueError"),
         (ok("[]"), {}, UNREADABLE + "TypeError"),
         (ok("{}"), {}, UNREADABLE + r"KeyError\('jobs'\)"),
         (ok('{"jobs": {}}'), {}, UNREADABLE + r"TypeError\('jobs is a dict, not a list'\)"),

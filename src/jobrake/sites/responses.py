@@ -3,7 +3,7 @@
 import json
 import logging
 import xml.etree.ElementTree as ET
-from collections.abc import AsyncGenerator, Awaitable, Callable, Set
+from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator, Set
 from contextlib import suppress
 from gettext import ngettext
 from typing import Any
@@ -15,9 +15,8 @@ from jobrake.models import JobDict, Stopped
 from jobrake.utils import finite, report_progress, site_name
 
 # What a parser raises for site data it cannot read: a missing key or index, a value of the wrong
-# type, text that does not parse, such as JSON, a number, a date, or a URL, or a value nested deeper
-# than json.loads or a recursive reader can follow.
-UNREADABLE = (TypeError, ValueError, LookupError, AttributeError, RecursionError)
+# type, or text that does not parse, such as JSON, a number, a date, or a URL.
+UNREADABLE = (TypeError, ValueError, LookupError, AttributeError)
 
 
 def failure(result: FetchResult) -> str | None:
@@ -121,6 +120,19 @@ def read_html[T](result: FetchResult, unpack: Callable[[BeautifulSoup], T], *, s
         raise _unreadable(site, error) from error
 
 
+def _typed(node: object, types: Set[str]) -> Iterator[dict[str, Any]]:
+    """Yield the JSON-LD nodes at or below ``node`` whose ``@type`` names one of ``types``."""
+    if isinstance(node, list):
+        for item in node:
+            yield from _typed(item, types)
+    elif isinstance(node, dict):
+        kind = node.get("@type")
+        kinds = kind if isinstance(kind, list) else [kind]
+        if not types.isdisjoint(k for k in kinds if isinstance(k, str)):
+            yield node
+        yield from _typed(node.get("@graph"), types)
+
+
 def json_ld(page: BeautifulSoup, types: Set[str]) -> list[dict[str, Any]]:
     """
     Return the page's JSON-LD nodes whose ``@type`` names one of ``types``, in page order.
@@ -129,22 +141,10 @@ def json_ld(page: BeautifulSoup, types: Set[str]) -> list[dict[str, Any]]:
     may be a list (JSON-LD 1.1, sections 3.5, 4.9, and 9). A script that does not parse is skipped,
     so the page's other nodes stay readable.
     """
-    # A stack, so the nodes come out in document order without recursing into the page's nesting.
-    stack: list[Any] = []
-    for script in reversed(page.find_all("script", type="application/ld+json")):
-        with suppress(ValueError, RecursionError):
-            stack.append(json.loads(script.get_text()))
-    nodes = []
-    while stack:
-        node = stack.pop()
-        if isinstance(node, list):
-            stack.extend(reversed(node))
-        elif isinstance(node, dict):
-            kind = node.get("@type")
-            kinds = kind if isinstance(kind, list) else [kind]
-            if not types.isdisjoint(k for k in kinds if isinstance(k, str)):
-                nodes.append(node)
-            stack.append(node.get("@graph"))
+    nodes: list[dict[str, Any]] = []
+    for script in page.find_all("script", type="application/ld+json"):
+        with suppress(ValueError):
+            nodes.extend(_typed(json.loads(script.get_text()), types))
     return nodes
 
 

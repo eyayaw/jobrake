@@ -9,7 +9,7 @@ from fakes import StubFetcher, ok
 from hypothesis import given
 from hypothesis import strategies as st
 
-from jobrake import Stopped, check, cli, identify, scrape, sites
+from jobrake import check, cli, identify, scrape, sites
 from jobrake.models import make_job
 from jobrake.sites import SITES
 from jobrake.sites.postings import readable_url
@@ -272,29 +272,6 @@ def test_postings_check_refuses_a_reference_the_call_refuses(site):
 @given(st.one_of(st.text(), st.text().map("https://".__add__)))
 def test_identify_never_raises(text):
     identify(text)
-
-
-@pytest.mark.parametrize("site", SITES)
-def test_an_integer_option_beyond_float_range_reaches_the_first_request(site):
-    # check accepts an integer beyond float range, so a search's own arithmetic must accept it too.
-    options = site_options(SITES[site].search)
-    boards = {
-        "cornerstone": "https://acme.csod.com/ux/ats/careersite/1/home?c=acme",
-        "workday": "https://acme.wd1.myworkdayjobs.com/External",
-    }
-    board = boards.get(site, "acme")
-    required = {"board": board, "country": "us", "location": "Seattle"}
-    needed = {name: value for name, value in required.items() if name in options}
-    for name in (name for name, option in options.items() if option.kind is int):
-        fetcher = StubFetcher({})  # every request fails
-        with pytest.raises(Stopped):
-            asyncio.run(SITES[site].search(fetcher, **needed, **{name: 10**400}))
-        assert fetcher.requests, name
-
-
-def test_check_rejects_an_integer_too_long_for_a_request_to_carry():
-    with pytest.raises(ValueError, match="radius has too many digits to send"):
-        check("linkedin", query="x", location="Seattle", radius=-(10**5000))
 
 
 def test_check_and_scrape_accept_an_explicit_zero_radius():

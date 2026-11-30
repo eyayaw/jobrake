@@ -1000,18 +1000,11 @@ def test_a_posting_page_drops_nonfinite_numbers():
     page = job_page(
         jobLocation={"latitude": float("nan"), "longitude": float("inf")},
         baseSalary={"currency": "USD", "value": {"minValue": float("-inf"), "maxValue": 135000}},
-        # an integer beyond float range drops only its own field
-        experienceRequirements={"monthsOfExperience": 10**1000},
     )
     job = parsed(page)
-    assert not {"salary_min", "experience_months"} & set(job)
+    assert "salary_min" not in job
     assert job["locations"] == []
     assert job["salary_max"] == 135000
-    # a markup salary with enough digits converts to infinity, and comma-only bounds hold no number:
-    # neither yields a field
-    huge = "9" * 400
-    assert parse(f'<div class="compensation__salary">USD {huge}/yr - USD {huge}/yr</div>') is None
-    assert parse('<div class="compensation__salary">USD ,/yr - USD ,/yr</div>') is None
 
 
 def test_a_posting_page_reads_the_apply_kind():
@@ -1027,8 +1020,6 @@ def test_applicant_count_ignores_the_prose_around_it():
         ("114 applicants", 114),
         ("Wees een van de eerste 25 sollicitanten", 25),  # the prose is localized
         ("applicants", None),
-        ("9" * 4301 + " applicants", None),  # past the digits int() reads, so not a count
-        ("9" * 400 + " applicants", None),  # past float range, which make_job refuses
     ):
         job = parsed(job_page(applicants=caption))
         assert job.get("applicants") == expected

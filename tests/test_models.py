@@ -1,6 +1,5 @@
 """Tests for the job data model."""
 
-import json
 import math
 import pickle
 
@@ -68,16 +67,10 @@ def test_site_data_keeps_the_fields_with_a_value_and_rejects_another_shape():
         "note": "",
         "rank": None,
         "open": False,
-        # Strict JSON has no infinity, so that number alone becomes None.
-        "pay": [{"type": "Bonus", "min": 1000}, {"type": "Salary", "min": float("inf")}],
-        # Python cannot write an integer past 4,300 digits as JSON.
-        "count": [10**4301],
     }
     assert make_job(site="x", id="1", url="u", site_data=fields)["site_data"] == {
         "team": "Data",
         "open": False,
-        "pay": [{"type": "Bonus", "min": 1000}, {"type": "Salary", "min": None}],
-        "count": [None],
     }
     assert "site_data" not in make_job(site="x", id="1", url="u", site_data={"team": None})
     # A cache row of another shape must fail here, so the cache reads it as a miss.
@@ -146,24 +139,6 @@ def test_a_timestamp_that_is_not_iso_8601_is_left_out_with_a_warning(caplog):
     assert "expires_at 'next spring' of u is not" in caplog.text
 
 
-def test_a_lone_surrogate_in_any_text_becomes_the_replacement_character():
-    # JSON can carry half of a surrogate pair as an escape, and UTF-8 cannot encode it.
-    half = json.loads('"Engineer \\ud83d"')
-    job = make_job(
-        site="x",
-        id="1",
-        url="u",
-        title=half,
-        locations=[{"name": half}],
-        site_data={"team": [half]},
-    )
-    assert (job["title"], job["locations"], job["site_data"]) == (
-        "Engineer \ufffd",
-        [{"name": "Engineer \ufffd"}],
-        {"team": ["Engineer \ufffd"]},
-    )
-
-
 def test_make_job_rejects_a_record_outside_job_dict():
     # A cached row from an older field set must fail here rather than reach callers.
     with pytest.raises(TypeError, match="headcount"):
@@ -176,10 +151,7 @@ def test_make_job_rejects_a_record_outside_job_dict():
         ("applicants", "200"),
         ("applicants", True),
         ("experience_months", 1.5),
-        ("experience_months", 10**400),
-        ("applicants", 10**4301),
         ("workplace_type", ["remote"]),
-        ("workplace_type", 10**4301),
         ("salary_min", math.nan),
         ("salary_max", "100000"),
         ("department", ["Data"]),

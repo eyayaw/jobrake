@@ -2,11 +2,10 @@
 
 import logging
 import re
-import reprlib  # repr refuses an integer past 4,300 digits, and reprlib shortens it
 from typing import Any, Literal, NotRequired, TypedDict, cast, get_args
 
 from jobrake.countries import alpha2
-from jobrake.utils import as_int, as_str, finite, iso_date, well_formed
+from jobrake.utils import as_int, as_str, finite, iso_date
 
 logger = logging.getLogger(__name__)
 
@@ -83,9 +82,7 @@ SUMMARY_FIELDS = tuple(name for name in JOB_FIELDS if name not in IDENTITY_FIELD
 _SCALARS = {
     str: ("a string", lambda value: isinstance(value, str)),
     float: ("a finite number", lambda value: finite(value) is not None),
-    # An integer past float range is unusable as a field value, and past 4,300 digits Python
-    # refuses to serialize it to JSON (breaking cache writes).
-    int: ("an integer within float range", lambda value: finite(as_int(value)) is not None),
+    int: ("an integer", lambda value: as_int(value) is not None),
 }
 # The details with a rule of their own: a menu, a structure, or a date _readable_date checks.
 _OWN_RULES = ("workplace_type", "site_data", "keywords", "posted_at", "expires_at")
@@ -111,7 +108,7 @@ def _place(entry: object) -> dict[str, Any]:
         TypeError: ``entry`` is not a dict or has a key that is not a ``Place`` field.
     """
     if not isinstance(entry, dict):
-        raise TypeError(f"a place must be a dict, got {reprlib.repr(entry)}")
+        raise TypeError(f"a place must be a dict, got {entry!r}")
     if unknown := entry.keys() - Place.__annotations__.keys():
         raise TypeError(f"not a place field: {', '.join(sorted(unknown))}")
     parts: dict[str, Any] = {}
@@ -144,7 +141,7 @@ def make_places(value: object) -> list[Place]:
     if value is None:
         return []
     if not isinstance(value, list):
-        raise TypeError(f"job field locations must be a list, got {reprlib.repr(value)}")
+        raise TypeError(f"job field locations must be a list, got {value!r}")
     places: list[Place] = []
     for place in filter(None, map(_place, value)):
         if place not in places:
@@ -152,28 +149,9 @@ def make_places(value: object) -> list[Place]:
     return places
 
 
-def _strict_json(value: object) -> object:
-    """
-    Replace each NaN, infinity, or integer past float range inside value with None.
-
-    Strict JSON has no NaN or infinity, and Python cannot write an integer past 4,300 digits as
-    JSON.
-    """
-    if isinstance(value, int | float) and not isinstance(value, bool) and finite(value) is None:
-        return None
-    if isinstance(value, dict):
-        return {key: _strict_json(entry) for key, entry in value.items()}
-    if isinstance(value, list):
-        return [_strict_json(entry) for entry in value]
-    return value
-
-
 def _site_data(value: object) -> dict[str, Any] | None:
     """
     Return the site's own fields that have a value, or None if no field has one.
-
-    A number that strict JSON cannot write becomes None and leaves the rest of its field in place.
-    One example is the infinity that ``json.loads`` makes of ``1e400``.
 
     Raises:
         TypeError: ``value`` is not a dict with string keys, so a cache row of another
@@ -182,11 +160,8 @@ def _site_data(value: object) -> dict[str, Any] | None:
     if value is None:
         return None
     if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
-        raise TypeError(
-            f"job field site_data must be a dict with string keys, got {reprlib.repr(value)}"
-        )
-    fields = {key: _strict_json(entry) for key, entry in value.items()}
-    return {key: entry for key, entry in fields.items() if entry not in (None, "", [])} or None
+        raise TypeError(f"job field site_data must be a dict with string keys, got {value!r}")
+    return {key: entry for key, entry in value.items() if entry not in (None, "", [])} or None
 
 
 def _keywords(value: object) -> list[str] | None:
@@ -199,7 +174,7 @@ def _keywords(value: object) -> list[str] | None:
     if value is None:
         return None
     if not isinstance(value, list) or not all(isinstance(entry, str) for entry in value):
-        raise TypeError(f"job field keywords must be a list of strings, got {reprlib.repr(value)}")
+        raise TypeError(f"job field keywords must be a list of strings, got {value!r}")
     return [entry.strip() for entry in value if entry.strip()] or None
 
 
@@ -217,7 +192,7 @@ def _detail(name: str, value: object) -> object:
         value = value.strip() or None
     if name == "workplace_type":
         if value is not None and not isinstance(value, str):
-            raise TypeError(f"job field workplace_type must be a string, got {reprlib.repr(value)}")
+            raise TypeError(f"job field workplace_type must be a string, got {value!r}")
         return value if value in WORKPLACE_TYPES else None
     if name == "site_data":
         return _site_data(value)
@@ -227,7 +202,7 @@ def _detail(name: str, value: object) -> object:
         return value
     kind, fits = _SCALAR_CHECKS[name]
     if not fits(value):
-        raise TypeError(f"job field {name} must be {kind}, got {reprlib.repr(value)}")
+        raise TypeError(f"job field {name} must be {kind}, got {value!r}")
     return value
 
 
@@ -252,7 +227,6 @@ def make_job(**fields: Any) -> JobDict:
     Text in ``date``, or any ``posted_at`` or ``expires_at``, that ``iso_date`` cannot read logs a
     warning that names the field and the posting's URL, and such a ``posted_at`` or ``expires_at``
     is left out.
-    A lone surrogate, which JSON can carry as an escape and UTF-8 cannot encode, becomes U+FFFD.
 
     Raises:
         TypeError: An identity field is missing, blank, or not a string, a field is not a
@@ -262,14 +236,11 @@ def make_job(**fields: Any) -> JobDict:
     """
     if unknown := fields.keys() - set(JOB_FIELDS):
         raise TypeError(f"not a job field: {', '.join(sorted(unknown))}")
-    fields = well_formed(fields)
     job: dict[str, Any] = {}
     for name in IDENTITY_FIELDS:
         value = fields.get(name)
         if not isinstance(value, str) or not value.strip():
-            raise TypeError(
-                f"job field {name} must be a nonblank string, got {reprlib.repr(value)}"
-            )
+            raise TypeError(f"job field {name} must be a nonblank string, got {value!r}")
         job[name] = value.strip()
     for name in SUMMARY_FIELDS:
         value = fields.get(name)

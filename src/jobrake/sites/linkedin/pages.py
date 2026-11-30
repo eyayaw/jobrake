@@ -94,14 +94,9 @@ def _salary(soup: BeautifulSoup) -> dict[str, Any]:
     (currency, low, period), (currency_2, high, period_2) = bounds
     if (currency, period) != (currency_2, period_2):
         return {}
-    # A digit run past float range converts to infinity rather than raising.
-    salary_min = finite(float(low.replace(",", "")))
-    salary_max = finite(float(high.replace(",", "")))
-    if salary_min is None or salary_max is None:
-        return {}
     return {
-        "salary_min": salary_min,
-        "salary_max": salary_max,
+        "salary_min": float(low.replace(",", "")),
+        "salary_max": float(high.replace(",", "")),
         "salary_currency": currency,
         "salary_period": _SALARY_PERIODS[period],
     }
@@ -134,13 +129,7 @@ def _applicants(soup: BeautifulSoup) -> int | None:
     # LinkedIn displays counts above 200 as "Over 200", so no thousands separator appears.
     caption = soup.select_one(".num-applicants__caption")
     found = re.search(r"\d+", caption.get_text()) if caption else None
-    try:
-        count = int(found.group()) if found else None
-    except ValueError:
-        # Past Python's limit of 4,300 digits, which no count of applicants reaches.
-        return None
-    # make_job refuses a count past float range, which would cost the posting its other fields.
-    return count if finite(count) is not None else None
+    return int(found.group()) if found else None
 
 
 def _block_places(posting: dict[str, Any]) -> list[dict[str, Any]]:

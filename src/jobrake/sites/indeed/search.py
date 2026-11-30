@@ -198,8 +198,7 @@ def card(reference: str) -> JobDict:
     """
     parts = split_url(reference)
     query = parse_qs(parts.query)
-    # A lone surrogate, which urlencode cannot encode, becomes U+FFFD in the key and its URL alike.
-    key = (as_str((query.get("jk") or query.get("vjk") or [""])[0]) or "").strip()
+    key = (query.get("jk") or query.get("vjk") or [""])[0].strip()
     if not (parts.scheme in ("http", "https") and on_domain(parts, "indeed.com") and key):
         raise ValueError(
             f"{reference!r} is not an Indeed posting URL. Pass one with its key in jk, such as "

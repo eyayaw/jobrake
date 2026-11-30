@@ -4,7 +4,7 @@ import asyncio
 import json
 
 import pytest
-from fakes import DEEP_JSON, PagedFetcher, StubFetcher, ok
+from fakes import PagedFetcher, StubFetcher, ok
 
 from jobrake import Stopped
 from jobrake.fetchkit import FetchResult
@@ -206,12 +206,11 @@ def test_a_page_keeps_the_label_of_a_posting_open_in_several_cities(label, stree
     assert job["locations"] == [{"name": name, "country_code": "DE"}]
 
 
-@pytest.mark.parametrize("meta", ["{", DEEP_JSON])
-def test_a_page_whose_card_label_does_not_parse_names_the_place_from_its_block(meta):
+def test_a_page_whose_card_label_does_not_parse_names_the_place_from_its_block():
     address = {"addressLocality": "Wiesbaden", "addressCountry": "DE"}
     block = {"@type": "JobPosting", "jobLocation": {"address": address}}
     page = (
-        f'<script>window.JobAdContent = {{"metaData":{meta}}}</script>'
+        '<script>window.JobAdContent = {"metaData":{"location":</script>'
         f'<script type="application/ld+json">{json.dumps(block)}</script>'
     )
     fetcher = StubFetcher({"/job/1": ok(page)})

@@ -149,8 +149,6 @@ def test_the_options_become_query_parameters():
     released_after = datetime.fromisoformat(params.pop("releasedAfter"))
     assert abs(released_after - (datetime.now(UTC) - timedelta(hours=24))) < timedelta(minutes=1)
     assert params == {"limit": "5", "offset": "0", "q": "data", "locationType": "REMOTE"}
-    asyncio.run(smartrecruiters.search(fetcher, board="BoschGroup", max_age_hours=10**20))
-    assert "releasedAfter" not in fetcher.requests[-1]
 
 
 def cards(count, start=0):

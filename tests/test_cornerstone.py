@@ -294,12 +294,6 @@ def test_search_sends_keywords_country_and_age_rounded_up_to_days():
     asyncio.run(cornerstone.search(fetcher, board=WB_BOARD, country="IND", max_age_hours=24))
     assert fetcher.bodies[1]["countryCodes"] == ["IN"]
     assert fetcher.bodies[1]["postingsWithinDays"] == 1
-    # An age beyond float range rounds up in integer arithmetic.
-    fetcher = StubFetcher(
-        {"worldbankgroup.csod.com": ok(board_html()), WB_API: ok(page([], total=0))}
-    )
-    asyncio.run(cornerstone.search(fetcher, board=WB_BOARD, max_age_hours=10**400))
-    assert fetcher.bodies[1]["postingsWithinDays"] == 10**400 // 24 + 1
     fetcher = StubFetcher(
         {"worldbankgroup.csod.com": ok(board_html()), WB_API: ok(page([], total=0))}
     )

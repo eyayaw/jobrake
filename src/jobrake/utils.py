@@ -212,12 +212,6 @@ def _check(options: dict[str, Option], given: dict[str, object]) -> None:
         if not accepts(value):
             expected = description + (" or None" if option.optional else "")
             raise TypeError(f"{name} must be {expected}, got {value!r}")
-        # A request carries a number as text, which Python refuses past 4,300 digits by default.
-        if isinstance(value, int):
-            try:
-                str(value)
-            except ValueError:
-                raise ValueError(f"{name} has too many digits to send in a request") from None
         minimum = _MINIMUMS.get(name)
         if minimum is not None and isinstance(value, int) and value < minimum:
             raise ValueError(f"{name} ({value}) must be at least {minimum}")
@@ -347,30 +341,10 @@ def report_progress(logger: logging.Logger, label: str, done: int, total: int) -
 
 def finite(value: object) -> float | None:
     """Return a JSON number that fits a record field, or None for anything else."""
-    # json.loads admits NaN and the infinities, which strict JSON output forbids,
-    # and bool is an int subclass.
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    try:
+    # json.loads admits NaN and the infinities, which strict JSON output forbids.
+    if isinstance(value, float):
         return value if math.isfinite(value) else None
-    except OverflowError:
-        # An integer beyond float range is no usable field value.
-        return None
-
-
-def well_formed(value: Any) -> Any:  # noqa: ANN401  any JSON value
-    """
-    Return a JSON value with each lone surrogate in its text replaced by U+FFFD.
-
-    JSON can carry half of a surrogate pair as an escape, and UTF-8 cannot encode it.
-    """
-    if isinstance(value, str):
-        return value.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
-    if isinstance(value, list):
-        return [well_formed(item) for item in value]
-    if isinstance(value, dict):
-        return {well_formed(key): well_formed(item) for key, item in value.items()}
-    return value
+    return as_int(value)
 
 
 def split_url(text: str) -> SplitResult:
@@ -405,8 +379,8 @@ def on_domain(parts: SplitResult, domain: str) -> bool:
 
 
 def as_str(value: object) -> str | None:
-    """Return a well-formed string if ``value`` is a ``str``, otherwise None."""
-    return well_formed(value) if isinstance(value, str) else None
+    """Return a JSON string, or None for anything else."""
+    return value if isinstance(value, str) else None
 
 
 def as_dict(value: object) -> dict[str, Any]:
@@ -439,18 +413,10 @@ def iso_date(value: object) -> str | None:
 
 
 def cutoff(max_age_hours: int | None) -> datetime | None:
-    """
-    Return the UTC moment ``max_age_hours`` before now, the earliest a posting may date from.
-
-    Return ``None`` for no age, or for one that reaches back before the year 1, as neither
-    excludes a posting.
-    """
+    """Return the UTC moment ``max_age_hours`` before now, or ``None`` when no age is given."""
     if max_age_hours is None:
         return None
-    try:
-        return datetime.now(UTC) - timedelta(hours=max_age_hours)
-    except OverflowError:
-        return None
+    return datetime.now(UTC) - timedelta(hours=max_age_hours)
 
 
 def epoch_ms_to_iso(ms: object, *, name: str, url: object) -> str | None:

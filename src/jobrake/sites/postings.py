@@ -56,7 +56,6 @@ async def _posting(fetcher: Fetcher, card: JobDict, read: Reader) -> JobDict | N
     try:
         record = make_job(**({"url": card["url"]} | given | identity))
     except UNREADABLE as error:
-        # A field can hold a value nested deeper than make_job recurses, though json.loads read it.
         raise Stopped(f"the posting's fields are malformed: {error!r}") from None
     cache.CACHE.put([record])
     return record

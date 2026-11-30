@@ -2,7 +2,6 @@
 
 import logging
 from collections.abc import AsyncGenerator
-from fractions import Fraction
 from typing import Annotated
 from urllib.parse import urlencode, urlsplit
 
@@ -20,8 +19,6 @@ from .pages import WORKERS, card, posting_fields
 logger = logging.getLogger(__name__)
 
 MAX_START = 1000  # the guest API stops serving past this offset
-# Exact, so a radius beyond float range converts without overflowing.
-KM_PER_MILE = Fraction("1.609344")
 
 
 def _parse_page(html: str) -> tuple[list[JobDict], int]:
@@ -178,7 +175,7 @@ async def search(
         # A geoId outranks LinkedIn's own geocoding of the location text.
         "geoId": geoid,
         # LinkedIn names its radius parameter ``distance`` and reads it in miles.
-        "distance": None if radius is None else round(radius / KM_PER_MILE),
+        "distance": None if radius is None else round(radius / 1.609344),
         "f_TPR": f"r{max_age_hours * 3600}" if max_age_hours else None,
         # Newest first. The guest endpoint ignored it in October 2026 and ranked by relevance.
         "sortBy": "DD",

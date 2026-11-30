@@ -537,8 +537,7 @@ async def search(
     # Leipzig postings, 32 of 1,000 for Leeds, and 263 of 1,000 for Lyon named a place other than
     # the city.
     if radius is not None:
-        # Integer arithmetic keeps radii beyond float range from overflowing.
-        shared["d"] = (radius * 1_000_000 + 804_672) // 1_609_344 if edition.miles else radius
+        shared["d"] = round(radius / 1.609344) if edition.miles else radius
     if max_age_hours is not None:
         # Adzuna's f filter counts whole days (NOW/DAY-fDAYS), so hours round up.
         shared["f"] = -(-max_age_hours // 24)

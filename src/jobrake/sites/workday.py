@@ -177,7 +177,7 @@ def _withdrawn(text: str) -> bool:
     # in https://github.com/career-ops-hq/career-ops). Any other 403 is treated as a temporary block.
     try:
         return as_dict(json.loads(text)).get("errorCode") == "S22"
-    except ValueError, RecursionError:
+    except ValueError:
         return False
 
 
