@@ -5,7 +5,7 @@ import logging
 import re
 from math import inf
 from time import monotonic
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin
 
 from jobrake.fetchkit import Fetcher, FetchResult
 from jobrake.utils import on_domain, split_url
@@ -267,9 +267,6 @@ def numeric(text: str) -> bool:
 
 def job_id(url: str) -> str:
     """Extract a numeric posting ID, using ``""`` when the URL has none or urlsplit rejects it."""
-    try:
-        slug = urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1]
-    except ValueError:
-        return ""
+    slug = split_url(url).path.rstrip("/").rsplit("/", 1)[-1]
     tail = slug.rsplit("-", 1)[-1]
     return tail if numeric(tail) else ""
