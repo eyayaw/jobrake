@@ -13,7 +13,6 @@ import sys
 import time
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
-from gettext import ngettext
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Never, TextIO, override
@@ -331,8 +330,9 @@ def _write_jobs(args: argparse.Namespace, jobs: list[JobDict], fmt: str) -> int 
         ``1`` when stdout or the file cannot be written. ``None`` otherwise.
     """
     count = len(jobs)
+    noun = "job" if count == 1 else "jobs"
     if args.output is None:
-        logger.info(ngettext("found %d job", "found %d jobs", count), count)
+        logger.info("found %d %s", count, noun)
         return _write_stdout(RENDERERS[fmt](jobs))
     if not jobs:
         logger.warning("no postings found, so %s was not created", args.output)
@@ -359,7 +359,7 @@ def _write_jobs(args: argparse.Namespace, jobs: list[JobDict], fmt: str) -> int 
                 logger.warning(
                     "could not remove %s: %s. Delete it before a rerun", args.output, stuck
                 )
-    logger.info(ngettext("wrote %d job to %s", "wrote %d jobs to %s", count), count, args.output)
+    logger.info("wrote %d %s to %s", count, noun, args.output)
     return None
 
 

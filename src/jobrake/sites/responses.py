@@ -5,7 +5,6 @@ import logging
 import xml.etree.ElementTree as ET
 from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator, Set
 from contextlib import suppress
-from gettext import ngettext
 from typing import Any
 
 lazy from bs4 import BeautifulSoup
@@ -265,7 +264,7 @@ async def collect(
             if len(jobs) >= results:
                 break
     except Stopped as stopped:
-        count = ngettext("%d posting", "%d postings", len(jobs)) % len(jobs)
+        count = f"{len(jobs)} {'posting' if len(jobs) == 1 else 'postings'}"
         kept = f". Kept the {count} collected" if jobs else ""
         raise Stopped(f"{stopped}{kept}", partial=list(jobs.values())) from stopped
     finally:

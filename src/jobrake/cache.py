@@ -9,7 +9,6 @@ import sqlite3
 import sys
 import time
 from collections.abc import Iterable
-from gettext import ngettext
 from pathlib import Path
 
 from jobrake.models import JobDict, make_job
@@ -192,7 +191,7 @@ class Cache:
             self._fail(error)
             return {}
         if rejected:
-            rows = ngettext("%d row", "%d rows", rejected) % rejected
+            rows = f"{rejected} {'row' if rejected == 1 else 'rows'}"
             logger.debug(
                 "cache: %s for %s did not fit JobDict and will be fetched again",
                 rows,

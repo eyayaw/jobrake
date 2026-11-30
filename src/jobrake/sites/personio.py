@@ -4,7 +4,6 @@ import logging
 import re
 import xml.etree.ElementTree as ET
 from functools import partial
-from gettext import ngettext
 from html import escape
 from typing import Annotated, Any
 
@@ -156,12 +155,12 @@ async def search(
         blank = [posting for posting, job in jobs.items() if "description" not in job]
         if not blank:
             break
-        missing = ngettext("%d posting", "%d postings", len(blank)) % len(blank)
+        missing = f"{len(blank)} {'posting' if len(blank) == 1 else 'postings'}"
         logger.info("reading the %s feed for %s without a description", language, missing)
         try:
             other = {job["id"]: job for job in await _feed(fetcher, token, language)}
         except Stopped as stopped:
-            count = ngettext("%d posting", "%d postings", len(jobs)) % len(jobs)
+            count = f"{len(jobs)} {'posting' if len(jobs) == 1 else 'postings'}"
             raise Stopped(
                 f"{stopped}. Kept the {count} read, {len(blank)} without a description",
                 partial=list(jobs.values()),
