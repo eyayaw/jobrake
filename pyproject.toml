@@ -7,6 +7,21 @@ requires-python = ">=3.12"
 authors = [{ name = "Eyayaw Beze" }]
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Utilities",
+    "Typing :: Typed",
+]
 keywords = [
     "job-search",
     "jobs",
@@ -38,7 +53,10 @@ dependencies = [
 ]
 
 [project.urls]
+Homepage = "https://github.com/eyayaw/jobrake"
+Documentation = "https://github.com/eyayaw/jobrake/tree/main/docs"
 Repository = "https://github.com/eyayaw/jobrake"
+Issues = "https://github.com/eyayaw/jobrake/issues"
 Changelog = "https://github.com/eyayaw/jobrake/blob/main/CHANGELOG.md"
 
 [project.scripts]
