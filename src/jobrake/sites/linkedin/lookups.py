@@ -28,12 +28,7 @@ def _candidates(hits: Json) -> list[dict[str, str]]:
 
 
 async def _typeahead(fetcher: Fetcher, kind: str, name: str) -> list[dict[str, str]]:
-    """
-    Ask the paced guest typeahead for ``kind`` hits on ``name``, keeping LinkedIn's order.
-
-    Raises:
-        Stopped: The request failed, or the response held no readable hit.
-    """
+    """Ask the paced guest typeahead for ``kind`` hits on ``name``, keeping LinkedIn's order."""
     query = urlencode({"query": name.strip(), "typeaheadType": kind})
     result = await client.paced_fetch(fetcher, f"{client.TYPEAHEAD_URL}?{query}")
     return read_json(result, _candidates, site="linkedin")
@@ -48,10 +43,6 @@ async def places(
 
     Each is an ``{"id", "name"}`` dict, and ``id`` is the geoId that ``search`` takes as ``geoid``.
     LinkedIn sends up to ten. An empty list means LinkedIn knows no such place.
-
-    Raises:
-        Stopped: The request failed, or the response held no readable place.
-        ValueError: The name is blank.
     """
     return await _typeahead(fetcher, "GEO", name)
 
@@ -65,9 +56,5 @@ async def companies(
 
     Each is an ``{"id", "name"}`` dict, and ``id`` is a company ID that ``search`` takes in
     ``company_ids``. An empty list means LinkedIn returned no suggestions.
-
-    Raises:
-        Stopped: The request failed, or the response held no readable suggestion.
-        ValueError: The name is blank.
     """
     return await _typeahead(fetcher, "COMPANY", name)

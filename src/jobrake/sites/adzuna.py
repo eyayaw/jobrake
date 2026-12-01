@@ -258,7 +258,6 @@ def _parse_card(listing: dict[str, Any], edition: _Edition, meta: dict[str, _Car
 
     Raises:
         TypeError: The card lacks a numeric ``id``.
-        AttributeError: The card is not an object.
     """
     posting_id = _card_id(listing.get("id"))
     direct = _text(listing.get("direct_link"))
@@ -369,7 +368,7 @@ def _parse_direct_page(page: BeautifulSoup, edition: _Edition) -> dict[str, Any]
     Raises:
         TypeError: The page carries neither a ``JobPosting`` block nor a description body.
     """
-    # Measured 2026-11-24.
+    # Observed on 2026-11-24: JobPosting JSON-LD mislabeled monthly pay as YEAR.
     posting = next(iter(json_ld(page, {"JobPosting"})), None)
     body = page.select_one("section.adp-body, div.adp-body")
     description = html_text(as_str(as_dict(posting).get("description")) or "") or (
@@ -409,13 +408,7 @@ async def _pages(
     limit: int,
     meta: dict[str, _CardMeta],
 ) -> AsyncGenerator[tuple[list[JobDict], int]]:
-    """
-    Yield each page's cards with the count of matches Adzuna reports, for ``collect``.
-
-    Raises:
-        Stopped: A request failed, Adzuna sent an unreadable response, or an empty page came
-            before the reported count.
-    """
+    """Yield each page's cards with the count of matches Adzuna reports, for ``collect``."""
     numbers, capped = itertools.count(1), False
 
     async def read(offset: int) -> tuple[list[Any], int]:
@@ -522,16 +515,11 @@ async def search(
     ``max_age_hours`` rounds up to whole days. Adzuna serves at most ``MAX_PAGES`` pages per
     search, and a search that reaches that cap short of ``results`` warns and returns them.
     ``details`` fetches each posting for its description, salary, and application link with one
-    more request, which a cached posting skips. Reading most postings takes a hash only their search
-    cards carry, so ``failed`` stays empty, and a rerun of the search retries the unread postings.
+    more request. Reading most postings takes a hash only their search cards carry, so ``failed``
+    stays empty, and a rerun of the search retries the unread postings.
 
     Raises:
-        Stopped: A request failed, Adzuna sent an unreadable response, or an empty page came before
-            the reported total. ``partial`` holds the postings of the pages before it. With
-            ``details``, a posting could not be fetched, and ``partial`` holds every posting,
-            filled where its fetch succeeded.
-        ValueError: ``country`` is blank, not an ISO 3166-1 code, or not an Adzuna edition,
-            ``results`` or ``max_age_hours`` is below 1, or ``radius`` is below 0.
+        ValueError: Adzuna has no edition for ``country``.
     """
     edition = _edition(country)
     place = _text(location)

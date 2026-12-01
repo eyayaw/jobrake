@@ -138,14 +138,13 @@ async def search(
     List every published posting on one employer's Personio career site.
 
     ``board`` is the subdomain of the career site, as in ``tado.jobs.personio.de``. The feed in the
-    board's default language comes first and sets the order. A posting it leaves without a
-    description is taken whole, title included, from the first feed in ``LANGUAGES`` that describes
-    it. Each language costs one request, read in order while a posting lacks a description.
-    Requests are neither paced nor retried.
+    board's default language is read first and sets the order. A posting without a description
+    there is replaced whole, title included, by its entry in the first feed of ``LANGUAGES`` that
+    describes it. Each language costs one request, and the feeds are read in order until every
+    posting has a description or every language has been tried. If a fallback-language request
+    fails, ``Stopped.partial`` keeps the postings already read.
 
     Raises:
-        Stopped: A request failed, the board has no feed, or Personio sent an unreadable response.
-            ``partial`` holds the postings read before a failed request for another language.
         ValueError: ``board`` is not a subdomain.
     """
     token = board.strip().lower()

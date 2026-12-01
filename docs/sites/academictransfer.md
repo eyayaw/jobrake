@@ -45,7 +45,7 @@ jobrake fetches a public token from the jobs page first, then honors the
 [10-second crawl delay](https://www.academictransfer.com/robots.txt) before each API request, so
 fetching 500 vacancies takes roughly 100 seconds.
 
-We haven't measured how long a token stays valid; our longest run took 22 seconds.
+We haven't measured how long a token stays valid.
 
 ## Terms
 

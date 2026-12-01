@@ -234,9 +234,9 @@ async def _fetch_on_turn(fetcher: Fetcher, url: str, tried: set[str]) -> FetchRe
         fabric, wait = POOL.pick(tried)
         if not wait:
             break
-        # A request that must wait asks again afterward. Waiters that wake together,
-        # after an event loop stall or when a dropped pin starts discovery,
-        # then leave one turn at a time: the first to ask takes it.
+        # A request that must wait asks again afterward. When several waiters wake together,
+        # after an event loop stall or when a dropped pin starts discovery, pick gives each turn
+        # to the first that asks, so they leave one at a time.
         await asyncio.sleep(wait)
     # An explicit Cookie header replaces the jar's cookies for this request.
     headers = HEADERS | {"cookie": f"lidc={POOL.known[fabric]}" if fabric else "lidc="}

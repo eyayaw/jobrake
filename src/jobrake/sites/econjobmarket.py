@@ -28,7 +28,6 @@ def _parse_ad(ad: dict[str, Any]) -> JobDict:
 
     Raises:
         TypeError: The ad's ``url`` holds no ``/positions/<number>``.
-        AttributeError: The ad is not an object.
     """
     url = ad.get("url")
     match = _AD_ID.search(url) if isinstance(url, str) else None
@@ -74,12 +73,7 @@ async def search(fetcher: Fetcher) -> list[JobDict]:
     List every open ad on EconJobMarket.
 
     One request returns the whole feed, descriptions included, in EconJobMarket's order.
-    The feed applies no filter, so the search takes no options. The request is neither
-    paced nor retried.
-
-    Raises:
-        Stopped: The request failed or EconJobMarket sent an unreadable response.
-            ``partial`` is empty.
+    The feed applies no filter, so the search takes no options.
     """
     logger.info("reading the EconJobMarket ad feed")
     result = await fetcher.fetch(API_URL)

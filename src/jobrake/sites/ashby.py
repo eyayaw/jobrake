@@ -52,7 +52,6 @@ def _parse_posting(posting: dict[str, Any]) -> JobDict:
 
     Raises:
         TypeError: The posting lacks a ``jobUrl``, or an ID in ``id`` or at its end.
-        AttributeError: The posting is not an object.
     """
     url = as_str(posting.get("jobUrl"))
     # Ashby's documentation lists no id. Every posting carried one on 2026-10-28,
@@ -96,12 +95,6 @@ async def search(
     ``board`` is the token that ends the board's address, as in ``jobs.ashbyhq.com/openai``.
     One request returns the whole board, descriptions and compensation included, in Ashby's order.
     The result includes postings the employer marked unlisted, which Ashby serves for direct links.
-    The request is neither paced nor retried.
-
-    Raises:
-        Stopped: The request failed, Ashby has no such board, or it sent an unreadable response.
-            ``partial`` is empty.
-        ValueError: ``board`` is blank.
     """
     token = board.strip()
     logger.info("reading Ashby board %r", token)

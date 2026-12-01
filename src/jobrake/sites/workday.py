@@ -102,7 +102,6 @@ def _parse_card(listing: dict[str, Any], site_url: str, tenant: str) -> JobDict:
     Raises:
         TypeError: The card lacks an ``externalPath`` ending in a requisition ID, or its URL does
             not read back as the posting, as for a path outside ``/job/`` or with a query.
-        AttributeError: The card is not an object.
     """
     path = listing.get("externalPath")
     if not isinstance(path, str) or not (match := _REQUISITION.fullmatch(path)):
@@ -131,10 +130,6 @@ async def _pages(
 
     Reading every page of a total of ``MAX_TOTAL`` logs a warning, because Workday reports no more
     than that for one search.
-
-    Raises:
-        Stopped: A request failed, Workday has no such site, it sent an unreadable response,
-            or an empty page came before the total.
     """
     tenant, site_url, api_url, _ = _career_site(board)
     unknown = (
@@ -212,12 +207,7 @@ def _parse_details(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _detail_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
-    """
-    Fetch a posting's detail fields by URL, or None when Workday reports it gone or withdrawn.
-
-    Raises:
-        Stopped: The request failed, or the response is unreadable.
-    """
+    """Fetch a posting's detail fields by URL, or None when Workday reports it gone or withdrawn."""
     _, _, api_url, path = _career_site(url)
     result = await fetcher.fetch(api_url + path)
     if result.status == 404 or (result.status == 403 and _withdrawn(result.text)):
@@ -243,17 +233,11 @@ async def search(
 
     ``board`` is the address of the site's job search page as a visitor copies it,
     such as ``https://zillow.wd5.myworkdayjobs.com/Zillow_Group_External``.
-    ``query=""`` lists every posting. Results keep Workday's order and stop at ``results``.
-    Workday reports at most ``MAX_TOTAL`` postings per search, and a search that reaches that cap
-    short of ``results`` warns. A card carries no description, so ``details`` hydrates each posting
-    with one more request, which a cached posting skips. Requests are neither paced nor retried.
+    ``query=""`` lists every posting. Workday reports at most ``MAX_TOTAL`` postings per search,
+    and a search that reaches that cap short of ``results`` warns. A card carries no description,
+    so ``details`` hydrates each posting with one more request.
 
     Raises:
-        Stopped: A request failed, Workday has no such career site, it sent an unreadable response,
-            or an empty page came before the reported total. ``partial`` holds the postings
-            collected before it. With ``details``, a posting's details could not be fetched.
-            ``partial`` then holds every posting, with the details fetched so far, and ``failed``
-            lists the URLs of the postings that missed theirs.
         ValueError: ``board`` is not a Workday career site URL.
     """
     logger.info("searching Workday site %s for %r", _career_site(board)[1], query)

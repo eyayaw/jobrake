@@ -46,7 +46,6 @@ async def _suggestions(
     Ask an edition's search-box autocomplete for ``kind`` suggestions, keeping Indeed's order.
 
     Raises:
-        Stopped: The request failed, or the response held no readable suggestion.
         ValueError: The country edition is unknown.
     """
     id_key, extra = _KINDS[kind]
@@ -77,8 +76,7 @@ async def places(
     edition offers no such place.
 
     Raises:
-        Stopped: The request failed, or the response held no readable suggestion.
-        ValueError: The name is blank, or the country edition is unknown.
+        ValueError: Indeed has no edition for the country.
     """
     return await _suggestions(fetcher, "location", name, country)
 
@@ -94,8 +92,7 @@ async def companies(
     which ``search`` takes in ``company_ids``. An empty list means Indeed returned no suggestions.
 
     Raises:
-        Stopped: The request failed, or the response held no readable suggestion.
-        ValueError: The name is blank, or the country edition is unknown.
+        ValueError: Indeed has no edition for the country.
     """
     return await _suggestions(fetcher, "company", name, country)
 
@@ -141,8 +138,7 @@ async def attributes(
     stay separate. Malformed entries are skipped. A search with no attributes returns ``[]``.
 
     Raises:
-        Stopped: The request failed, or the response held no readable attribute.
-        ValueError: The query is blank, or the country edition is unknown.
+        ValueError: Indeed has no edition for the country.
     """
     _, code = indeed_domain(country)
     result = await fetcher.fetch(

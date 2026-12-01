@@ -190,7 +190,7 @@ def _parse_date(raw: object, culture: str) -> str | None:
     Cornerstone sends ``"-"`` when a posting has no expiration date. Unrecognized text passes
     through so ``make_job`` warns and omits it.
     """
-    # Measured 2026-11-24 on Henkel's board.
+    # Henkel's board returned "-" for missing expiration dates (2026-11-24).
     text = (as_str(raw) or "").strip()
     if not text or text == "-":
         return None
@@ -219,7 +219,6 @@ def _parse_requisition(item: dict[str, Any], site: _CareerSite, culture: str) ->
 
     Raises:
         TypeError: The entry lacks an integer ``requisitionId``.
-        AttributeError: The entry is not an object.
     """
     if (req_id := as_int(item.get("requisitionId"))) is None:
         raise TypeError(f"requisitionId {item.get('requisitionId')!r} is not an integer")
@@ -291,11 +290,7 @@ async def search(
     which holds the anonymous token and the regional host of its API.
 
     Raises:
-        Stopped: A request failed, Cornerstone has no such career site, it sent an unreadable page
-            or response, or an empty page came before the reported total. ``partial`` holds the
-            postings collected before it.
-        ValueError: ``board`` is not a Cornerstone career site URL, ``country`` is not an
-            ISO 3166-1 code, or ``results`` or ``max_age_hours`` is below 1.
+        ValueError: ``board`` is not a Cornerstone career site URL.
     """
     site = _career_site(board)
     logger.info("searching Cornerstone site %s for %r", site.board_url, query)

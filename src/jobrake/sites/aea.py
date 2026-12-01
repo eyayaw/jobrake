@@ -166,11 +166,9 @@ async def search(
     day, so ``max_age_hours`` keeps those posted on or after the UTC date that many hours ago, and
     JOE compares it with its own calendar.
     One request reads the listings page with the search's filters, for each listing's posted date
-    and the link to the page's export, and a second reads that export. Neither is paced or retried.
+    and the link to the page's export, and a second reads that export.
 
     Raises:
-        Stopped: A request failed or JOE sent a page or export that cannot be read.
-            ``partial`` is empty.
         ValueError: A ``section`` or ``jel`` value names no entry of the site's menus.
     """
     fields = {"ListingsForm[lpp]": PAGE_SIZE, "ListingsForm[listings_order_by]": "date_posted_a"}

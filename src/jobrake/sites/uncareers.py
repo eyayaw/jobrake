@@ -39,7 +39,6 @@ def _parse_opening(opening: dict[str, Any]) -> JobDict:
 
     Raises:
         TypeError: The opening lacks an integer ``jobId``.
-        AttributeError: The opening is not an object.
     """
     if (job_id := as_int(opening.get("jobId"))) is None:
         raise TypeError(f"jobId {opening.get('jobId')!r} is not an integer")
@@ -110,7 +109,6 @@ def _catalog(payload: Json) -> dict[str, list[tuple[str, str]]]:
     Raises:
         KeyError: The payload lacks ``data``.
         TypeError: ``data`` is not a list.
-        AttributeError: A filter is not an object.
     """
     catalog = {}
     families = []
@@ -213,15 +211,10 @@ async def search(
     only. ``query`` cannot be combined with ``category``. UN Careers filters posting age in whole
     days, so ``max_age_hours`` keeps the openings whose start date falls within that many hours
     rounded up to whole days.
-    Pages of up to 100 openings follow one another without pacing or retries until ``results``,
-    the last opening, or an empty page. An opening that a later page repeats is kept once.
 
     Raises:
-        Stopped: A request failed, UN Careers sent an unreadable response,
-            or an empty page came before the reported total.
-            ``partial`` holds the postings of the pages before it.
-        ValueError: ``query`` and ``category`` are both given, a filter value is not in the
-            catalog, or ``results`` or ``max_age_hours`` is below 1.
+        ValueError: ``query`` and ``category`` are both given, or a filter value is not in the
+            catalog.
     """
     chosen = {
         option: values
@@ -276,8 +269,7 @@ async def filters(
     such as level 300, NO-2 and NO-B.
 
     Raises:
-        Stopped: The request failed, UN Careers sent an unreadable catalog,
-            or the catalog lists no values for the filter.
+        Stopped: The catalog lists no values for the filter.
         ValueError: ``option`` names no list option of ``search``.
     """
     entries = _values(await _read_catalog(fetcher), _filter_option(option))

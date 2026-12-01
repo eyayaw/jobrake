@@ -54,7 +54,6 @@ def _parse_posting(posting: dict[str, Any]) -> JobDict:
 
     Raises:
         TypeError: The posting lacks an integer ``id``.
-        AttributeError: The posting is not an object.
     """
     fields = as_dict(posting.get("fields"))
     if (posting_id := as_int(fields.get("id"))) is None:
@@ -136,17 +135,11 @@ async def search(
 
     ``query`` runs ReliefWeb's keyword search as its site does. ``country`` keeps the postings that
     name the country, and ``max_age_hours`` those ReliefWeb published within that many hours.
-    Pages of up to 1,000 postings follow one another without pacing or retries until ``results``,
-    the last posting, or an empty page. A posting that a later page repeats is kept once.
 
     Every request carries the appname set in ``JOBRAKE_RELIEFWEB_APPNAME``.
 
     Raises:
-        Stopped: A request failed, ReliefWeb refused the appname or sent an unreadable response,
-            or an empty page came before the reported total.
-            ``partial`` holds the postings of the pages before it.
-        ValueError: ``JOBRAKE_RELIEFWEB_APPNAME`` is unset or blank, ``country`` is not an ISO
-            3166-1 code, or ``results`` or ``max_age_hours`` is below 1.
+        ValueError: ``JOBRAKE_RELIEFWEB_APPNAME`` is unset or blank.
     """
     body: dict[str, object] = {
         "profile": "full",

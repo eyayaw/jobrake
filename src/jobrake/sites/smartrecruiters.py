@@ -40,11 +40,10 @@ def _parse_card(listing: dict[str, Any]) -> JobDict:
 
     Raises:
         TypeError: The card's ``id`` and company identifier do not make a posting URL.
-        AttributeError: The card is not an object.
     """
     company = as_dict(listing.get("company"))
     identifier, posting_id = company.get("identifier"), listing.get("id")
-    # A missing identifier leaves the company out of the URL, which card then refuses.
+    # A missing identifier leaves the company out of the URL, which card() then refuses.
     company_url = POSTING_URL.format(company=as_str(identifier) or "", id=posting_id)
     url = readable_url(card, posting_id, company_url)
     location = as_dict(listing.get("location"))
@@ -69,7 +68,7 @@ def _parse_card(listing: dict[str, Any]) -> JobDict:
             as_str(as_dict(listing.get("typeOfEmployment")).get("label"))
         ),
         department=as_str(as_dict(listing.get("department")).get("label")),
-        # Both flags false does not state on-site, so such a card has no workplace type.
+        # Two false flags do not mean on-site, so such a card has no workplace type.
         workplace_type="remote"
         if location.get("remote") is True
         else "hybrid"
@@ -105,12 +104,9 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     """
     Fetch the posting at a URL, or None when SmartRecruiters reports it gone.
 
-    SmartRecruiters reports a posting gone with a 404, or by marking a posting it still
-    serves inactive. A 400 stays a failure: it answers a malformed request,
-    and an ID that belongs to another board.
-
-    Raises:
-        Stopped: The request failed, or the response is unreadable.
+    SmartRecruiters reports a posting gone with a 404, or by serving it marked inactive.
+    A 400 stays a failure, because SmartRecruiters sends it for a malformed request and for an ID
+    that belongs to another board.
     """
     company, posting_id = urlsplit(url).path.strip("/").split("/")
     result = await fetcher.fetch(
@@ -122,7 +118,7 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
 
 
 def _filters(query: str, max_age_hours: int | None, *, remote: bool) -> dict[str, Any]:
-    """Return the search options as the API's query parameters, leaving out an option left unset."""
+    """Return the search options as the API's query parameters, omitting any left unset."""
     params = {}
     if query:
         params["q"] = query
@@ -177,22 +173,11 @@ async def search(
     List the published postings on one employer's SmartRecruiters board.
 
     ``board`` is the company identifier that follows ``jobs.smartrecruiters.com/`` in the board's
-    address. SmartRecruiters applies every option: ``query`` searches titles and locations,
-    and ``max_age_hours`` keeps postings released within that many hours. Pages of up to 100 cards
-    follow one another without pacing or retries until ``results``, the board's last match,
-    or an empty page. A posting that a later page repeats is kept once. An unknown board answers
-    like a board with no postings, so it returns ``[]``, and a search without filters also logs
-    that the board may be misspelled.
-    A card carries no description, so ``details`` fetches each posting with one more request,
-    which a cached posting skips.
-
-    Raises:
-        Stopped: A request failed, SmartRecruiters sent an unreadable response,
-            or an empty page came before the reported total.
-            ``partial`` holds the postings of the pages before it. With ``details``, a posting could
-            not be fetched, and ``partial`` holds every posting, filled where its fetch succeeded,
-            and ``failed`` the URLs of the postings whose fetch failed.
-        ValueError: ``board`` is blank, or ``results`` or ``max_age_hours`` is below 1.
+    URL. ``query`` searches titles and locations, and ``max_age_hours`` keeps postings released
+    within that many hours. SmartRecruiters responds to an unknown board the same way as to an
+    empty one, so the search returns ``[]`` for both, and a search without filters also logs that
+    the board may be misspelled. Search cards have no description, so ``details`` fetches each
+    posting for its description and application link.
     """
     token = board.strip()
     logger.info("reading SmartRecruiters board %r", token)

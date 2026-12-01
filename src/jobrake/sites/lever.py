@@ -35,7 +35,6 @@ def _parse_posting(posting: dict[str, Any]) -> JobDict:
 
     Raises:
         TypeError: The posting lacks an ``id`` or a ``hostedUrl``.
-        AttributeError: The posting is not an object.
     """
     categories = as_dict(posting.get("categories"))
     primary = categories.get("location")
@@ -74,12 +73,7 @@ async def search(
 
     ``board`` is the token that ends the board's address, as in ``jobs.lever.co/spotify``.
     One request returns the whole board, descriptions included, in Lever's order. A board the global
-    host does not know is requested once more from the EU host. Neither request is paced or retried.
-
-    Raises:
-        Stopped: A request failed, neither host has the board, or Lever sent an unreadable response.
-            ``partial`` is empty.
-        ValueError: ``board`` is blank.
+    host does not know is requested once more from the EU host.
     """
     token = board.strip()
     logger.info("reading Lever board %r", token)

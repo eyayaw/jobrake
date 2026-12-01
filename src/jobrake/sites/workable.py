@@ -27,11 +27,10 @@ def _parse_posting(posting: dict[str, Any], company: str | None) -> JobDict:
 
     Raises:
         TypeError: The posting lacks a ``shortcode`` or a ``url``.
-        AttributeError: The posting is not an object.
     """
     listed = [as_dict(place) for place in as_list(posting.get("locations"))]
     # Each place is named with Workable's own text, whose country is a name such as France,
-    # so a country without its code keeps the place.
+    # so a place with a country name but no code is still kept.
     locations = [
         {
             "name": ", ".join(filter(None, _texts(place, ("city", "region", "country")))),
@@ -92,12 +91,7 @@ async def search(
     ``board`` is the token that follows the host in the careers page address,
     as in ``apply.workable.com/huggingface``. One request returns the whole board,
     descriptions included, in Workable's order. A posting open in several places comes back once,
-    with each place in ``locations``. The request is neither paced nor retried.
-
-    Raises:
-        Stopped: The request failed, Workable has no such board, or it sent an unreadable response.
-            ``partial`` is empty.
-        ValueError: ``board`` is blank.
+    with each place in ``locations``.
     """
     token = board.strip()
     logger.info("reading Workable board %r", token)

@@ -154,7 +154,8 @@ def _scrub_css(text: str) -> str:
     if "{" not in text:
         return text
     # A comment inside a block would hide its rule, so the search runs without comments.
-    # They go only from a text that holds a rule, because a file glob in prose holds /* too.
+    # Comments are removed only from a text that holds a rule, because a file glob in prose
+    # contains /* too.
     uncommented = _CSS_COMMENT.sub(" ", text)
     if not _CSS_RULE.search(uncommented):
         return text
@@ -323,8 +324,7 @@ async def _pages(
     ``query`` builds the GraphQL query for a cursor.
 
     Raises:
-        Stopped: A request failed, Indeed answered with an error or an unreadable response,
-            or a page repeated an earlier page's cursor.
+        Stopped: A page repeated an earlier page's cursor.
     """
     cursor: str | None = None
     cursors: set[str] = set()
@@ -397,19 +397,15 @@ async def search(
     postings carrying every listed code. Whitespace around the key and the codes is removed.
     ``remote=True`` adds Indeed's Remote attribute, ``"DSQF7"``, to those codes. ``language`` takes
     Indeed's two-letter code in either case, such as ``"en"``, including the legacy codes ``"iw"``
-    and ``"in"``. The supplied filters combine on every page. Age uses Indeed's ``dateOnIndeed``
-    field, which can differ from the publication timestamp returned as ``posted_at``.
+    and ``"in"``. Age uses Indeed's ``dateOnIndeed`` field, which can differ from the publication
+    timestamp returned as ``posted_at``.
 
-    Each request asks for 100 jobs, newest first. The returned list keeps that order and stops at
-    ``results``. Indeed serves at most ``MAX_RESULTS`` jobs per search, and a search that reaches
-    that cap short of ``results`` warns. Requests are neither paced nor retried.
+    Jobs come newest first. Indeed serves at most ``MAX_RESULTS`` jobs per search, and a search
+    that reaches that cap short of ``results`` warns.
 
     Raises:
-        Stopped: A request failed, Indeed answered with an error or an unreadable response,
-            or a page repeated an earlier page's cursor. ``partial`` holds the jobs collected
-            before it.
-        ValueError: The country is unknown, ``company_ids`` holds more than one ID,
-            a list holds a blank entry, or ``language`` is not two ASCII letters.
+        ValueError: Indeed has no edition for the country, ``company_ids`` holds more than one
+            ID, or ``language`` is not two ASCII letters.
     """
     subdomain, api_code = indeed_domain(country)
     base_url = f"https://{subdomain}.indeed.com"

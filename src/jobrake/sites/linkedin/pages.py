@@ -369,7 +369,6 @@ async def posting_fields(
     canonical ``url``.
 
     Raises:
-        Stopped: The posting could not be read.
         Halt: paced_fetch spent its retries on a 429.
     """
     posting_id = job_id(url)

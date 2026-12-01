@@ -151,17 +151,12 @@ async def search(
     A search by geoId ignores the radius for some places.
     ``query=""`` searches without keywords. A filter left at its default, or given ``[]``,
     applies no restriction. Filters combine and travel with every page.
-    ``details`` hydrates posting pages, reusing cached copies.
+    ``details`` hydrates posting pages.
 
     Search requests share the process-wide fabric pacing. The guest endpoint serves about ten cards
     per page and stops at offset ``MAX_START``, limiting one search to roughly 1,000 cards.
-    Results retain guest-search order and stop at ``results``.
 
     Raises:
-        Stopped: A request failed after its retries, a results request got an answer other than
-            the search endpoint's HTTP 200, or a posting's details could not be fetched.
-            ``partial`` holds the postings collected, with the details fetched so far,
-            and ``failed`` the URLs of those whose read failed.
         ValueError: The location is missing or blank, or the geoid or a company ID uses characters
             other than digits 0-9.
     """

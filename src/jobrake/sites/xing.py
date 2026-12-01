@@ -252,12 +252,7 @@ def _unpack_posting(payload: Json, url: str) -> dict[str, Any] | None:
 
 
 async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
-    """
-    Fetch the posting at a URL through ``job(slug:)``, or None when XING reports it gone.
-
-    Raises:
-        Stopped: The request failed, XING refused the posting, or the response is unreadable.
-    """
+    """Fetch the posting at a URL through ``job(slug:)``, or None when XING reports it gone."""
     posting_id = card(url)["id"]
     body = {
         "operationName": "JobPosting",
@@ -287,13 +282,7 @@ def _query_input(query: str, location: str | None, radius: int, *, remote: bool)
 async def _pages(
     fetcher: Fetcher, query_input: dict[str, Any], since: str | None, results: int
 ) -> AsyncGenerator[tuple[list[JobDict], int]]:
-    """
-    Yield each page's cards with the count of matches XING can serve, for ``collect``.
-
-    Raises:
-        Stopped: A request failed, XING reported an error or sent an unreadable response,
-            or an empty page came before the reported total.
-    """
+    """Yield each page's cards with the count of matches XING can serve, for ``collect``."""
     total = 0
 
     async def read(offset: int) -> tuple[list[Any], int]:
@@ -340,15 +329,7 @@ async def search(
     ``max_age_hours`` counts from the time XING last refreshed a posting. XING serves at most
     ``MAX_RESULTS`` postings per search, and a search that reaches that cap short of ``results``
     warns and returns them. A card lacks the description, so ``details`` fetches each posting
-    with one more request, which a cached posting skips.
-
-    Raises:
-        Stopped: A request failed, XING reported an error or sent an unreadable response, or an
-            empty page came before the reported total. ``partial`` holds the postings of the pages
-            before it. With ``details``, a posting could not be fetched, and ``partial`` holds
-            every posting, filled where its fetch succeeded, and ``failed`` the URLs of the
-            postings whose fetch failed.
-        ValueError: ``results`` or ``max_age_hours`` is below 1, or ``radius`` is below 0.
+    with one more request.
     """
     logger.info("searching XING for %r in %r", query, location or "all locations")
     query_input = _query_input(query, location, radius, remote=remote)

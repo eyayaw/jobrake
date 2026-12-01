@@ -65,7 +65,6 @@ def _parse_card(listing: dict[str, Any]) -> JobDict:
 
     Raises:
         TypeError: The card's ``id`` is not a posting number, as a string or an integer.
-        AttributeError: The card is not an object.
     """
     raw = listing.get("id")
     posting_id = str(number) if (number := as_int(raw)) is not None else raw
@@ -121,7 +120,8 @@ def _block_place(posting: dict[str, Any], label: str | None) -> dict[str, Any]:
         return {}
     # A label lists a posting's cities with commas, and jobLocation then holds the first city's
     # address, or the list itself in addressLocality (29 pages, 2026-11-15). Only a label without
-    # a comma names one city, so one named with its region, such as "Eberbach, Baden", gets none.
+    # a comma is taken as one city, so a single city labeled with its region, such as
+    # "Eberbach, Baden", gets no city or region either.
     one_city = {"city": city, "region": as_str(address.get("addressRegion"))}
     return {
         "name": name,
@@ -162,9 +162,6 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
 
     A closed posting answers 410 and an unknown ID 404. The page carries a whole record, so a search
     result gains the fields its card lacks and a ``postings`` call needs only the URL.
-
-    Raises:
-        Stopped: The request failed, or the page carries no posting data.
     """
     result = await fetcher.fetch(url)
     if result.status in (404, 410):
@@ -242,22 +239,12 @@ async def search(
     """
     Search StepStone's German job board and list the postings it returns.
 
-    StepStone applies every option: ``query`` searches titles and keywords, ``location`` is a German
-    city or postal code, and ``radius`` widens the search around it. ``max_age_hours`` keeps
-    postings posted within that many hours, and ``remote`` those StepStone lists as fully remote.
-    Pages of up to 50 cards follow one another without pacing or retries until ``results``, the last
-    match, or an empty page. StepStone mixes postings outside the radius into the results, each card
-    naming its ``section`` in ``site_data``. A posting that a later page repeats is kept once.
+    ``query`` searches titles and keywords, ``location`` is a German city or postal code, and
+    ``radius`` widens the search around it. ``max_age_hours`` keeps postings posted within that
+    many hours, and ``remote`` those StepStone lists as fully remote. StepStone mixes postings
+    outside the radius into the results, each card naming its ``section`` in ``site_data``.
     A card lacks the description, the employment type, and the company URL, so ``details`` fetches
-    each posting's page with one more request, which a cached posting skips.
-
-    Raises:
-        Stopped: A request failed, StepStone sent an unreadable response, or an empty page came
-            before the reported total. ``partial`` holds the postings of the pages before it.
-            With ``details``, a posting could not be fetched, and ``partial`` holds every posting,
-            filled where its fetch succeeded, and ``failed`` the URLs of the postings whose fetch
-            failed.
-        ValueError: ``results`` or ``max_age_hours`` is below 1, or ``radius`` is below 0.
+    each posting's page with one more request.
     """
     logger.info("searching StepStone for %r in %r", query, location or "Germany")
     shared = _params(query, location, radius, max_age_hours, str(uuid.uuid4()), remote=remote)

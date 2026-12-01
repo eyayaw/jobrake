@@ -86,7 +86,6 @@ def _parse_vacancy(vacancy: dict[str, Any]) -> JobDict:
 
     Raises:
         TypeError: The vacancy lacks an integer ``external_id``.
-        AttributeError: The vacancy is not an object.
     """
     if (whole := as_int(vacancy.get("external_id"))) is None:
         raise TypeError(f"external_id {vacancy.get('external_id')!r} is not an integer")
@@ -156,13 +155,10 @@ async def search(
     ``vacancy_type`` takes the jobs page's tab: ``scientific`` for academic vacancies,
     ``non_scientific`` for the others, or ``all``. A search reads the jobs page for the public token
     the site's search script sends, then pages through the list API up to 50 vacancies at a time,
-    waiting ``DELAY`` seconds before each request to it, without retries.
+    waiting ``DELAY`` seconds before each request to it.
 
     Raises:
-        Stopped: A request failed, AcademicTransfer sent an unreadable page or answer, or an empty
-            page came before the reported count. ``partial`` holds the postings of the pages before
-            it.
-        ValueError: ``vacancy_type`` is not one of the tabs, or ``results`` is below 1.
+        ValueError: ``vacancy_type`` is not one of the tabs.
     """
     [kind] = _codes("vacancy type", VACANCY_TYPES, [vacancy_type])
     params: dict[str, Any] = {"vacancy_type": kind, "is_active": "true", "ordering": "-start_date"}

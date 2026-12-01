@@ -93,7 +93,6 @@ def _cards(commands: list[dict[str, Any]]) -> tuple[list[Tag], int]:
     Raises:
         TypeError: The answer lacks the count.
         KeyError: A command lacks its data.
-        AttributeError: A command is not an object.
     """
     count = next((c["data"] for c in commands if c.get("selector") == "#filter-count-number"), None)
     total = BeautifulSoup(count or "", "html.parser").get_text(strip=True)
@@ -218,9 +217,6 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     Fetch the posting page at a URL and read it, or None when INOMICS reports the posting gone.
 
     An unknown ID answers 404 and a removed posting 410.
-
-    Raises:
-        Stopped: The request failed, or the page cannot be read.
     """
     result = await fetcher.fetch(url)
     if result.status in (404, 410):
@@ -242,20 +238,15 @@ async def search(
     """
     Search the postings on INOMICS and list them in the site's order of relevance.
 
-    INOMICS applies every option. ``category`` takes a category of the site's Job Type menu by its
-    name or its code, and ``jel`` the letter of a JEL field the site's Disciplines menu lists, in
-    any case. Each keeps the postings that match any of its values, and different options all apply.
-    One request reads the first ``results`` cards, without pacing or retries. A card lacks the
-    description and the deadline, so ``details`` fetches each posting's page with one more request,
-    which a cached posting skips.
+    ``category`` takes a category of the site's Job Type menu by its name or its code, and ``jel``
+    the letter of a JEL field the site's Disciplines menu lists, in any case. Each keeps the
+    postings that match any of its values, and different options all apply. One request reads the
+    first ``results`` cards, and the search stops if INOMICS sends fewer than it counted, with
+    those in ``partial``. A card lacks the description and the deadline, so ``details`` fetches
+    each posting's page with one more request.
 
     Raises:
-        Stopped: The request failed or INOMICS sent an answer that cannot be read, and ``partial``
-            is empty. INOMICS sent fewer cards than it counted, and ``partial`` holds them.
-            With ``details``, a posting's page could not be fetched, and ``partial`` holds every
-            posting, filled where its fetch succeeded, and ``failed`` the URLs of the others.
-        ValueError: ``country`` is not an ISO 3166-1 code, a ``category`` or ``jel`` value names no
-            entry of the site's menus, or ``results`` is below 1.
+        ValueError: A ``category`` or ``jel`` value names no entry of the site's menus.
     """
     categories = [f"job-{code}" for code in _codes("category", CATEGORIES, category)]
     fields = [JEL_FIELDS[letter] for letter in _codes("JEL field", JEL_FIELDS.keys(), jel)]

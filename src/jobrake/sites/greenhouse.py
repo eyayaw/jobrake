@@ -21,7 +21,6 @@ def _parse_posting(posting: dict[str, Any]) -> JobDict:
 
     Raises:
         TypeError: The posting lacks an integer ``id`` or an ``absolute_url``.
-        AttributeError: The posting is not an object.
     """
     # str() of any other value would invent an ID.
     if (posting_id := as_int(posting.get("id"))) is None:
@@ -57,12 +56,6 @@ async def search(
 
     ``board`` is the token that ends the board's address, as in ``job-boards.greenhouse.io/airbnb``.
     One request returns the whole board, descriptions included, in Greenhouse's order.
-    It is neither paced nor retried.
-
-    Raises:
-        Stopped: The request failed, Greenhouse has no such board, or it sent an unreadable
-            response. ``partial`` is empty.
-        ValueError: ``board`` is blank.
     """
     token = board.strip()
     logger.info("reading Greenhouse board %r", token)
