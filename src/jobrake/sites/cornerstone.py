@@ -8,10 +8,8 @@ import math
 import re
 from collections.abc import AsyncGenerator
 from datetime import date
-from typing import Annotated, Any, NamedTuple
+from typing import TYPE_CHECKING, Annotated, Any, NamedTuple
 from urllib.parse import parse_qs, urlencode
-
-lazy from bs4 import BeautifulSoup
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, make_job
@@ -33,6 +31,9 @@ from jobrake.utils import (
     on_domain,
     split_url,
 )
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +113,7 @@ def _career_site(board: str) -> _CareerSite:
     )
 
 
-def _parse_context(page: BeautifulSoup) -> _Context:
+def _parse_context(page: "BeautifulSoup") -> _Context:
     """
     Extract the anonymous bearer token, cloud API URL, and culture from ``csod.context``.
 

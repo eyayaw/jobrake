@@ -8,10 +8,8 @@ import math
 import re
 import uuid
 from collections.abc import AsyncGenerator
-from typing import Annotated, Any, NamedTuple
+from typing import TYPE_CHECKING, Annotated, Any, NamedTuple
 from urllib.parse import parse_qs, urlencode
-
-lazy from bs4 import BeautifulSoup
 
 from jobrake.countries import alpha2
 from jobrake.fetchkit import Fetcher, FetchResult
@@ -27,6 +25,9 @@ from jobrake.sites.responses import (
     read_json,
 )
 from jobrake.utils import as_dict, as_int, as_list, as_str, checked, finite, html_text, split_url
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
@@ -357,7 +358,7 @@ def _direct_place(posting: dict[str, Any], edition: _Edition) -> list[dict[str, 
     ]
 
 
-def _parse_direct_page(page: BeautifulSoup, edition: _Edition) -> dict[str, Any]:
+def _parse_direct_page(page: "BeautifulSoup", edition: _Edition) -> dict[str, Any]:
     """
     Read a ``direct_link`` details page for cards that carry no ``tracker_hash``.
 

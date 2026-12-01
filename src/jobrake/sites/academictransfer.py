@@ -5,15 +5,16 @@ import json
 import logging
 from collections.abc import AsyncGenerator
 from functools import partial
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 from urllib.parse import urlencode
-
-lazy from bs4 import BeautifulSoup
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, employment_type, make_job
 from jobrake.sites.responses import collect, json_page, offset_pages, read_html, read_json
 from jobrake.utils import as_int, as_str, checked, finite, html_text, menu_codes
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +53,7 @@ def _validate(*, vacancy_type: str, **_: object) -> None:
     _codes("vacancy type", VACANCY_TYPES, [vacancy_type])
 
 
-def _token(page: BeautifulSoup) -> str:
+def _token(page: "BeautifulSoup") -> str:
     """
     Return the public token a jobs page embeds.
 

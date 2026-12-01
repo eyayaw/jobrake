@@ -6,15 +6,16 @@ import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from functools import partial
 from string import ascii_lowercase
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 from urllib.parse import urlencode, urljoin
-
-lazy from bs4 import BeautifulSoup
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, make_job
 from jobrake.sites.responses import parse_postings, read_html, read_xml
 from jobrake.utils import checked, cutoff, iso_date, menu_codes
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +51,7 @@ def _validate(*, section: list[str] | None, jel: list[str] | None, **_: object) 
     _codes("JEL field", JEL_FIELDS, jel)
 
 
-def _listings(page: BeautifulSoup) -> tuple[str | None, dict[str, str]]:
+def _listings(page: "BeautifulSoup") -> tuple[str | None, dict[str, str]]:
     """
     Return a listings page's absolute export link and each listing's posted date, newest first.
 

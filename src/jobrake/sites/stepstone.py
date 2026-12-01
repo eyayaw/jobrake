@@ -8,8 +8,6 @@ from collections.abc import AsyncGenerator
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
-lazy from bs4 import BeautifulSoup
-
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job
 from jobrake.sites.postings import fill_details, postings_of, readable_url
@@ -23,6 +21,7 @@ from jobrake.utils import (
     epoch_ms_to_iso,
     finite,
     html_text,
+    parse_html,
     split_url,
 )
 
@@ -168,7 +167,7 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
         return None
     if reason := failure(result):
         raise Stopped(f"StepStone request for {url} failed: {reason}")
-    page = BeautifulSoup(result.text, "html.parser")
+    page = parse_html(result.text)
     posting = next(iter(json_ld(page, {"JobPosting"})), None)
     if posting is None:
         raise Stopped(

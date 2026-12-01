@@ -3,7 +3,7 @@ name = "jobrake"
 version = "0.37.0"
 description = "Fetch job postings from LinkedIn, Indeed, Workday, and more in one format—no sign-in."
 readme = "README.md"
-requires-python = ">=3.15"
+requires-python = ">=3.12"
 authors = [{ name = "Eyayaw Beze" }]
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES"]
@@ -107,7 +107,7 @@ max-nested-blocks = 3
 allow-star-arg-any = true
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"__future__.annotations".msg = "Python 3.14 defers annotations (PEP 649)."
+"__future__.annotations".msg = "site_options() inspects Annotated types at runtime; quote TYPE_CHECKING names instead."
 
 [tool.ty.rules]
 missing-type-argument = "error" # reject bare list or dict in annotations

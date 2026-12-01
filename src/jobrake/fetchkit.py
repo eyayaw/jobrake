@@ -3,9 +3,10 @@
 import logging
 import math
 from dataclasses import dataclass, field
-from typing import Any, Protocol, Self
+from typing import TYPE_CHECKING, Any, Protocol, Self
 
-lazy import httpx
+if TYPE_CHECKING:
+    import httpx
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +79,7 @@ class HttpxFetcher:
         timeout: float = 30.0,
         *,
         headers: dict[str, str] | None = None,
-        transport: httpx.AsyncBaseTransport | None = None,
+        transport: "httpx.AsyncBaseTransport | None" = None,
     ) -> None:
         """
         Apply ``timeout``, in seconds, to each network operation.
@@ -89,6 +90,8 @@ class HttpxFetcher:
         Raises:
             ValueError: ``timeout`` is not finite and positive.
         """
+        import httpx  # noqa: PLC0415  deferred for CLI startup
+
         timeout = float(timeout)
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")

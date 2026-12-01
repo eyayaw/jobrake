@@ -5,13 +5,11 @@ from collections.abc import AsyncGenerator
 from typing import Annotated
 from urllib.parse import urlencode, urlsplit
 
-lazy from bs4 import BeautifulSoup
-
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, make_job
 from jobrake.sites.postings import fill_details
 from jobrake.sites.responses import collect, failure
-from jobrake.utils import checked
+from jobrake.utils import checked, parse_html
 
 from .client import SEARCH_URL, numeric, paced_fetch
 from .pages import WORKERS, card, posting_fields
@@ -25,7 +23,7 @@ def _parse_page(html: str) -> tuple[list[JobDict], int]:
     """Parse card summaries, and count every card LinkedIn served, parsable or not."""
     # Search cards contain only summary fields. posting_fields() reads the detail fields from
     # each posting page.
-    soup = BeautifulSoup(html, "html.parser")
+    soup = parse_html(html)
     cards = soup.find_all("div", class_="base-search-card")
     jobs = []
     for tag in cards:

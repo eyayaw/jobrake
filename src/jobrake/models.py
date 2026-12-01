@@ -13,7 +13,7 @@ WorkplaceType = Literal["remote", "hybrid", "on_site"]
 WORKPLACE_TYPES: tuple[WorkplaceType, ...] = get_args(WorkplaceType)
 
 
-class Place(TypedDict, closed=True):
+class Place(TypedDict):
     """
     One place a posting names, with the parts the site gives for it.
 
@@ -30,7 +30,7 @@ class Place(TypedDict, closed=True):
     longitude: NotRequired[float]
 
 
-class JobDict(TypedDict, closed=True):
+class JobDict(TypedDict):
     """
     A posting from any site, under shared field names.
 

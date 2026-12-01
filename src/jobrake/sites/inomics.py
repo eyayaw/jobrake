@@ -4,16 +4,17 @@ import functools
 import logging
 import math
 import re
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 from urllib.parse import urlencode
-
-lazy from bs4 import BeautifulSoup, Tag
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, make_job, workplace_type
 from jobrake.sites.postings import fill_details, postings_of
 from jobrake.sites.responses import json_ld, parse_postings, read_html, read_json
-from jobrake.utils import as_dict, as_str, checked, html_text, menu_codes, split_url
+from jobrake.utils import as_dict, as_str, checked, html_text, menu_codes, parse_html, split_url
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup, Tag
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +87,7 @@ def _validate(*, category: list[str] | None, jel: list[str] | None, **_: object)
     _codes("JEL field", JEL_FIELDS.keys(), jel)
 
 
-def _cards(commands: list[dict[str, Any]]) -> tuple[list[Tag], int]:
+def _cards(commands: list[dict[str, Any]]) -> tuple[list["Tag"], int]:
     """
     Return the cards of a search answer and the count of all its matches.
 
@@ -95,7 +96,7 @@ def _cards(commands: list[dict[str, Any]]) -> tuple[list[Tag], int]:
         KeyError: A command lacks its data.
     """
     count = next((c["data"] for c in commands if c.get("selector") == "#filter-count-number"), None)
-    total = BeautifulSoup(count or "", "html.parser").get_text(strip=True)
+    total = parse_html(count or "").get_text(strip=True)
     if not total.isdigit():
         raise TypeError(f"the answer holds no result count, only {count!r}")
     # The first command sets the content, and each later one appends 20 more cards.
@@ -104,10 +105,10 @@ def _cards(commands: list[dict[str, Any]]) -> tuple[list[Tag], int]:
         for command in commands
         if command.get("selector") == "#block-venice-content"
     )
-    return BeautifulSoup(content, "html.parser").select("ul.posts > li"), int(total)
+    return parse_html(content).select("ul.posts > li"), int(total)
 
 
-def _parse_card(card: Tag) -> JobDict:
+def _parse_card(card: "Tag") -> JobDict:
     """
     Build a record from one card of a search answer.
 
@@ -168,7 +169,7 @@ def _place(blocks: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _parse_page(page: BeautifulSoup) -> dict[str, Any]:
+def _parse_page(page: "BeautifulSoup") -> dict[str, Any]:
     """
     Read a posting page into a whole record's fields.
 

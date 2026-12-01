@@ -1,5 +1,8 @@
 """ISO 3166-1 country codes, which the ``country`` option and each place's ``country_code`` use."""
 
+from collections.abc import Mapping
+from types import MappingProxyType
+
 # Each country's ISO 3166-1 alpha-2 code followed by its alpha-3 code, as Debian's iso-codes lists
 # them (generated from pycountry 26.2.16 on 2026-11-24): 249 countries.
 _TABLE = """
@@ -21,9 +24,11 @@ SXSXM SYSYR SZSWZ TCTCA TDTCD TFATF TGTGO THTHA TJTJK TKTKL TLTLS TMTKM TNTUN TO
 TTTTO TVTUV TWTWN TZTZA UAUKR UGUGA UMUMI USUSA UYURY UZUZB VAVAT VCVCT VEVEN VGVGB VIVIR
 VNVNM VUVUT WFWLF WSWSM YEYEM YTMYT ZAZAF ZMZMB ZWZWE
 """
-ALPHA3: frozendict[str, str] = frozendict({pair[:2]: pair[2:] for pair in _TABLE.split()})
+ALPHA3: Mapping[str, str] = MappingProxyType({pair[:2]: pair[2:] for pair in _TABLE.split()})
 # `alpha2` resolves in upper case. ISO reserves UK for the United Kingdom, whose code is GB.
-_ALPHA2 = frozendict({**{a2: a2, a3: a2} for a2, a3 in ALPHA3.items()}, UK="GB")
+_ALPHA2: Mapping[str, str] = MappingProxyType(
+    {code: a2 for a2, a3 in ALPHA3.items() for code in (a2, a3)} | {"UK": "GB"}
+)
 
 
 def alpha2(code: str) -> str | None:

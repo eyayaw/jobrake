@@ -5,16 +5,14 @@ import functools
 import logging
 import re
 from html import unescape
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, unquote, urlsplit, urlunsplit
-
-lazy from bs4 import BeautifulSoup
 
 from jobrake.fetchkit import Fetcher, FetchResult
 from jobrake.models import JobDict, Place, Stopped, employment_type, make_job, make_places
 from jobrake.sites.postings import Halt, postings_of
 from jobrake.sites.responses import failure, json_ld
-from jobrake.utils import as_dict, as_int, finite, html_text, split_url
+from jobrake.utils import as_dict, as_int, finite, html_text, parse_html, split_url
 
 from .client import (
     EN_US_QUERY,
@@ -25,6 +23,9 @@ from .client import (
     on_linkedin,
     paced_fetch,
 )
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
@@ -54,18 +55,18 @@ def _number_value(value: object) -> float | None:
     return finite(_first(value))
 
 
-def _tag_text(soup: BeautifulSoup, selector: str) -> str | None:
+def _tag_text(soup: "BeautifulSoup", selector: str) -> str | None:
     """Read the text of the first element matching a selector."""
     node = soup.select_one(selector)
     return node.get_text(strip=True) if node else None
 
 
-def _description(soup: BeautifulSoup) -> str:
+def _description(soup: "BeautifulSoup") -> str:
     div = soup.find("div", class_=lambda c: bool(c and "show-more-less-html__markup" in c))
     return html_text(div.decode_contents()) if div else ""
 
 
-def _criteria(soup: BeautifulSoup) -> dict[str, str]:
+def _criteria(soup: "BeautifulSoup") -> dict[str, str]:
     """Index LinkedIn criteria rows by their displayed labels."""
     pairs = {}
     for item in soup.select(".description__job-criteria-item"):
@@ -80,7 +81,7 @@ _SALARY_BOUND = re.compile(r"([A-Z]{3})\s?(\d[\d,]*(?:\.\d+)?)/(yr|mo|wk|day|hr)
 _SALARY_PERIODS = {"yr": "YEAR", "mo": "MONTH", "wk": "WEEK", "day": "DAY", "hr": "HOUR"}
 
 
-def _salary(soup: BeautifulSoup) -> dict[str, Any]:
+def _salary(soup: "BeautifulSoup") -> dict[str, Any]:
     """
     Parse a two-bound en-US salary range from topcard markup.
 
@@ -102,7 +103,7 @@ def _salary(soup: BeautifulSoup) -> dict[str, Any]:
     }
 
 
-def _company(soup: BeautifulSoup) -> dict[str, Any]:
+def _company(soup: "BeautifulSoup") -> dict[str, Any]:
     """Extract company URL and logo fields from topcard markup."""
     link = soup.select_one("a.topcard__org-name-link")
     logo = soup.select_one("img.artdeco-entity-image")
@@ -112,7 +113,7 @@ def _company(soup: BeautifulSoup) -> dict[str, Any]:
     }
 
 
-def _apply_type(soup: BeautifulSoup) -> str | None:
+def _apply_type(soup: "BeautifulSoup") -> str | None:
     """
     Return the apply kind the page's apply link names.
 
@@ -124,7 +125,7 @@ def _apply_type(soup: BeautifulSoup) -> str | None:
     return None
 
 
-def _applicants(soup: BeautifulSoup) -> int | None:
+def _applicants(soup: "BeautifulSoup") -> int | None:
     # The prose around it is localized, but the number is not.
     # LinkedIn displays counts above 200 as "Over 200", so no thousands separator appears.
     caption = soup.select_one(".num-applicants__caption")
@@ -154,7 +155,7 @@ def _block_places(posting: dict[str, Any]) -> list[dict[str, Any]]:
     return places
 
 
-def _parse_posting(soup: BeautifulSoup) -> dict[str, Any]:
+def _parse_posting(soup: "BeautifulSoup") -> dict[str, Any]:
     """
     Extract model fields from a posting page.
 
@@ -252,7 +253,7 @@ def _fragment_url(html: str, posting_id: str) -> str:
     Raises:
         Stopped: The link is missing or points at another posting.
     """
-    link = BeautifulSoup(html, "html.parser").select_one("a.topcard__link[href]")
+    link = parse_html(html).select_one("a.topcard__link[href]")
     if link is None:
         raise Stopped(
             "its guest fragment names no posting URL, so LinkedIn's markup may have changed. "
@@ -304,7 +305,7 @@ async def _page(
         if not _posting_url(result.url, posting_id, (_PAGE_PATH,)):
             return url, {}
         url = _canonical(result.url)
-        soup = BeautifulSoup(result.text, "html.parser")
+        soup = parse_html(result.text)
         # Measured 2026-11-07: www pages name the posting country's canonical URL here even when
         # they omit its schema.org fields.
         link = soup.select_one('link[rel="canonical"][href]')
@@ -392,7 +393,7 @@ async def posting_fields(
             raise Stopped("its en-US fragment is gone")
         # The fragment is the only source left, so it must name this posting.
         _fragment_url(fragment.text, posting_id)
-        if not (fields := _parse_posting(BeautifulSoup(fragment.text, "html.parser"))):
+        if not (fields := _parse_posting(parse_html(fragment.text))):
             raise Stopped("its guest fragment yielded no fields")
     return fields | {"url": url}
 

@@ -8,14 +8,15 @@ import re
 from collections.abc import Awaitable, Callable, Collection, Mapping
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
-from types import NoneType
-from typing import Annotated, Any, NamedTuple, Union, get_args, get_origin, overload
+from types import NoneType, UnionType
+from typing import TYPE_CHECKING, Annotated, Any, NamedTuple, Union, get_args, get_origin, overload
 from urllib.parse import SplitResult, urlsplit
 
-lazy from bs4 import BeautifulSoup
-lazy from bs4.element import Tag
-
 from jobrake.countries import alpha2
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup
+    from bs4.element import Tag
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,14 @@ _BLOCK_TAGS = (
 _INVISIBLE = re.compile("[\u00ad\u200b\u2060\ufeff\u202a-\u202e\u2066-\u2069]")
 
 
-def _style(tag: Tag) -> dict[str, str]:
+def parse_html(html: str) -> "BeautifulSoup":
+    """Parse an HTML string with the standard-library parser."""
+    from bs4 import BeautifulSoup  # noqa: PLC0415  deferred for CLI startup
+
+    return BeautifulSoup(html, "html.parser")
+
+
+def _style(tag: "Tag") -> dict[str, str]:
     """Read a tag's inline declarations, the last one winning for each property."""
     css = re.sub(r"/\*.*?\*/", "", str(tag.get("style", "")), flags=re.DOTALL)
     declarations = (part.partition(":") for part in css.split(";"))
@@ -83,7 +91,7 @@ def html_text(html: str) -> str:
     """
     if not html:
         return ""
-    soup = BeautifulSoup(html, "html.parser")
+    soup = parse_html(html)
     for tag in soup.find_all(True):
         if tag.decomposed:  # inside an element removed earlier in this loop
             continue
@@ -152,7 +160,8 @@ def site_options(function: Callable[..., object]) -> dict[str, Option]:
         kind, help_text, *_ = get_args(param.annotation)
         if not isinstance(help_text, str) or not help_text.strip():
             raise TypeError(f"{where}: give {param.name} a help string in its Annotated")
-        members = get_args(kind) if get_origin(kind) is Union else ()
+        # Before Python 3.14, ``X | None`` has origin UnionType rather than typing.Union.
+        members = get_args(kind) if get_origin(kind) in (Union, UnionType) else ()
         optional = NoneType in members and len(members) == 2
         if optional:
             (kind,) = (member for member in members if member is not NoneType)
@@ -400,7 +409,7 @@ def epoch_ms_to_iso(ms: object, *, name: str, url: object) -> str | None:
     number = finite(ms)
     try:
         stamp = datetime.fromtimestamp(number / 1000.0, tz=UTC) if number is not None else None
-    except ValueError, OSError, OverflowError:
+    except (ValueError, OSError, OverflowError):
         stamp = None
     if stamp is None:
         logger.warning("%s %r of %s is not epoch milliseconds", name, ms, url)

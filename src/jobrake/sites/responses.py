@@ -5,13 +5,14 @@ import logging
 import xml.etree.ElementTree as ET
 from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator, Set
 from contextlib import suppress
-from typing import Any
-
-lazy from bs4 import BeautifulSoup
+from typing import TYPE_CHECKING, Any
 
 from jobrake.fetchkit import FetchResult
 from jobrake.models import JobDict, Stopped
-from jobrake.utils import finite, report_progress, site_name
+from jobrake.utils import finite, parse_html, report_progress, site_name
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup
 
 # What a parser raises for site data it cannot read: a missing key or index (LookupError), a value
 # of the wrong type (TypeError, or AttributeError from .get on a non-dict), or text that does not
@@ -108,7 +109,7 @@ def read_xml[T](
         raise _unreadable(site, error) from error
 
 
-def read_html[T](result: FetchResult, unpack: Callable[[BeautifulSoup], T], *, site: str) -> T:
+def read_html[T](result: FetchResult, unpack: Callable[["BeautifulSoup"], T], *, site: str) -> T:
     """
     Return what ``unpack`` extracts from the HTML page of a site's response.
 
@@ -119,7 +120,7 @@ def read_html[T](result: FetchResult, unpack: Callable[[BeautifulSoup], T], *, s
     """
     _stop_if_failed(result, site, None, None)
     try:
-        return unpack(BeautifulSoup(result.text, "html.parser"))
+        return unpack(parse_html(result.text))
     except UNREADABLE as error:
         raise _unreadable(site, error) from error
 
@@ -137,7 +138,7 @@ def _typed(node: object, types: Set[str]) -> Iterator[dict[str, Any]]:
         yield from _typed(node.get("@graph"), types)
 
 
-def json_ld(page: BeautifulSoup, types: Set[str]) -> list[dict[str, Any]]:
+def json_ld(page: "BeautifulSoup", types: Set[str]) -> list[dict[str, Any]]:
     """
     Return the page's JSON-LD nodes whose ``@type`` names one of ``types``, in page order.
 

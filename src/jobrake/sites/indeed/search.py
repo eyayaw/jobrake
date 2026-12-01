@@ -284,7 +284,7 @@ def search_results(data: Json) -> tuple[Any, list[Any]]:
     try:
         search = data["data"]["jobSearch"]
         return search, json_list(search, "results")
-    except KeyError, TypeError:
+    except (KeyError, TypeError):
         # A GraphQL error arrives as HTTP 200 with null data. Usable data alongside errors
         # parses and is kept.
         if message := _graphql_error_message(data):

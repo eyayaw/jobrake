@@ -22,17 +22,25 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.15"
       - uses: j178/prek-action@7b101f8338a08d2bd6fdb3625e4e7692428763a3 # v3.1.1
         with:
           prek-version: "0.5.5"
 
-  # Linux is covered by the checks job above.
+  # Linux on 3.15 is covered by the checks job above.
   platforms:
-    name: test (${{ matrix.os }})
+    name: test (${{ matrix.os }}, ${{ matrix.python-version }})
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: macos-latest
+            python-version: "3.15"
+          - os: windows-latest
+            python-version: "3.15"
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -42,11 +50,11 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          python-version: "3.15"
+          python-version: ${{ matrix.python-version }}
       - run: uv run --locked pytest -q
 
   # The checks job runs the suite from the lock. This one runs it on the oldest
-  # versions the dependency ranges allow.
+  # Python and dependency versions the ranges allow.
   test:
     name: test (lowest-direct)
     runs-on: ubuntu-latest
@@ -58,5 +66,5 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          python-version: "3.15"
+          python-version: "3.12"
       - run: uv run --resolution lowest-direct pytest -q
