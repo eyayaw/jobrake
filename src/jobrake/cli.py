@@ -347,7 +347,8 @@ def _write_jobs(args: argparse.Namespace, jobs: list[JobDict], fmt: str) -> int 
     text = RENDERERS[fmt](jobs)
     created = written = False
     try:
-        with args.output.open("x", encoding="utf-8") as output:
+        # newline="" prevents Windows text mode from turning embedded \n in CSV fields into \r\n.
+        with args.output.open("x", encoding="utf-8", newline="") as output:
             created = True
             output.write(text)
         written = True
