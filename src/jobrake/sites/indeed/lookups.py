@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from urllib.parse import urlencode
 
 from jobrake.fetchkit import Fetcher
-from jobrake.sites.responses import json_list, read_json
+from jobrake.sites.responses import Json, json_list, read_json
 from jobrake.utils import as_dict, as_str, checked
 
 from .client import API_HEADERS, API_URL, AUTOCOMPLETE_HEADERS, AUTOCOMPLETE_URL
@@ -55,7 +55,7 @@ async def _suggestions(
     url = f"{AUTOCOMPLETE_URL}/{kind}?{urlencode(params | extra)}"
     result = await fetcher.fetch(url, headers=AUTOCOMPLETE_HEADERS)
 
-    def candidates(hits: Any) -> list[dict[str, str]]:  # noqa: ANN401  any decoded JSON, which json_list checks
+    def candidates(hits: Json) -> list[dict[str, str]]:
         found = [c for hit in json_list(hits) if (c := _candidate(hit, id_key, "suggestion"))]
         if hits and not found:
             keys = " and ".join(sorted({id_key, "suggestion"}))
@@ -100,7 +100,7 @@ async def companies(
     return await _suggestions(fetcher, "company", name, country)
 
 
-def _attribute_codes(payload: Any) -> list[dict[str, str]]:  # noqa: ANN401  any decoded JSON, which json_list checks
+def _attribute_codes(payload: Json) -> list[dict[str, str]]:
     """
     Collect each attribute code of a search response once, in first-seen order.
 

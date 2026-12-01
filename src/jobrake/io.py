@@ -4,7 +4,7 @@ import csv
 import io
 import json
 
-from .models import JOB_FIELDS, JobDict
+from jobrake.models import JOB_FIELDS, JobDict
 
 
 def _csv(jobs: list[JobDict]) -> str:

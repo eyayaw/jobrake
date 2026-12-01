@@ -4,6 +4,7 @@ import functools
 import itertools
 import json
 import logging
+import math
 import re
 from collections.abc import AsyncGenerator
 from datetime import date
@@ -314,7 +315,7 @@ async def search(
         "radius": None,
         # The API filters posting age in whole days (measured 2026-11-24 on World Bank Group with
         # 1, 2, 3, 5, 7, 10, and 14 days), so hours round up.
-        "postingsWithinDays": -(-max_age_hours // 24) if max_age_hours is not None else None,
+        "postingsWithinDays": math.ceil(max_age_hours / 24) if max_age_hours is not None else None,
         "customFieldCheckboxKeys": [],
         "customFieldDropdowns": [],
         "customFieldRadios": [],

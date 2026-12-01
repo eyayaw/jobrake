@@ -3,12 +3,13 @@
 import difflib
 import itertools
 import logging
+import math
 from collections.abc import AsyncGenerator
 from typing import Annotated, Any
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, make_job
-from jobrake.sites.responses import collect, json_list, json_page, offset_pages, read_json
+from jobrake.sites.responses import Json, collect, json_list, json_page, offset_pages, read_json
 from jobrake.utils import as_dict, as_int, as_list, as_str, checked, html_text
 
 logger = logging.getLogger(__name__)
@@ -102,7 +103,7 @@ def _entries(items: object, code: str, name: str) -> list[tuple[str, str]]:
     ]
 
 
-def _catalog(payload: Any) -> dict[str, list[tuple[str, str]]]:  # noqa: ANN401  any decoded JSON, which _catalog checks
+def _catalog(payload: Json) -> dict[str, list[tuple[str, str]]]:
     """
     Return the ``(code, name)`` entries of each filter in the site's filter catalog.
 
@@ -247,8 +248,8 @@ async def search(
     if max_age_hours is not None:
         # The site's Date Posted filter keeps the openings whose startDate lies within span days of
         # now. Its menu offers 1, 7, and 30, but it takes any whole number and truncates a fraction
-        # (measured 2026-11-17), so the hours round up to whole days in integer arithmetic.
-        config["span"] = [str(-(-max_age_hours // 24))]
+        # (measured 2026-11-17), so the hours round up to whole days.
+        config["span"] = [str(math.ceil(max_age_hours / 24))]
     logger.info("reading UN Careers openings%s", f" with {config}" if config else "")
     return await collect("uncareers", _pages(fetcher, config, min(PAGE_SIZE, results)), results)
 

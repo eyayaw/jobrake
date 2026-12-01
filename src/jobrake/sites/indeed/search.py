@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlencode
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, WorkplaceType, employment_type, make_job
-from jobrake.sites.responses import collect, json_list, parse_postings, read_json
+from jobrake.sites.responses import Json, collect, json_list, parse_postings, read_json
 from jobrake.utils import (
     as_dict,
     as_list,
@@ -271,7 +271,7 @@ def _graphql_error_message(payload: object) -> str | None:
     return None
 
 
-def search_results(data: Any) -> tuple[Any, list[Any]]:  # noqa: ANN401  any decoded JSON
+def search_results(data: Json) -> tuple[Any, list[Any]]:
     """
     Return the ``jobSearch`` object of a GraphQL response and its list of results.
 

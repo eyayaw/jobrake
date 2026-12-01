@@ -18,12 +18,11 @@ from types import ModuleType
 from typing import Any, Never, TextIO, override
 
 from jobrake import __version__
-
-from .fetchkit import HttpxFetcher
-from .io import RENDERERS
-from .models import JobDict, Stopped
-from .sites import SITES
-from .utils import site_name, site_options
+from jobrake.fetchkit import HttpxFetcher
+from jobrake.io import RENDERERS
+from jobrake.models import JobDict, Stopped
+from jobrake.sites import SITES
+from jobrake.utils import site_name, site_options
 
 logger = logging.getLogger(__name__)
 

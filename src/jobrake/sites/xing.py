@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, WorkplaceType, employment_type, make_job
 from jobrake.sites.postings import fill_details, postings_of, readable_url
-from jobrake.sites.responses import collect, json_page, offset_pages, read_json
+from jobrake.sites.responses import Json, collect, json_page, offset_pages, read_json
 from jobrake.utils import as_dict, as_list, as_str, checked, cutoff, finite, html_text, split_url
 
 logger = logging.getLogger(__name__)
@@ -104,7 +104,7 @@ query JobPosting($slug: String!) {{
 """
 
 
-def _data(payload: Any) -> Any:  # noqa: ANN401  decoded JSON checked by its caller
+def _data(payload: Json) -> Json:
     """
     Return a response's ``data``.
 
@@ -215,7 +215,7 @@ def _parse_card(entry: dict[str, Any]) -> JobDict:
     return make_job(site="xing", id=posting_id, url=url, **_visible_fields(posting))
 
 
-def _unpack_page(payload: Any) -> tuple[list[Any], int]:  # noqa: ANN401  decoded JSON checked here
+def _unpack_page(payload: Json) -> tuple[list[Any], int]:
     """
     Return the ``collection`` list and ``boundedTotal.total`` of a search response.
 
@@ -227,7 +227,7 @@ def _unpack_page(payload: Any) -> tuple[list[Any], int]:  # noqa: ANN401  decode
     return json_page(response | response["boundedTotal"], "collection", "total")
 
 
-def _unpack_posting(payload: Any, url: str) -> dict[str, Any] | None:  # noqa: ANN401  decoded JSON checked here
+def _unpack_posting(payload: Json, url: str) -> dict[str, Any] | None:
     """
     Read a ``job(slug:)`` response into a whole record's fields, or None when the posting is gone.
 

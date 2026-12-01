@@ -11,7 +11,7 @@ from typing import Annotated, Any
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, employment_type, make_job
 from jobrake.sites.postings import fill_details, postings_of, readable_url
-from jobrake.sites.responses import collect, cut_short, json_page, parse_postings, read_json
+from jobrake.sites.responses import collect, json_page, offset_pages, read_json
 from jobrake.utils import as_dict, as_list, as_str, checked, html_text, split_url
 
 logger = logging.getLogger(__name__)
@@ -137,13 +137,14 @@ async def _pages(
             or an empty page came before the total.
     """
     tenant, site_url, api_url, _ = _career_site(board)
-    parse = functools.partial(_parse_card, site_url=site_url, tenant=tenant)
     unknown = (
         f"Workday has no career site at {board!r}. Copy the URL of the employer's "
         f"job search page, such as {EXAMPLE_BOARD}"
     )
-    offset, total = 0, None
-    while total is None or offset < total:
+    total = 0
+
+    async def read(offset: int) -> tuple[list[Any], int]:
+        nonlocal total
         body = {"appliedFacets": {}, "limit": limit, "offset": offset, "searchText": query}
         result = await fetcher.fetch(f"{api_url}/jobs", json=body)
         cards, page_total = read_json(
@@ -152,17 +153,18 @@ async def _pages(
             site="workday",
             board=site_url,
             # A site that served a page exists, so a later 404 is a failed request.
-            unknown=unknown if total is None else None,
+            unknown=unknown if offset == 0 else None,
         )
         # A career site can report total 0 on later pages (measured 2026-11-14),
         # so the first page's total stands.
-        total = page_total if total is None else total
-        if not cards and offset < total:
-            raise cut_short(f"Workday site {site_url}", total, offset)
-        if not cards:
-            break
-        offset += len(cards)
-        yield parse_postings(cards, parse, site="workday"), total
+        if offset == 0:
+            total = page_total
+        return cards, total
+
+    parse = functools.partial(_parse_card, site_url=site_url, tenant=tenant)
+    where = f"Workday site {site_url}"
+    async for page in offset_pages(read, parse, site="workday", where=where):
+        yield page
     if total >= MAX_TOTAL:
         logger.warning(
             "Workday reports at most %d postings per search, fewer than requested. "

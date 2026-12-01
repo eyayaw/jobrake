@@ -1,16 +1,16 @@
 """Look up LinkedIn place and company IDs by name through the guest typeahead."""
 
-from typing import Annotated, Any
+from typing import Annotated
 from urllib.parse import urlencode
 
 from jobrake.fetchkit import Fetcher
-from jobrake.sites.responses import json_list, read_json
+from jobrake.sites.responses import Json, json_list, read_json
 from jobrake.utils import as_dict, as_str, checked
 
 from . import client
 
 
-def _candidates(hits: Any) -> list[dict[str, str]]:  # noqa: ANN401  any decoded JSON, which json_list checks
+def _candidates(hits: Json) -> list[dict[str, str]]:
     """
     Read the typeahead hits that ``search`` can use, those with a numeric ID and a name.
 

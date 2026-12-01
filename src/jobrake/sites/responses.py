@@ -16,6 +16,9 @@ from jobrake.utils import finite, report_progress, site_name
 # What a parser raises for site data it cannot read: a missing key or index, a value of the wrong
 # type, or text that does not parse, such as JSON, a number, a date, or a URL.
 UNREADABLE = (TypeError, ValueError, LookupError, AttributeError)
+# Decoded JSON of unchecked shape. Code that takes it reads the keys the site's format promises
+# and raises one of UNREADABLE for a body that lacks them.
+type Json = Any
 
 
 def failure(result: FetchResult) -> str | None:
@@ -46,7 +49,7 @@ def _unreadable(site: str, error: Exception) -> Stopped:
 
 def read_json[T](
     result: FetchResult,
-    unpack: Callable[[Any], T],
+    unpack: Callable[[Json], T],
     *,
     site: str,
     board: str | None = None,
@@ -148,7 +151,7 @@ def json_ld(page: BeautifulSoup, types: Set[str]) -> list[dict[str, Any]]:
     return nodes
 
 
-def json_list(payload: Any, key: str | None = None) -> list[Any]:  # noqa: ANN401  any decoded JSON, which json_list checks
+def json_list(payload: Json, key: str | None = None) -> list[Any]:
     """
     Return ``payload[key]``, or ``payload`` itself without a key, checking that it is a list.
 
@@ -162,7 +165,7 @@ def json_list(payload: Any, key: str | None = None) -> list[Any]:  # noqa: ANN40
     return value
 
 
-def json_page(payload: Any, key: str, total: str) -> tuple[list[Any], int]:  # noqa: ANN401  any decoded JSON, which json_page checks
+def json_page(payload: Json, key: str, total: str) -> tuple[list[Any], int]:
     """
     Return a page's ``payload[key]`` list and the count of all matches in ``payload[total]``.
 
@@ -175,18 +178,6 @@ def json_page(payload: Any, key: str, total: str) -> tuple[list[Any], int]:  # n
     if count is None:
         raise TypeError(f"{total} {payload[total]!r} is not a number")
     return json_list(payload, key), int(count)
-
-
-def cut_short(where: str, total: int, offset: int) -> Stopped:
-    """
-    Return the ``Stopped`` for an empty page that came before the ``total`` a search reported.
-
-    ``where`` names the site, and the board when it has one. ``offset`` counts the cards sent.
-    """
-    return Stopped(
-        f"{where} reported {total} postings but sent an empty page after {offset}, so the result "
-        "may be incomplete. Postings may have closed during the search; try running it again"
-    )
 
 
 def parse_postings(
@@ -237,7 +228,11 @@ async def offset_pages[T](
         if offset >= total:
             return
     if offset < total:
-        raise cut_short(where or site_name(site), total, offset)
+        raise Stopped(
+            f"{where or site_name(site)} reported {total} postings but sent an empty page after "
+            f"{offset}, so the result may be incomplete. Postings may have closed during the "
+            "search; try running it again"
+        )
 
 
 async def collect(

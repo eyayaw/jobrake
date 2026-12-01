@@ -4,6 +4,7 @@ import functools
 import hashlib
 import itertools
 import logging
+import math
 import re
 import uuid
 from collections.abc import AsyncGenerator
@@ -16,7 +17,15 @@ from jobrake.countries import alpha2
 from jobrake.fetchkit import Fetcher, FetchResult
 from jobrake.models import JobDict, Stopped, employment_type, make_job
 from jobrake.sites.postings import Reader, fill_details
-from jobrake.sites.responses import collect, json_ld, json_page, offset_pages, read_html, read_json
+from jobrake.sites.responses import (
+    Json,
+    collect,
+    json_ld,
+    json_page,
+    offset_pages,
+    read_html,
+    read_json,
+)
 from jobrake.utils import as_dict, as_int, as_list, as_str, checked, finite, html_text, split_url
 
 logger = logging.getLogger(__name__)
@@ -153,7 +162,7 @@ class _Session:
             },
         )
 
-        def read_sid(body: Any) -> str:  # noqa: ANN401  decoded JSON validated here
+        def read_sid(body: Json) -> str:
             if not (sid := _text(body["sid"])):
                 raise TypeError(f"sid {body['sid']!r} is not a nonblank string")
             return sid
@@ -385,7 +394,7 @@ def _parse_direct_page(page: BeautifulSoup, edition: _Edition) -> dict[str, Any]
     }
 
 
-def _read_search_page(payload: Any) -> tuple[list[Any], int]:  # noqa: ANN401  decoded JSON checked here
+def _read_search_page(payload: Json) -> tuple[list[Any], int]:
     """Return the ``docs`` and ``pager.total_entries`` of a ``/search`` response."""
     results = payload["contract"]["results"]
     return json_page(results["pager"] | results, "docs", "total_entries")
@@ -437,7 +446,7 @@ async def _read_ad(
     if result.status in (404, 410):
         return None
 
-    def unpack(body: Any) -> dict[str, Any] | None:  # noqa: ANN401  decoded JSON validated here
+    def unpack(body: Json) -> dict[str, Any] | None:
         ad = body["ad"]
         # get_ad sends is_deleted and salary_is_predicted as 0 or 1 (41 postings in 6 editions,
         # 2026-11-24).
@@ -540,7 +549,7 @@ async def search(
         shared["d"] = round(radius / 1.609344) if edition.miles else radius
     if max_age_hours is not None:
         # Adzuna's f filter counts whole days (NOW/DAY-fDAYS), so hours round up.
-        shared["f"] = -(-max_age_hours // 24)
+        shared["f"] = math.ceil(max_age_hours / 24)
     meta: dict[str, _CardMeta] = {}
     pages = _pages(fetcher, session, edition, shared, limit=min(PAGE_SIZE, results), meta=meta)
     jobs = await collect("adzuna", pages, results)
