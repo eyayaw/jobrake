@@ -83,7 +83,7 @@ def _today() -> date:
 
 
 def _posted_date(posted_on: object) -> str | None:
-    """Date a card's ``postedOn``, such as ``Posted 3 Days Ago``, counting back from today in UTC."""
+    """Date a card's ``postedOn``, such as ``Posted 3 Days Ago``, counted back from today in UTC."""
     match = _POSTED.fullmatch(posted_on) if isinstance(posted_on, str) else None
     if match is None:
         return None
@@ -173,8 +173,9 @@ async def _pages(
 
 def _withdrawn(text: str) -> bool:
     # A posting taken off its career site can answer 403 with errorCode S22 in the body (measured
-    # 2026-11-14 on two career sites); career-ops reads that answer the same way (liveness-api.mjs
-    # in https://github.com/career-ops-hq/career-ops). Any other 403 is treated as a temporary block.
+    # 2026-11-14 on two career sites); career-ops reads that answer the same way
+    # (liveness-api.mjs in https://github.com/career-ops-hq/career-ops). Any other 403 is treated
+    # as a temporary block.
     try:
         return as_dict(json.loads(text)).get("errorCode") == "S22"
     except ValueError:

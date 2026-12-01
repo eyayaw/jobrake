@@ -25,7 +25,7 @@ PAGE_SIZE = 100  # the largest limit the API accepts
 
 
 def _coordinate(value: object) -> float | None:
-    """Return a coordinate SmartRecruiters sends as text, or None for text that holds no finite number."""
+    """Return a coordinate SmartRecruiters sends as text, or None if it is not a finite number."""
     if not isinstance(value, str):
         return None
     try:

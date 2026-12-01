@@ -48,7 +48,9 @@ def site_name(site: str) -> str:
     return SITE_NAMES.get(site, site)
 
 
-_BLOCK_TAGS = ("p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "table", "tr", "br", )  # fmt: skip
+_BLOCK_TAGS = (
+    "p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "table", "tr", "br",
+)  # fmt: skip
 # Characters that render as nothing and can split a word or reverse a run of text. ZWJ, ZWNJ,
 # and the LRM and RLM marks stay, because Persian, Arabic, and Indic text use them.
 _INVISIBLE = re.compile("[\u00ad\u200b\u2060\ufeff\u202a-\u202e\u2066-\u2069]")
@@ -329,7 +331,11 @@ HOST_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 
 
 def on_domain(parts: SplitResult, domain: str) -> bool:
-    """Return whether a URL is on ``domain`` or a subdomain, with no credentials and no port other than 443."""
+    """
+    Return whether a URL is on ``domain`` or a subdomain.
+
+    The URL must have no credentials and no port other than 443.
+    """
     try:
         port = parts.port
     except ValueError:  # a port that is not a number in range

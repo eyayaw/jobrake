@@ -251,7 +251,7 @@ async def _fetch_on_turn(fetcher: Fetcher, url: str, tried: set[str]) -> FetchRe
 
 
 def on_linkedin(url: str) -> bool:
-    """Return whether a URL is an HTTPS LinkedIn address with the default port and no credentials."""
+    """Return whether a URL is an HTTPS LinkedIn address on the default port with no credentials."""
     parts = split_url(url)
     return parts.scheme == "https" and on_domain(parts, "linkedin.com")
 

@@ -266,7 +266,8 @@ async def search(
     }
     if keyword := query.strip():
         params["textsearch"] = keyword
-    # INOMICS matches upper case only, as checked passes it: country=de matched no posting on 2026-11-17.
+    # INOMICS matches a country code in upper case only (country=de matched no posting on
+    # 2026-11-17), which is how checked passes it.
     if country:
         params["country"] = country
     if fields:

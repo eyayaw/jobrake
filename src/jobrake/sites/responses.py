@@ -39,7 +39,8 @@ def _stop_if_failed(result: FetchResult, site: str, board: str | None, unknown: 
 
 def _unreadable(site: str, error: Exception) -> Stopped:
     return Stopped(
-        f"{site_name(site)} sent a response this version cannot read ({error!r}), likely an API change"
+        f"{site_name(site)} sent a response this version cannot read ({error!r}), "
+        "likely an API change"
     )
 
 

@@ -14,7 +14,7 @@ updates:
     schedule:
       interval: weekly
     cooldown:
-      default-days: 7 # uv.toml's exclude-newer rejects any release younger than this
+      default-days: 7 # [tool.uv]'s exclude-newer rejects any release younger than this
     groups:
       python:
         patterns: ["*"]

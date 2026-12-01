@@ -18,7 +18,7 @@ _AD_ID = re.compile(r"/positions/([0-9]+)")
 
 
 def _names(entries: object) -> list[str]:
-    """Read the names of a list of ``{"name": ...}`` entries, as the feed sends position types and categories."""
+    """Read the names in a list of ``{"name": ...}`` entries, such as an ad's position types."""
     return [name for entry in as_list(entries) if (name := as_str(as_dict(entry).get("name")))]
 
 

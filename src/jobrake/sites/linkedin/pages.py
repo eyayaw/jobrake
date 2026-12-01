@@ -225,7 +225,7 @@ def _parse_posting(soup: BeautifulSoup) -> dict[str, Any]:
 
 
 def _canonical(url: str) -> str:
-    """Reduce a posting URL to its page address, without a query, a fragment, or a trailing slash."""
+    """Reduce a posting URL to its page address, with no query, fragment, or trailing slash."""
     # A trailing slash returns the same full page without its schema.org script.
     parts = urlsplit(url)
     return urlunsplit(parts._replace(path=parts.path.rstrip("/"), query="", fragment=""))

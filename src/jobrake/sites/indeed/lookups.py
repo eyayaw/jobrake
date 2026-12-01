@@ -22,7 +22,7 @@ query {{
 
 
 def _candidate(hit: object, id_key: str, name_key: str) -> dict[str, str] | None:
-    """Read one ``{"id", "name"}`` candidate from a hit's two fields, or None when either is blank."""
+    """Read one ``{"id", "name"}`` candidate from a hit's two fields, or None if either is blank."""
     hit = as_dict(hit)
     hit_id, name = ((as_str(hit.get(key)) or "").strip() for key in (id_key, name_key))
     return {"id": hit_id, "name": name} if hit_id and name else None
