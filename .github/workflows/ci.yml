@@ -26,6 +26,25 @@ jobs:
         with:
           prek-version: "0.5.5"
 
+  # Linux is covered by the checks job above.
+  platforms:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.15"
+      - run: uv run --locked pytest -q
+
   # The checks job runs the suite from the lock. This one runs it on the oldest
   # versions the dependency ranges allow.
   test:

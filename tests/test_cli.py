@@ -304,8 +304,11 @@ def test_ctrl_c_ends_the_run_with_one_line_and_dies_of_sigint(
     monkeypatch.setattr(os, "kill", lambda pid, number: sent.append((pid, number)))
     stub_search("indeed", KeyboardInterrupt())
     assert run_cli() == 130
-    # asyncio.run sets its own SIGINT handler first, so only the last two calls are the CLI's.
-    assert sent[-2:] == [(signal.SIGINT, signal.SIG_DFL), (os.getpid(), signal.SIGINT)]
+    if sys.platform != "win32":
+        # asyncio.run sets its own SIGINT handler first, so only the last two calls are the CLI's.
+        assert sent[-2:] == [(signal.SIGINT, signal.SIG_DFL), (os.getpid(), signal.SIGINT)]
+    else:
+        assert (os.getpid(), signal.SIGINT) not in sent
     assert capsys.readouterr().out == ""
     assert [record.getMessage() for record in caplog.records] == [
         "interrupted, so the output is missing or cut short"
@@ -441,7 +444,12 @@ _CLI = [sys.executable, "-m", "jobrake.cli"]
     [
         ([*_CLI, "-h"], "stdout", 0),
         ([*_CLI, "bogus"], "stderr", 2),
-        (["sh", "-c", 'exec "$@" >&-', "sh", *_CLI, "-h"], None, 0),  # Python makes stdout None
+        pytest.param(
+            ["sh", "-c", 'exec "$@" >&-', "sh", *_CLI, "-h"],
+            None,
+            0,
+            marks=pytest.mark.skipif(sys.platform == "win32", reason="POSIX shell fd close"),
+        ),  # Python makes stdout None
     ],
 )
 def test_a_closed_stream_leaves_the_exit_status_and_stderr_clean(command, dead_pipe, status):
@@ -457,7 +465,7 @@ def test_a_closed_stream_leaves_the_exit_status_and_stderr_clean(command, dead_p
     assert b"Exception ignored" not in (done.stderr or b"")
 
 
-def test_invalid_output_fails_before_scraping(run_cli, stub_search, tmp_path, capsys):
+def test_invalid_output_fails_before_scraping(run_cli, stub_search, monkeypatch, tmp_path, capsys):
     stub_search("indeed", AssertionError("search ran despite a bad --output"))
     with pytest.raises(SystemExit):
         run_cli("-o", str(tmp_path / "jobs.xlsx"))
@@ -471,6 +479,27 @@ def test_invalid_output_fails_before_scraping(run_cli, stub_search, tmp_path, ca
     existing.write_text("previous run", encoding="utf-8")
     with pytest.raises(SystemExit):
         run_cli("-o", str(existing))
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    monkeypatch.setattr(os, "access", lambda *_: False)
+    with pytest.raises(SystemExit):
+        run_cli("-o", str(locked / "jobs.json"))
+    errors = capsys.readouterr().err
+    assert "unsupported output extension" in errors
+    assert "has no file extension" in errors
+    assert "output directory does not exist" in errors
+    assert "output path is a directory" in errors
+    assert f"output file already exists: {existing}" in errors
+    assert f"output directory is not writable: {locked}" in errors
+    assert "usage:" not in errors
+    assert errors.count("Run 'jobrake indeed search -h' for help.") == 6
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX symlinks and directory mode bits")
+def test_invalid_output_rejects_dangling_symlink_and_read_only_dir(
+    run_cli, stub_search, tmp_path, capsys
+):
+    stub_search("indeed", AssertionError("search ran despite a bad --output"))
     # Exclusive creation refuses a dangling symlink, and a read-only directory refuses any new file.
     # Either would cost a finished scrape its results.
     dangling = tmp_path / "dangling.json"
@@ -482,15 +511,9 @@ def test_invalid_output_fails_before_scraping(run_cli, stub_search, tmp_path, ca
     with pytest.raises(SystemExit):
         run_cli("-o", str(locked / "jobs.json"))
     errors = capsys.readouterr().err
-    assert "unsupported output extension" in errors
-    assert "has no file extension" in errors
-    assert "output directory does not exist" in errors
-    assert "output path is a directory" in errors
-    assert f"output file already exists: {existing}" in errors
     assert f"output file already exists: {dangling}" in errors
     assert f"output directory is not writable: {locked}" in errors
-    assert "usage:" not in errors
-    assert errors.count("Run 'jobrake indeed search -h' for help.") == 7
+    assert errors.count("Run 'jobrake indeed search -h' for help.") == 2
 
 
 def test_status_handler_progress():

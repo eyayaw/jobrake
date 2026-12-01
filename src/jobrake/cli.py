@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import atexit
+import errno
 import inspect
 import json
 import logging
@@ -178,6 +179,14 @@ def _build_parser() -> _ArgumentParser:
     return parser
 
 
+def _closed_pipe(error: OSError) -> bool:
+    """Return whether ``error`` came from writing to a pipe whose reader closed."""
+    # Windows UCRT reports a closed pipe write as EINVAL instead of EPIPE.
+    return isinstance(error, BrokenPipeError) or (
+        sys.platform == "win32" and error.errno == errno.EINVAL
+    )
+
+
 def _write_stdout(text: str) -> int | None:
     """
     Write a command's data output to stdout.
@@ -195,7 +204,7 @@ def _write_stdout(text: str) -> int | None:
         # A closed pipe means the downstream reader (e.g. `jobrake ... | head`) stopped early, which
         # needs no message. Restoring the default SIGPIPE action would work only on Unix and would
         # change signal handling for the whole process, so the handling stays here.
-        if not isinstance(error, BrokenPipeError):
+        if not (isinstance(error, OSError) and _closed_pipe(error)):
             logger.error(  # noqa: TRY400  the message says what failed
                 "could not write stdout: %s", error
             )
@@ -223,15 +232,15 @@ def _settle_streams() -> None:
     alike, and turn the exit status into 120. On stdout only a closed pipe is silenced, so another
     failure, such as a full disk under help, still shows. A stderr failure has nowhere to show.
     """
-    for stream, quiet in ((sys.stdout, BrokenPipeError), (sys.stderr, OSError)):
+    for stream in (sys.stdout, sys.stderr):
         # A stream closed at startup is None, and the interpreter skips one a caller closed.
         if stream is None or stream.closed:
             continue
         try:
             stream.flush()
         except OSError as error:
-            # The interpreter's flush reports any other failure.
-            if isinstance(error, quiet):
+            # The interpreter's flush reports any other stdout failure.
+            if stream is sys.stderr or _closed_pipe(error):
                 _silence(stream)
 
 

@@ -34,7 +34,9 @@ def _slug(heading: str) -> str:
 
 
 def _anchors(path: Path) -> set[str]:
-    text = re.sub(r"^```.*?^```", "", path.read_text(), flags=re.MULTILINE | re.DOTALL)
+    text = re.sub(
+        r"^```.*?^```", "", path.read_text(encoding="utf-8"), flags=re.MULTILINE | re.DOTALL
+    )
     return {_slug(heading) for heading in re.findall(r"^#{1,6} (.+)$", text, re.MULTILINE)}
 
 
@@ -44,7 +46,7 @@ def test_every_site_has_one_page():
 
 @pytest.mark.parametrize("site", SITES)
 def test_a_site_page_keeps_the_section_order(site):
-    text = (PAGES / f"{site}.md").read_text()
+    text = (PAGES / f"{site}.md").read_text(encoding="utf-8")
     assert text.startswith("# "), site
     sections = re.findall(r"^## (.+)$", text, re.MULTILINE)
     standard = [name for name in sections if name in SECTIONS]
@@ -54,7 +56,9 @@ def test_a_site_page_keeps_the_section_order(site):
 @pytest.mark.parametrize("doc", DOCS, ids=lambda path: str(path.relative_to(ROOT)))
 def test_a_link_into_the_repository_names_a_file_and_heading_that_exist(doc):
     broken = []
-    for target in (markdown or html for markdown, html in LINK.findall(doc.read_text())):
+    for target in (
+        markdown or html for markdown, html in LINK.findall(doc.read_text(encoding="utf-8"))
+    ):
         local = target.removeprefix(REPO)
         if re.match(r"[a-z]+:", local):
             continue
@@ -70,7 +74,7 @@ def _commands(doc: Path) -> list[str]:
     """Return each ``jobrake`` command in a shell block of ``doc``, with continuations joined."""
     found = []
     # A fence inside a quote block, such as a tip, holds commands too.
-    text = re.sub(r"^> ?", "", doc.read_text(), flags=re.MULTILINE)
+    text = re.sub(r"^> ?", "", doc.read_text(encoding="utf-8"), flags=re.MULTILINE)
     for block in FENCE.findall(text):
         for raw in block.replace("\\\n", " ").splitlines():
             line = raw.strip().removeprefix("$ ").removeprefix("uvx ")

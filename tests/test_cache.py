@@ -146,7 +146,9 @@ def test_an_unexpandable_cache_path_disables_the_cache(monkeypatch, tmp_path, ca
     # A default path is available, and the cache must not move there from the path the user set.
     monkeypatch.setenv("JOBRAKE_CACHE_PATH", "~nonexistent_user_xyz/jobrake.sqlite3")
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
-    monkeypatch.setattr("jobrake.cache.sys.platform", "linux")
+    monkeypatch.setattr(
+        "jobrake.cache.Path.expanduser", mock.Mock(side_effect=RuntimeError("no home"))
+    )
     cache = Cache()
     assert cache.path is None
     assert cache.get("linkedin", ["111"]) == {}
