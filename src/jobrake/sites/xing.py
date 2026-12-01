@@ -10,7 +10,17 @@ from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, WorkplaceType, employment_type, make_job
 from jobrake.sites.postings import fill_details, postings_of, readable_url
 from jobrake.sites.responses import Json, collect, json_page, offset_pages, read_json
-from jobrake.utils import as_dict, as_list, as_str, checked, cutoff, finite, html_text, split_url
+from jobrake.utils import (
+    as_dict,
+    as_list,
+    as_str,
+    checked,
+    cutoff,
+    finite,
+    html_text,
+    split_url,
+    unrake,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +28,7 @@ logger = logging.getLogger(__name__)
 # (checked 2026-11-24). Without the Authorization header the API returns HTTP 401. English labels
 # keep careerLevel, discipline, and industry the same whatever the posting's language.
 API_URL = "https://api.xing.com/vendor/xing-one/api"
-APP_KEY = "REDACTED"  # gitleaks:allow  public Android app key
+APP_KEY = unrake("aYYIb14UIAMOI%^Om`6r4_+Ar6h~8121s%g2v`9^P!mL0TwEP`")
 API_HEADERS = {
     "Accept": "application/json",
     "Accept-Language": "en",

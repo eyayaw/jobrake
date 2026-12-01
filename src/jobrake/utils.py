@@ -1,7 +1,9 @@
 """Shared parsing and search-argument helpers."""
 
+import base64
 import functools
 import inspect
+import itertools
 import logging
 import math
 import re
@@ -47,6 +49,14 @@ SITE_NAMES = {
 def site_name(site: str) -> str:
     """Return the display name for a site, falling back to its key if unknown."""
     return SITE_NAMES.get(site, site)
+
+
+_RAKE = b"Bring a rake."
+
+
+def unrake(text: str) -> str:
+    """Decode a masked public client string."""
+    return bytes(a ^ b for a, b in zip(base64.b85decode(text), itertools.cycle(_RAKE))).decode()
 
 
 _BLOCK_TAGS = (

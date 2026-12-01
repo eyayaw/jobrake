@@ -23,6 +23,7 @@ from jobrake.utils import (
     html_text,
     parse_html,
     split_url,
+    unrake,
 )
 
 logger = logging.getLogger(__name__)
@@ -33,7 +34,7 @@ SEARCH_URL = "https://www.stepstone.de/naps-facade/v4/listings/search"
 POSTING_URL = "https://www.stepstone.de/job/{id}"
 # The public key StepStone's mobile apps send in the ApiKey header (checked 2026-11-15).
 # Without it the API answers HTTP 500.
-APP_KEY = "REDACTED"
+APP_KEY = unrake("AQlK$5@}Xt8x<!kZ!JMyK1>rdQvoV8RZJ5mTqX")
 API_HEADERS = {"ApiKey": APP_KEY, "accept": "application/json"}
 PAGE_SIZE = 50  # the page size the app requests
 

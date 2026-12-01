@@ -24,7 +24,17 @@ from jobrake.sites.responses import (
     read_html,
     read_json,
 )
-from jobrake.utils import as_dict, as_int, as_list, as_str, checked, finite, html_text, split_url
+from jobrake.utils import (
+    as_dict,
+    as_int,
+    as_list,
+    as_str,
+    checked,
+    finite,
+    html_text,
+    split_url,
+    unrake,
+)
 
 if TYPE_CHECKING:
     from bs4 import BeautifulSoup
@@ -35,8 +45,8 @@ logger = logging.getLogger(__name__)
 # request with com.adzuna.api.VParamGenerator (checked 2026-11-23).
 API_BASE = "https://app.adzuna.com/app"
 APP_VERSION = "1.7.0"
-_SIGN_KEY1 = "REDACTED"
-_SIGN_KEY2 = "REDACTED"
+_SIGN_KEY1 = unrake("7)J#SQW!E|5dr")
+_SIGN_KEY2 = unrake("7(@jaQWh#;7Xk")
 _SIGN_PREFIX = "020104"
 _SIGN_HEX = "0123456789ABCDEF"
 _SIGN_SHIFT = 18

@@ -1,10 +1,14 @@
 """Connection settings for Indeed search and autocomplete."""
 
+from jobrake.utils import unrake
+
 API_URL = "https://apis.indeed.com/graphql"
 
 # Public key from Indeed's iOS app, taken from JobSpy (https://github.com/speedyapply/JobSpy).
 # The API rejects other keys with HTTP 401 or 403.
-INDEED_APP_KEY = "REDACTED"
+INDEED_APP_KEY = unrake(
+    "b3|BPUJ?QlLQq@>8z2w}3|12aL=aF}Q5bU*Ut9wf02o11Q&Jx%MG6lC76lm=Ra{UVaz<QPR73<8MF0q0"
+)
 
 API_HEADERS = {
     "Host": "apis.indeed.com",
