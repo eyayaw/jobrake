@@ -1,0 +1,69 @@
+name: Broken site
+description: A supported job board stopped working, changed its response, or missed fields.
+title: "[site]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the site's [page](https://github.com/eyayaw/jobrake/tree/main/docs/sites) first for
+        known quirks, such as LinkedIn returning HTTP 999 from a VPS.
+  - type: dropdown
+    id: site
+    attributes:
+      label: Site
+      options:
+        - academictransfer
+        - adzuna
+        - aea
+        - ashby
+        - cornerstone
+        - econjobmarket
+        - greenhouse
+        - indeed
+        - inomics
+        - lever
+        - linkedin
+        - personio
+        - reliefweb
+        - smartrecruiters
+        - stepstone
+        - uncareers
+        - workable
+        - workday
+        - xing
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: jobrake version
+      description: Run `jobrake --version`.
+      placeholder: "jobrake 0.38.0"
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or code
+      description: The exact command or a short Python snippet that reproduces it.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error or stderr output
+      description: >
+        Paste the warning, error, or traceback from stderr. Leave out any private values such as
+        your ReliefWeb appname.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: >
+        What you expected, whether it fails every time, and whether you ran it from home or a
+        VPS/CI.

@@ -1,0 +1,43 @@
+name: Bug report
+description: A bug in the CLI, Python API, output formats, or cache.
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Output of `jobrake --version` and `python --version`.
+      placeholder: "jobrake 0.38.0, Python 3.13"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Linux
+        - Windows
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The command or a short Python snippet that triggers it.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Logs or traceback
+      description: Paste the stderr output or traceback, if any.
+      render: text

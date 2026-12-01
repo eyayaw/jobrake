@@ -1,0 +1,30 @@
+name: New site request
+description: Suggest a job board or ATS to add.
+title: "[site request]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        jobrake reads boards without sign-in or a browser, using public APIs, feeds, or login-free
+        endpoints. Sites that require an account or sit behind a challenge like Cloudflare are out
+        of scope.
+  - type: input
+    id: site
+    attributes:
+      label: Board or ATS name and URL
+      placeholder: "ExampleJobs — https://example.com/jobs"
+    validations:
+      required: true
+  - type: textarea
+    id: endpoint
+    attributes:
+      label: Public API, feed, or example board URL
+      description: >
+        Link any public API or feed docs, or (for an ATS) a couple of employer career sites using
+        it.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Why this board?
+      description: What regions, fields, or employers does it cover?
