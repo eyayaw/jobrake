@@ -127,6 +127,21 @@ def test_a_list_option_shows_value_in_its_help(fake_site, monkeypatch, capsys):
 
 
 @pytest.mark.parametrize(
+    ("argv", "usage"),
+    [
+        (["-h"], "usage: jobrake [-h] [--version] SITE ..."),
+        (["fakesite", "-h"], "usage: jobrake fakesite [-h] COMMAND ..."),
+    ],
+)
+def test_usage_names_the_site_and_the_command_once(fake_site, monkeypatch, capsys, argv, usage):
+    # Left unnamed, argparse lists every site in braces, in the usage line and again below it.
+    monkeypatch.setattr(sys, "argv", ["jobrake", *argv])
+    with pytest.raises(SystemExit):
+        cli.main()
+    assert capsys.readouterr().out.splitlines()[0] == usage
+
+
+@pytest.mark.parametrize(
     ("name", "status", "out", "err"),
     [
         ("Utrecht", None, [{"id": "1", "name": "Utrecht"}], ""),

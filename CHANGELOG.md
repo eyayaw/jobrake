@@ -25,6 +25,7 @@
   posting age.
 - Extracted `description` text now strips only `hidden`, inline `display: none`, and zero
   `opacity` elements, instead of also stripping inline `visibility: hidden` and `font-size: 0`.
+- CLI usage lines name `SITE` and `COMMAND` instead of listing every site or command in braces.
 
 ### Fixed
 

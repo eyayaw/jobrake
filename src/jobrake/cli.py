@@ -152,10 +152,10 @@ def _build_parser() -> _ArgumentParser:
     )
     # The version action exits before argparse checks the required subcommand.
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    sites = parser.add_subparsers(dest="site", required=True)
+    sites = parser.add_subparsers(dest="site", required=True, metavar="SITE")
     for site, module in SITES.items():
         commands = _add_parser(sites.add_parser, site, module).add_subparsers(
-            dest="command", required=True
+            dest="command", required=True, metavar="COMMAND"
         )
         for name in (name for name in COMMANDS if name in module.__all__):
             function = getattr(module, name)
@@ -209,9 +209,9 @@ def _silence(stream: TextIO) -> None:
     """
     Point a stream at /dev/null, so a later flush discards what it could not write.
 
-    A stream without a file descriptor, such as one a program embedding the CLI sets, stays as is.
+    A stream without a file descriptor stays as is.
     """
-    with suppress(OSError, AttributeError), Path(os.devnull).open("w") as devnull:
+    with suppress(OSError), Path(os.devnull).open("w") as devnull:
         os.dup2(devnull.fileno(), stream.fileno())
 
 
@@ -225,8 +225,7 @@ def _settle_streams() -> None:
     """
     for stream, quiet in ((sys.stdout, BrokenPipeError), (sys.stderr, OSError)):
         # A stream closed at startup is None, and the interpreter skips one a caller closed.
-        # A stream a program embedding the CLI sets may have only write and flush.
-        if stream is None or getattr(stream, "closed", False):
+        if stream is None or stream.closed:
             continue
         try:
             stream.flush()

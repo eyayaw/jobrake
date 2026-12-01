@@ -192,7 +192,7 @@ def postings_of(
         fetcher: Fetcher, references: Annotated[list[str], help_text]
     ) -> dict[str, JobDict | None]:
         """
-        Fetch known postings, with no request for a cached posting.
+        Fetch known postings, reusing any that are cached.
 
         The result is keyed by the references given, and references naming one posting share one
         record, read from the first of them. The site's ``card`` reads each reference as the card
