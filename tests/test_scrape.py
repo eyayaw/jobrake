@@ -10,7 +10,7 @@ from fakes import StubFetcher, ok
 from jobrake import check, cli, identify, scrape, sites
 from jobrake.models import make_job
 from jobrake.sites import SITES
-from jobrake.sites.postings import readable_url
+from jobrake.sites.postings import fill_details, readable_url
 from jobrake.utils import SITE_NAMES, checked, site_options
 
 
@@ -262,6 +262,17 @@ def test_a_card_url_that_reads_back_as_another_posting_is_refused():
 
     with pytest.raises(TypeError, match="does not read back as posting '1'"):
         readable_url(card, "1", "https://acme.test/1")
+
+
+def test_a_filled_card_keeps_its_own_url():
+    # A posting can name another address for itself, such as its page under a new title slug.
+    card = make_job(site="acme", id="1", url="https://acme.test/1")
+
+    async def read(fetcher, url):
+        return {"url": "https://acme.test/renamed-1", "description": "Text"}
+
+    [job] = asyncio.run(fill_details(StubFetcher({}), [card], read))
+    assert (job["url"], job["description"]) == ("https://acme.test/1", "Text")
 
 
 @pytest.mark.parametrize(

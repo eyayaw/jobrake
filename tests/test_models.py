@@ -94,6 +94,13 @@ def test_job_dict_keeps_summary_keys_and_omits_unavailable_detail():
     assert job["date"] is None
 
 
+def test_a_detail_of_zero_is_a_value_and_stays():
+    # No applicants yet, or an unpaid role's salary of 0, says more than a missing key.
+    zeros = {"applicants": 0, "experience_months": 0, "salary_min": 0, "salary_max": 0.0}
+    job = make_job(site="x", id="1", url="u", **zeros)
+    assert {name: job.get(name) for name in zeros} == zeros
+
+
 def test_date_falls_back_to_the_posting_timestamp():
     job = make_job(
         site="indeed",
@@ -108,6 +115,9 @@ def test_date_falls_back_to_the_posting_timestamp():
     # A date that does not parse falls back too.
     unreadable = make_job(site="x", id="1", url="u", date="last week", posted_at="2026-08-05")
     assert unreadable["date"] == "2026-08-05"
+    # A readable date stands, as for a posting the site lists again after its first publication.
+    relisted = make_job(site="x", id="1", url="u", date="2026-09-01", posted_at="2026-08-05")
+    assert relisted["date"] == "2026-09-01"
 
 
 def test_a_timestamp_that_is_not_iso_8601_is_left_out_with_a_warning(caplog):
