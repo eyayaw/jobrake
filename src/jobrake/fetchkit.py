@@ -67,7 +67,11 @@ class Fetcher(Protocol):
 
 
 class HttpxFetcher:
-    """A pooled httpx ``Fetcher``, which reports a request's exception in ``FetchResult.error``."""
+    """
+    A pooled httpx ``Fetcher``, which reports a request's exception in ``FetchResult.error``.
+
+    It sends each request once, without pacing or retries.
+    """
 
     def __init__(
         self,

@@ -39,8 +39,8 @@ class JobDict(TypedDict, closed=True):
     posting has one. A detail key appears only when it has a value. ``id`` is the site's own
     identifier, so ``(site, id)`` is unique. ``locations`` keeps the site's order.
     ``date`` is a calendar date. ``workplace_type`` appears only when the site states it,
-    so its absence leaves the workplace unknown. ``site_data`` holds fields only the site named in
-    ``site`` carries, under that site's own names, as JSON values.
+    so its absence leaves the workplace unknown. ``site_data`` holds the fields that only this
+    posting's site provides, under that site's own names, as JSON values.
     """
 
     site: str
@@ -101,8 +101,8 @@ def _place(entry: object) -> dict[str, Any]:
 
     A place without a name is named from its city, region, and country code. An alpha-3
     ``country_code`` is converted to alpha-2, and anything that is not an assigned ISO 3166-1 code,
-    such as a country name or ``ZZ``, is dropped. The result has no ``name`` when the place
-    has neither a name nor a text part.
+    such as a country name or ``ZZ``, is dropped. The result is ``{}`` when the place has
+    neither a name nor a text part.
 
     Raises:
         TypeError: ``entry`` is not a dict or has a key that is not a ``Place`` field.
@@ -135,7 +135,7 @@ def make_places(value: object) -> list[Place]:
     because a shared name alone does not make them one.
 
     Raises:
-        TypeError: ``value`` is not a list, or a place is not an object or has a key that is not a
+        TypeError: ``value`` is not a list, or a place is not a dict or has a key that is not a
             ``Place`` field.
     """
     if value is None:
@@ -264,8 +264,8 @@ class Stopped(Exception):
     A search or lookup that could not finish.
 
     A request failed, the site reported an error or has no such board, its response could not be
-    read, a page ended a search short of the total the site reported, or a posting's details could
-    not be fetched. ``partial`` holds the records the call collected, ``[]`` when there are none.
+    read, the site returned fewer postings than it reported, or a posting's details could not be
+    fetched. ``partial`` holds the records the call collected, ``[]`` when there are none.
     After a failed details fetch it holds every card, filled where its posting was read, and
     ``failed`` holds the URLs of the unread postings, for the site's ``postings`` to retry.
     ``failed`` is ``[]`` after any other stop, and on a site without ``postings``.

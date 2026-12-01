@@ -181,12 +181,10 @@ def _check(options: dict[str, Option], given: dict[str, object]) -> None:
         minimum = _MINIMUMS.get(name)
         if minimum is not None and isinstance(value, int) and value < minimum:
             raise ValueError(f"{name} ({value}) must be at least {minimum}")
-        # A required text, such as a lookup's name or a board, names what to read,
-        # so a blank one asks for nothing.
+        # Required strings and list entries must identify something to look up.
         required = option.default is inspect.Parameter.empty
         if required and isinstance(value, str) and not value.strip():
             raise ValueError(f"{name} is blank. Pass the {option.help}")
-        # A blank list entry names nothing either.
         if isinstance(value, list) and not all(item.strip() for item in value):
             raise ValueError(f"{name} contains a blank entry. Pass the {option.help}")
 
@@ -317,8 +315,8 @@ def split_url(text: str) -> SplitResult:
     """
     Split stripped text as ``urlsplit`` does, or return an empty split for text it refuses.
 
-    ``urlsplit`` raises ``ValueError`` for text such as an unbalanced bracket, so a caller that
-    checks the parts raises its own message, which names a next step.
+    ``urlsplit`` raises ``ValueError`` for text such as an unbalanced bracket. With an empty split
+    instead, a caller that checks the parts raises its own message, which names a next step.
     """
     try:
         return urlsplit(text.strip())

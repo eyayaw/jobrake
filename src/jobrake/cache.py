@@ -17,8 +17,9 @@ from jobrake.utils import site_name
 logger = logging.getLogger(__name__)
 
 TTL = 7 * 24 * 3600  # seconds
-# Seconds the cache is skipped after a lock that outlasted SQLite's busy timeout, so a lock that
-# another process keeps costs that wait about once a minute, not once per posting.
+# Seconds the cache is skipped after a lock that outlasted SQLite's busy timeout. If another
+# process keeps the lock, jobrake then waits out that timeout about once a minute, not once per
+# posting.
 LOCK_PAUSE = 60
 
 _SCHEMA = """

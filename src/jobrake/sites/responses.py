@@ -1,4 +1,4 @@
-"""Reading a site's responses: one JSON, XML, or HTML body, its postings, and a search's pages."""
+"""Shared response readers for JSON, XML, and HTML, and pagination helpers for a search."""
 
 import json
 import logging
@@ -13,8 +13,9 @@ from jobrake.fetchkit import FetchResult
 from jobrake.models import JobDict, Stopped
 from jobrake.utils import finite, report_progress, site_name
 
-# What a parser raises for site data it cannot read: a missing key or index, a value of the wrong
-# type, or text that does not parse, such as JSON, a number, a date, or a URL.
+# What a parser raises for site data it cannot read: a missing key or index (LookupError), a value
+# of the wrong type (TypeError, or AttributeError from .get on a non-dict), or text that does not
+# parse (ValueError), such as JSON, a number, a date, or a URL.
 UNREADABLE = (TypeError, ValueError, LookupError, AttributeError)
 # Decoded JSON of unchecked shape. Code that takes it reads the keys the site's format promises
 # and raises one of UNREADABLE for a body that lacks them.
@@ -56,11 +57,11 @@ def read_json[T](
     unknown: str | None = None,
 ) -> T:
     """
-    Return what ``unpack`` takes from the JSON body of a site's response.
+    Return what ``unpack`` extracts from the JSON body of a site's response.
 
-    ``unpack`` raises one of ``UNREADABLE`` for a body without what the site needs.
-    ``board`` names the board in the message of a failed request.
-    ``unknown`` is the message for a 404, which without it counts as a failed request.
+    ``unpack`` raises one of ``UNREADABLE`` when the body lacks what it expects.
+    ``board`` names the board in the message for a failed request.
+    ``unknown`` is the message for a 404; without it, a 404 counts as a failed request.
 
     Raises:
         Stopped: The site answered 404 and ``unknown`` is given, the request failed,
@@ -89,9 +90,9 @@ def read_xml[T](
     unknown: str | None = None,
 ) -> T:
     """
-    Return what ``unpack`` takes from the root element of a site's XML response.
+    Return what ``unpack`` extracts from the root element of a site's XML response.
 
-    ``unpack`` raises one of ``UNREADABLE`` for a document without what the site needs.
+    ``unpack`` raises one of ``UNREADABLE`` when the document lacks what it expects.
     ``board`` and ``unknown`` work as in ``read_json``.
 
     Raises:
@@ -109,9 +110,9 @@ def read_xml[T](
 
 def read_html[T](result: FetchResult, unpack: Callable[[BeautifulSoup], T], *, site: str) -> T:
     """
-    Return what ``unpack`` takes from the HTML page of a site's response.
+    Return what ``unpack`` extracts from the HTML page of a site's response.
 
-    ``unpack`` raises one of ``UNREADABLE`` for a page without what the site needs.
+    ``unpack`` raises one of ``UNREADABLE`` when the page lacks what it expects.
 
     Raises:
         Stopped: The request failed or the page is unreadable.
@@ -153,11 +154,11 @@ def json_ld(page: BeautifulSoup, types: Set[str]) -> list[dict[str, Any]]:
 
 def json_list(payload: Json, key: str | None = None) -> list[Any]:
     """
-    Return ``payload[key]``, or ``payload`` itself without a key, checking that it is a list.
+    Return ``payload[key]``, or ``payload`` itself if ``key`` is None, checking that it is a list.
 
     Raises:
         KeyError: ``payload`` lacks ``key``.
-        TypeError: The value is not a list, or ``payload`` is not an object.
+        TypeError: The value is not a list, or ``payload`` is not a dict.
     """
     value = payload if key is None else payload[key]
     if not isinstance(value, list):
@@ -172,7 +173,7 @@ def json_page(payload: Json, key: str, total: str) -> tuple[list[Any], int]:
     Raises:
         KeyError: ``payload`` lacks ``key`` or ``total``.
         TypeError: ``payload[key]`` is not a list, ``payload[total]`` is not a number,
-            or ``payload`` is not an object.
+            or ``payload`` is not a dict.
     """
     count = finite(payload[total])
     if count is None:
@@ -212,7 +213,7 @@ async def offset_pages[T](
 
     ``read`` returns the cards at an offset and the count of all matches, and ``parse`` builds a
     record from a card. The pages end at the count or at an empty page. ``where`` names the site
-    and its board in the message of a search cut short, when the site has boards.
+    and board in the message for a search cut short, and defaults to the site's name.
 
     Raises:
         Stopped: ``read`` raised it, or an empty page came before the reported count.
@@ -241,14 +242,14 @@ async def collect(
     """
     Gather a search's pages into at most ``results`` postings, in the site's order.
 
-    ``pages`` yields each page's postings with the count the site can serve for the search,
-    and ends where the site does. It is asked for a page only while postings are missing,
-    so the code after its last ``yield`` runs only for a search the site ended short of ``results``.
-    A posting that a later page repeats is kept once, and each page logs a progress record.
+    ``pages`` yields each page's postings with the count the site can serve for the search, and
+    ends when the site has no more. ``collect`` stops asking for pages once it has ``results``
+    postings, so code after the generator's last ``yield`` runs only when the site ran out first.
+    A posting repeated on a later page is kept once, and each page logs a progress record.
 
     Raises:
-        Stopped: ``pages`` raised it. ``partial`` holds the postings of the pages before it,
-            which the message counts.
+        Stopped: ``pages`` raised it. ``partial`` holds the postings collected before that, and
+            the message counts them.
     """
     logger = logging.getLogger(f"jobrake.sites.{site}")
     jobs: dict[str, JobDict] = {}

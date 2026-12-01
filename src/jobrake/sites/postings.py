@@ -14,8 +14,8 @@ from jobrake.utils import Checked, checked, report_progress, site_name
 # A site's reader of the posting at a card's URL: the posting's fields, or None when the site
 # reports the posting gone. It raises Stopped for a posting it could not read, and Halt when no
 # posting can be read for now. It sees only the URL, so its fields are the same for every card of
-# the posting and can be cached. A url among them is the posting's own address, and a field it
-# gives as None is one the posting lacks.
+# the posting and can be cached. If the fields include a url, it is the posting's own address,
+# and a field set to None is one the posting lacks.
 type Reader = Callable[[Fetcher, str], Awaitable[dict[str, Any] | None]]
 
 
@@ -29,7 +29,7 @@ class Halt(Exception):
 
 def _merge(card: JobDict, record: JobDict) -> JobDict:
     # The card keeps its identity, and the posting's record wins wherever it has a value.
-    # make_job left a field the posting lacks as None or [], or out of the record.
+    # make_job set a field the posting lacks to None or [], or left it out of the record.
     kept: dict[str, Any] = {
         name: value
         for name, value in record.items()
@@ -128,8 +128,9 @@ async def fill_details(
     Fill each card with its posting's record, reading ``workers`` postings at a time.
 
     The record wins wherever it has a value, and the card keeps its ``site``, ``id``, and ``url``.
-    A posting the site reports gone keeps its card. ``retryable`` says whether the site exports
-    ``postings``, which can retry an unread posting on its own.
+    A posting the site reports gone keeps its card, and a cached posting costs no request.
+    ``retryable`` says whether the site exports ``postings``, which can retry an unread posting
+    on its own.
 
     Raises:
         Stopped: A posting could not be read. ``partial`` holds every card, filled where its read
