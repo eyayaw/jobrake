@@ -68,7 +68,7 @@ and `--location` becomes optional. Without a geoId, jobrake searches by the loca
 
 LinkedIn has no default radius. Its guest endpoint takes the distance in whole **miles**,
 so jobrake rounds your kilometers, and `--radius 1` covers about 1.6 km.
-According to our testing, the radius reliably widens or narrows a LinkedIn search by `--location`.
+The radius reliably widens or narrows a LinkedIn search by `--location`.
 A search by geoId ignores the radius for some places, such as Amsterdam and Utrecht.
 
 ### Employers
@@ -175,11 +175,12 @@ Some of these fields hold less than their names promise:
 - `applicants` stops at 200, because LinkedIn shows any larger count as "Over 200".
 - LinkedIn keeps serving postings that no longer take applications.
   When the page says so, `site_data` holds `"closed": true`, but a posting without it may be closed too.
-- In our tests, a posting placed in a whole country, such as "United States" or "Netherlands",
-  came without its dates, coordinates, and requirements.
+- A posting placed in a whole country, such as "United States" or "Netherlands",
+  often comes without its dates, coordinates, and requirements.
 - With `--details`, `locations` comes from the page, with the city, region, country code, and
-  coordinates. A posting open in several cities lists them all, and in our tests its search result sometimes showed a different one.
-- LinkedIn gives jobrake no workplace type, application link, or language.
+  coordinates. A posting open in several cities lists them all, and its search result sometimes
+  shows a different one.
+- LinkedIn does not expose workplace type, application links, or language on these pages.
 
 ### Postings you already know
 

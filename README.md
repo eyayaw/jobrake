@@ -8,9 +8,9 @@
 
 ___The job boards shed new postings every day. Bring a rake.___
 
-jobrake is a Python package and CLI tool for fetching job postings from LinkedIn, Indeed, StepStone,
-and [many more boards](#supported-job-boards), including academic and UN listings and employers' own
-boards on major ATSs.
+jobrake is a Python package and CLI tool for fetching job postings from [19 job boards](#supported-job-boards)
+without sign-in, including LinkedIn, Indeed, StepStone, academic and UN listings, and employers'
+own boards on major ATSs.
 It returns each posting with the [same fields](https://github.com/eyayaw/jobrake/blob/main/docs/reference.md#the-record),
 whichever site it came from.
 
