@@ -2,15 +2,16 @@
 
 import asyncio
 import inspect
+import logging
 from typing import Annotated
 
 import pytest
 from fakes import StubFetcher, ok
 
 from jobrake import check, cli, identify, scrape, sites
-from jobrake.models import make_job
+from jobrake.models import Stopped, make_job
 from jobrake.sites import SITES
-from jobrake.sites.postings import fill_details, readable_url
+from jobrake.sites.postings import RateLimited, fill_details, readable_url
 from jobrake.utils import SITE_NAMES, checked, site_options
 
 
@@ -273,6 +274,54 @@ def test_a_filled_card_keeps_its_own_url():
 
     [job] = asyncio.run(fill_details(StubFetcher({}), [card], read))
     assert (job["url"], job["description"]) == ("https://acme.test/1", "Text")
+
+
+@pytest.mark.parametrize("workers", [1, 4])
+def test_only_three_rate_limited_postings_in_a_row_end_the_reads(workers, caplog):
+    # r is rate limited, s fails another way, and o is read. Any other outcome breaks a run.
+    # This reader never waits, so with four workers the first reads every posting up to the stop,
+    # and the other three start after it and must find nothing left to take.
+    outcomes = "rrorsrrorrroo"
+    cards = [
+        make_job(site="acme", id=str(n), url=f"https://acme.test/{n}") for n in range(len(outcomes))
+    ]
+    read_urls = []
+
+    async def read(fetcher, url):
+        read_urls.append(url)
+        outcome = outcomes[int(url.rsplit("/", 1)[-1])]
+        if outcome == "r":
+            raise RateLimited("rate limited")
+        if outcome == "s":
+            raise Stopped("unreadable")
+        return {"description": "Text"}
+
+    with (
+        caplog.at_level(logging.INFO, logger="jobrake.sites.acme"),
+        pytest.raises(Stopped, match="details for 11 of 13 postings") as stop,
+    ):
+        asyncio.run(fill_details(StubFetcher({}), cards, read, workers=workers))
+    # The run of three ends at the eleventh posting, so no worker reads the last two.
+    assert read_urls == [card["url"] for card in cards[:11]]
+    progress = [record.progress for record in caplog.records if hasattr(record, "progress")]
+    assert progress == [(n, 13) for n in range(12)]
+    assert [n for n, job in enumerate(stop.value.partial) if "description" in job] == [2, 7]
+    assert len(stop.value.failed) == 11
+
+
+def test_an_error_raised_while_rate_limits_end_the_reads_is_not_hidden():
+    cards = [make_job(site="acme", id=str(n), url=f"https://acme.test/{n}") for n in range(4)]
+
+    async def read(fetcher, url):
+        if url != cards[0]["url"]:
+            raise RateLimited("rate limited")
+        try:
+            await asyncio.Future()  # in flight until the run of rate limits cancels it
+        except asyncio.CancelledError:
+            raise RuntimeError("fetcher failed") from None
+
+    with pytest.raises(RuntimeError, match="fetcher failed"):
+        asyncio.run(fill_details(StubFetcher({}), cards, read, workers=2))
 
 
 @pytest.mark.parametrize(

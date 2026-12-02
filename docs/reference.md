@@ -249,8 +249,8 @@ In a `--details` search, jobrake still tries to fetch all remaining postings bef
 `Stopped`: `stop.partial` contains every search result (filled where fetches succeeded), and
 `stop.failed` lists the URLs that couldn't be read so you can pass them to `<site>.postings`.
 Adzuna has no `postings` command and leaves `stop.failed` empty; rerun the search instead.
-On LinkedIn, a rate limit that outlasts retries stops fetching early and puts all remaining unread
-URLs in `stop.failed`.
+On LinkedIn, fetching stops early once three postings in a row stay rate limited through their
+retries, and all remaining unread URLs go in `stop.failed`.
 
 Hitting a site's own result cap is not an error; jobrake logs a warning and returns what the site
 served. Across all sites, unreadable individual postings are skipped and unreadable fields are

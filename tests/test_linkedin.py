@@ -1140,7 +1140,21 @@ def test_postings_overlap_page_reads_and_keep_reference_order(caplog):
     assert [record.progress for record in caplog.records if hasattr(record, "progress")] == [(8, 8)]
 
 
-def test_a_persistent_429_cancels_unfinished_reads_and_keeps_completed_pages():
+def test_a_lone_persistent_429_skips_its_posting_and_reads_the_rest(caplog):
+    references = [f"https://nl.linkedin.com/jobs/view/role-{n}" for n in range(111, 135)]
+    refused = references[7]
+    fetcher = StubFetcher({"role-118": rate_limited(), "linkedin.com": ok(job_page())})
+    with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
+        got = asyncio.run(linkedin.postings(fetcher, references))
+    assert list(got) == [reference for reference in references if reference != refused]
+    assert fetcher.requests.count(in_en_us(refused)) == 1 + client.RETRIES
+    assert [record.getMessage() for record in caplog.records] == [
+        f"skipping posting {refused}: LinkedIn rate limited it through 5 retries (HTTP 429). "
+        "Retry it later"
+    ]
+
+
+def test_a_run_of_persistent_429s_cancels_unfinished_reads_and_keeps_completed_pages():
     references = [f"https://nl.linkedin.com/jobs/view/role-{n}" for n in range(111, 135)]
     pages = [in_en_us(reference) for reference in references]
     cancelled = []
@@ -1151,7 +1165,7 @@ def test_a_persistent_429_cancels_unfinished_reads_and_keeps_completed_pages():
                 return await super().fetch(
                     url, headers=headers, json=json, follow_redirects=follow_redirects
                 )
-            if url == pages[1]:
+            if url in pages[1:4]:
                 await asyncio.sleep(0)
                 self.requests.append(url)
                 return rate_limited()
@@ -1174,13 +1188,14 @@ def test_a_persistent_429_cancels_unfinished_reads_and_keeps_completed_pages():
 
     got = asyncio.run(run())
     assert list(got) == references[:1]
-    assert set(fetcher.requests) == set(pages[:7])
-    assert set(cancelled) == set(pages[2:7])
-    assert fetcher.requests.count(pages[1]) == 6
+    # The workers refused first and second had each started another read by the third refusal.
+    assert set(fetcher.requests) == set(pages[:9])
+    assert set(cancelled) == set(pages[4:9])
+    assert all(fetcher.requests.count(page) == 6 for page in pages[1:4])
     assert asyncio.run(linkedin.postings(StubFetcher({}), references[:1])) == got
 
 
-def test_a_429_stop_propagates_a_completed_fetcher_exception_after_cleanup():
+def test_a_fetcher_exception_during_429_retries_propagates_after_cleanup():
     entered, released, cancelled = asyncio.Event(), asyncio.Event(), asyncio.Event()
     blocked = "https://nl.linkedin.com/jobs/view/blocked-333"
     attempts = 0
@@ -1211,13 +1226,13 @@ def test_a_429_stop_propagates_a_completed_fetcher_exception_after_cleanup():
     asyncio.run(asyncio.wait_for(run(), timeout=1))
 
 
-def test_postings_stop_when_the_429_retries_also_fail(caplog):
+def test_postings_leave_out_a_posting_whose_429_retries_also_fail(caplog):
     fetcher = StubFetcher({"linkedin.com": rate_limited()})
     with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
         got = asyncio.run(linkedin.postings(fetcher, [CANONICAL]))
     assert got == {}  # nothing fetched, everything retryable later
     assert len(fetcher.requests) == 1 + client.RETRIES
-    assert "rate limiting" in caplog.text
+    assert "rate limited it through 5 retries" in caplog.text
 
     # A persistently limited fragment fails a posting whose page redirected away too.
     expired = FetchResult("https://nl.linkedin.com/jobs/search?trk=expired_jd_redirect", 200, "")
@@ -1226,17 +1241,17 @@ def test_postings_stop_when_the_429_retries_also_fail(caplog):
     fragment = f"{FRAGMENT}/111?_l=en_US"
     assert fetcher.requests == [in_en_us(CANONICAL)] + [fragment] * (1 + client.RETRIES)
 
-    # a stop still serves the postings it never reached from the cache
-    first = "https://nl.linkedin.com/jobs/view/first-at-acme-333"
+    # a stop after three refused postings in a row still serves the cached ones
+    refused = [f"https://nl.linkedin.com/jobs/view/refused-at-acme-{n}" for n in (333, 555, 666)]
     cached = "https://nl.linkedin.com/jobs/view/cached-at-acme-444"
     asyncio.run(linkedin.postings(StubFetcher({"cached-at": ok(job_page())}), [cached]))
     fetcher = StubFetcher({"linkedin.com": rate_limited()})
     caplog.clear()
     with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
-        got = asyncio.run(linkedin.postings(fetcher, [first, cached]))
+        got = asyncio.run(linkedin.postings(fetcher, [refused[0], cached, *refused[1:]]))
     assert list(got) == [cached]
-    assert len(fetcher.requests) == 1 + client.RETRIES  # only the first posting was attempted
-    assert "1 of 2" in caplog.text
+    assert len(fetcher.requests) == 3 * (1 + client.RETRIES)  # the cached posting cost none
+    assert "stopped at 1 of 4: 3 in a row were rate limited" in caplog.text
 
 
 @pytest.mark.parametrize("suffix", ["/", "?trk=public_jobs", "/?trk=public_jobs", "#apply"])
@@ -1385,14 +1400,15 @@ def test_postings_collapse_the_addresses_of_one_posting():
     assert fetched(got, "111")["url"] == CANONICAL
 
 
-def test_postings_stop_looking_up_ids_once_rate_limited(caplog):
+def test_postings_stop_looking_up_ids_after_a_run_of_rate_limits(caplog):
     fetcher = StubFetcher({"jobPosting": rate_limited()})
     with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
         assert asyncio.run(linkedin.postings(fetcher, [str(n) for n in range(111, 135)])) == {}
-    # The six lookups in progress can retry; the remaining IDs never start.
+    # The six lookups in progress can retry. The workers refused first and second each start one
+    # more before the third refusal ends the reads, and the remaining IDs never start.
     assert fetcher.requests.count(f"{FRAGMENT}/111?_l=en_US") == 6
-    assert set(fetcher.requests) <= {f"{FRAGMENT}/{n}?_l=en_US" for n in range(111, 117)}
-    assert "rate limiting" in caplog.text
+    assert set(fetcher.requests) <= {f"{FRAGMENT}/{n}?_l=en_US" for n in range(111, 119)}
+    assert "stopped at 0 of 24: 3 in a row were rate limited" in caplog.text
 
 
 def test_postings_keep_what_they_resolved_in_reference_order(caplog):

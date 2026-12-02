@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, unquote, urlsplit, urlunsplit
 
 from jobrake.fetchkit import Fetcher, FetchResult
 from jobrake.models import JobDict, Place, Stopped, employment_type, make_job, make_places
-from jobrake.sites.postings import Halt, postings_of
+from jobrake.sites.postings import RateLimited, postings_of
 from jobrake.sites.responses import failure, json_ld
 from jobrake.utils import as_dict, as_int, finite, html_text, parse_html, split_url
 
@@ -18,6 +18,7 @@ from .client import (
     EN_US_QUERY,
     FABRICS_WANTED,
     FRAGMENT_URL,
+    RETRIES,
     job_id,
     numeric,
     on_linkedin,
@@ -271,14 +272,16 @@ async def _request(fetcher: Fetcher, url: str) -> FetchResult | None:
 
     Raises:
         Stopped: The request failed.
-        Halt: paced_fetch spent its retries on a 429.
+        RateLimited: paced_fetch spent its retries on a 429.
     """
     result = await paced_fetch(fetcher, url)
     if result.status == 429:
-        # paced_fetch has spent its retries, so the next posting would likely be refused too.
-        # Stop instead of repeating them for every remaining posting.
-        raise Halt(
-            "LinkedIn is rate limiting this IP. Wait a while, then rerun to fill in the rest"
+        # One posting refused through every retry does not mean the next will be. Measured
+        # 2026-12-01 and 2026-12-02 on details searches run back to back: three postings were
+        # refused this way, a search followed two of them, and both times it read its posting
+        # pages without a persistent 429.
+        raise RateLimited(
+            f"LinkedIn rate limited it through {RETRIES} retries (HTTP 429). Retry it later"
         )
     if result.status in (404, 410):
         return None
@@ -370,7 +373,7 @@ async def posting_fields(
     canonical ``url``.
 
     Raises:
-        Halt: paced_fetch spent its retries on a 429.
+        RateLimited: paced_fetch spent its retries on a 429.
     """
     posting_id = job_id(url)
     page = await _resolve_page(
@@ -451,7 +454,7 @@ def card(reference: str) -> JobDict:
 
 # Two workers per fabric. Measured live on 2026-11-09, six workers held the pacer's sustained rate
 # and three did not, because a worker waits out its own retries and second requests.
-# The count also bounds the requests sent after a persistent 429 before the call stops.
+# The count also bounds the reads in flight when a run of rate-limited postings ends the call.
 WORKERS = 2 * FABRICS_WANTED
 
 postings = postings_of(

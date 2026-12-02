@@ -2,6 +2,12 @@
 
 ## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.38.0...HEAD)
 
+### Fixed
+
+- Kept LinkedIn `--details` and `postings` reading past a posting that stays rate limited
+  (HTTP 429) through its retries. That posting is skipped like any other unread one, and reading
+  stops early only after three such postings in a row.
+
 ## [0.38.0](https://github.com/eyayaw/jobrake/releases/tag/v0.38.0) - 2026-12-02
 
 ### Added
