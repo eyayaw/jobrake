@@ -13,6 +13,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }} # a run on main finishes
 
 jobs:
+  # All five job names below are required checks in the main branch ruleset;
+  # update the ruleset if any job name or matrix Python version changes.
   checks:
     runs-on: ubuntu-latest
     permissions:
