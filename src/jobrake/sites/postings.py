@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections import deque
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
@@ -12,19 +13,29 @@ from jobrake.sites.responses import UNREADABLE
 from jobrake.utils import Checked, checked, report_progress, site_name
 
 # A site's reader of the posting at a card's URL: the posting's fields, or None when the site
-# reports the posting gone. It raises Stopped for a posting it could not read, and Halt when no
-# posting can be read for now. It sees only the URL, so its fields are the same for every card of
-# the posting and can be cached. If the fields include a url, it is the posting's own address,
-# and a field set to None is one the posting lacks.
+# reports the posting gone. It raises Stopped for a posting it could not read, and RateLimited
+# for one the site's rate limit refused. It sees only the URL, so its fields are the same for every
+# card of the posting and can be cached. If the fields include a url, it is the posting's own
+# address, and a field set to None is one the posting lacks.
 type Reader = Callable[[Fetcher, str], Awaitable[dict[str, Any] | None]]
 
+# A site can refuse one posting and serve the next, so a rate-limited posting is skipped and the
+# reads go on. This many in a row, in the order the reads finish, end the reads: by then the site
+# is likely refusing the caller, and each further posting would spend its retries for nothing.
+RATE_LIMITED_RUN = 3
 
-class Halt(Exception):
-    """
-    Raised by a reader when no posting can be read for now, as after a persistent HTTP 429.
 
-    The message says why and what to do next. The loop ends, and the postings read by then stay.
+class RateLimited(Exception):
     """
+    Raised by a reader for a posting the site's rate limit refused, as with a persistent HTTP 429.
+
+    The message says what the site answered. The loop skips the posting like any failed read, and
+    ends after ``RATE_LIMITED_RUN`` of them in a row. The postings read by then stay.
+    """
+
+
+class _Halt(Exception):
+    """Raised by a worker to end the reads: its task group then cancels the other workers."""
 
 
 def _merge(card: JobDict, record: JobDict) -> JobDict:
@@ -68,8 +79,8 @@ async def _read_each(
     Map each card's ID to its posting's record, or to None for a gone posting.
 
     The cards are one site's. Cards of one posting share the read of the first, and a cached
-    posting costs no request. A failed read is logged and left out, and a ``Halt`` ends the reads
-    with a warning.
+    posting costs no request. A failed read is logged and left out, and ``RATE_LIMITED_RUN``
+    rate-limited reads in a row end the reads with a warning.
     ``workers`` postings are read at a time, in the cards' order.
     """
     if not cards:
@@ -82,18 +93,26 @@ async def _read_each(
     found: dict[str, JobDict | None] = dict(cache.CACHE.get(site, unique))
     done = len(found)
     report_progress(logger, f"{site} details", done, len(unique))
-    # Every worker takes from one iterator, so each posting is read once.
-    pending = iter([card for posting, card in unique.items() if posting not in found])
+    # Every worker takes from one queue, so each posting is read once.
+    pending = deque(card for posting, card in unique.items() if posting not in found)
+    limited = 0  # rate-limited reads in a row
 
     async def work() -> None:
-        nonlocal done
-        for card in pending:
+        nonlocal done, limited
+        while pending:
+            card = pending.popleft()
             try:
                 found[card["id"]] = await _posting(fetcher, card, read)
-            except Stopped as stopped:
-                logger.warning("skipping posting %s: %s", card["url"], stopped)
+                limited = 0
+            except (Stopped, RateLimited) as error:
+                logger.warning("skipping posting %s: %s", card["url"], error)
+                limited = limited + 1 if isinstance(error, RateLimited) else 0
             done += 1
             report_progress(logger, f"{site} details", done, len(unique))
+            if limited >= RATE_LIMITED_RUN:
+                # No worker takes another posting, and the group cancels the reads in flight.
+                pending.clear()
+                raise _Halt
 
     try:
         # The group cancels the other workers on the first error and awaits them all,
@@ -102,16 +121,18 @@ async def _read_each(
             for _ in range(workers):
                 group.create_task(work())
     except ExceptionGroup as errors:
-        # Propagate exceptions from the caller's fetcher directly instead of treating them as Halt.
-        for error in errors.exceptions:
-            if not isinstance(error, Halt):
-                raise error from None
+        # Only a run of rate limits ends the reads quietly. An exception from the caller's
+        # fetcher propagates as itself.
+        _, others = errors.split(_Halt)
+        if others:
+            raise others.exceptions[0] from None
         logger.warning(
-            "reading %s postings stopped at %d of %d: %s",
+            "reading %s postings stopped at %d of %d: %d in a row were rate limited, so the site "
+            "is likely refusing this IP for now. Wait a while, then rerun to fill in the rest",
             site_name(site),
             len(found),
             len(unique),
-            errors.exceptions[0],
+            RATE_LIMITED_RUN,
         )
     return found
 

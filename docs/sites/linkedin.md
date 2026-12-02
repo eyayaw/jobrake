@@ -208,9 +208,11 @@ LinkedIn serves about 1,000 postings per search at most.
 Split a bigger search by place or by `--max-age-hours`.
 
 Even at this pace, LinkedIn turns some requests away.
-jobrake retries each one up to five times. If LinkedIn keeps refusing, the search stops with what
-it has found.
-Wait a while, then run the search again.
+jobrake retries each one up to five times. If LinkedIn keeps refusing a page of search results,
+the search stops with what it has found.
+If it keeps refusing a posting page, jobrake leaves that posting without its details and goes on
+to the next one. After three refused postings in a row, it stops reading posting pages.
+Wait a while, then run the search again, or pass the skipped postings to `postings`.
 The postings already fetched come from the [cache](../reference.md#configuration).
 
 > [!WARNING]
