@@ -1,6 +1,6 @@
 [project]
 name = "jobrake"
-version = "0.37.0"
+version = "0.38.0"
 description = "Fetch job postings from LinkedIn, Indeed, Workday, and more in one format—no sign-in."
 readme = "README.md"
 requires-python = ">=3.12"

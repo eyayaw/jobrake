@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.37.0...HEAD)
+## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.38.0...HEAD)
+
+## [0.38.0](https://github.com/eyayaw/jobrake/releases/tag/v0.38.0) - 2026-12-02
 
 ### Added
 
@@ -26,6 +28,7 @@
 - Extracted `description` text now strips only `hidden`, inline `display: none`, and zero
   `opacity` elements, instead of also stripping inline `visibility: hidden` and `font-size: 0`.
 - CLI usage lines name `SITE` and `COMMAND` instead of listing every site or command in braces.
+- Lowered the minimum Python version from 3.15 to 3.12 (supporting Python 3.12–3.15).
 
 ### Fixed
 
@@ -35,6 +38,9 @@
   instead of crashing.
 - Missing positional arguments on `postings` / lookup functions no longer append `"It takes no
   options"` to the `TypeError` message.
+- Preserved LF line endings in `--output` files on Windows so embedded newlines inside CSV fields
+  are not turned into CRLF.
+- Handled closed stdout pipes quietly on Windows (where UCRT reports them as `EINVAL`).
 
 ## [0.37.0](https://github.com/eyayaw/jobrake/releases/tag/v0.37.0) - 2026-11-22
 
