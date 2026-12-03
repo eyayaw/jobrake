@@ -9,6 +9,7 @@ third-party servers or favicons disappearing in dark mode.
 | `adzuna.png` | Green swirl mark from Adzuna's GitHub organization avatar (`github.com/adzuna`), on a transparent background | 2026-12-01 |
 | `aea.png` | Favicon from `aeaweb.org` (48×48 frame) | 2026-12-01 |
 | `ashby.png` | Favicon from `ashbyhq.com`, scaled to 64×64 | 2026-12-01 |
+| `avature.png` | Favicon from `avature.net` (256×256 frame), scaled to 64×64 | 2026-12-03 |
 | `cornerstone.png` | Favicon from `cornerstoneondemand.com` (48×48 frame) | 2026-12-01 |
 | `econjobmarket.png` | Logo from `econjobmarket.org/images/ejm_logo.png` | 2026-12-01 |
 | `greenhouse.svg` | The `greenhouse` icon of [Simple Icons](https://simpleicons.org), in `#24A47F` | 2026-12-01 |

@@ -28,6 +28,7 @@ SITE_NAMES = {
     "adzuna": "Adzuna",
     "aea": "AEA JOE",
     "ashby": "Ashby",
+    "avature": "Avature",
     "cornerstone": "Cornerstone",
     "econjobmarket": "EconJobMarket",
     "greenhouse": "Greenhouse",

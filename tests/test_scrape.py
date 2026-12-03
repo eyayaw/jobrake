@@ -133,6 +133,25 @@ def test_a_site_function_the_cli_cannot_build_fails_when_decorated(function, mat
             ValueError,
             "not a Cornerstone career site",
         ),  # urlsplit refuses
+        (
+            "avature",
+            {"board": "https://talent.ecb.europa.eu/careers"},
+            ValueError,
+            "not an Avature portal URL",
+        ),  # the employer's own domain
+        (
+            "avature",
+            {"board": "https://bloomberg.avature.net"},
+            ValueError,
+            "not an Avature portal",
+        ),
+        (
+            "avature",
+            {"board": "https://bloomberg.avature.net/careers/../jobs"},
+            ValueError,
+            "not an Avature portal URL",
+        ),  # a client would ask for /jobs
+        ("avature", {"board": "https://[/x"}, ValueError, "not an Avature portal URL"),
         ("icims", {"board": "https://example.com/jobs"}, ValueError, "not an iCIMS portal URL"),
         ("icims", {"board": "careers-usu.icims.com"}, ValueError, "not an iCIMS portal URL"),
         (
@@ -224,6 +243,10 @@ def test_check_and_scrape_reject_bad_options_before_any_request(site, kwargs, er
         (
             "https://main-princeton.icims.com/jobs/23591/sr.-business-intelligence-analyst/job?in_iframe=1",
             ("icims", "main-princeton:23591"),
+        ),
+        (
+            "https://mgl.avature.net/en_US/careers/JobDetail?jobId=25164&source=LinkedIn",
+            ("avature", "mgl:25164"),
         ),
     ],
 )

@@ -105,8 +105,8 @@ Indeed allows one employer per search, while LinkedIn accepts several.
 ## Read an employer's board
 
 Many employers publish their openings on a board that their applicant tracking system (ATS) hosts.
-jobrake reads boards on Ashby, Cornerstone, Greenhouse, iCIMS, Lever, Personio, SmartRecruiters,
-Workable, and Workday.
+jobrake reads boards on Ashby, Avature, Cornerstone, Greenhouse, iCIMS, Lever, Personio,
+SmartRecruiters, Workable, and Workday.
 A search names one employer's board with `--board`.
 An Ashby, Greenhouse, Lever, Personio, or Workable search returns every posting on the board:
 
@@ -126,13 +126,14 @@ jobs = asyncio.run(scrape("greenhouse", board="airbnb"))
 
 These five boards don't support server-side filtering, so [pipe the results](#pipe-results) to
 narrow them down.
-Cornerstone, iCIMS, SmartRecruiters, and Workday accept a query and a result limit; Cornerstone also
-filters by country and age, and SmartRecruiters by age and remote work.
+Avature, Cornerstone, iCIMS, SmartRecruiters, and Workday accept a query and a result limit;
+Cornerstone also filters by country and age, and SmartRecruiters by age and remote work.
 
 The board token is the employer slug in the board's URL, like `airbnb` in
 `boards.greenhouse.io/airbnb`.
-Cornerstone, iCIMS, and Workday don't use tokens; pass the employer's career site or job search URL
-instead.
+Avature, Cornerstone, iCIMS, and Workday don't use tokens; pass the employer's career site or job
+search URL instead. An [Avature](sites/avature.md#options) portal on the employer's own domain
+needs its `avature.net` address.
 
 On [SmartRecruiters](sites/smartrecruiters.md#options), a misspelled token returns an empty list
 instead of an error, so double-check the token before assuming an employer has no openings.
@@ -187,9 +188,9 @@ jobrake inomics search -n 500 | jq '[.[] | select(.date != null and .date >= "20
 
 ## Fetch posting details
 
-Searches on Adzuna, iCIMS, INOMICS, LinkedIn, SmartRecruiters, StepStone, Workday, and XING don't return
-full descriptions by default. Pass `--details` (`details=True`) to fetch each posting's page during
-the search. All other sites already include descriptions in search results.
+Searches on Adzuna, Avature, iCIMS, INOMICS, LinkedIn, SmartRecruiters, StepStone, Workday, and XING
+don't return full descriptions by default. Pass `--details` (`details=True`) to fetch each
+posting's page during the search. All other sites already include descriptions in search results.
 
 If some detail fetches fail, jobrake keeps the original search summary for those postings and ends
 with [`Stopped`](#recover-from-a-stopped-search), listing the missed URLs in `.failed` so you can
