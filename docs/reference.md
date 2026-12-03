@@ -80,9 +80,9 @@ places sharing a name with different fields (like `Remote` in two countries) sta
 Postings can have two date fields: `date` for the calendar date (`2026-09-19`) and `posted_at` for
 the full timestamp when available (`2026-09-19T05:00:00+00:00`), or the calendar date otherwise.
 Usually `date` comes from the search result, falling back to the calendar part of `posted_at`.
-On Adzuna, Avature, iCIMS, LinkedIn, Workday, StepStone, and INOMICS with `--details`, `date` is
-updated to the calendar date of the posting page's `posted_at` (keeping the search result's date
-if the page has none).
+On Adzuna, Avature, iCIMS, LinkedIn, Workday, StepStone, SuccessFactors, and INOMICS with
+`--details`, `date` is updated to the calendar date of the posting page's `posted_at` (keeping the
+search result's date if the page has none).
 Use `date` for day-level filtering and `posted_at` when you need a time of day.
 Site-specific date formats (like Lever's epoch milliseconds or INOMICS's day-first dates) are
 converted to ISO 8601; unparseable values are dropped with a warning (`date` falls back to
@@ -94,7 +94,7 @@ Which sites fill each detail key, and whether a search fills it or only `--detai
 
 | Key | From a search | Only with `--details` |
 | --- | --- | --- |
-| `description` | [AcademicTransfer](sites/academictransfer.md), [AEA JOE](sites/aea.md), [Ashby](sites/ashby.md), [Cornerstone](sites/cornerstone.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [Lever](sites/lever.md), [Personio](sites/personio.md), [ReliefWeb](sites/reliefweb.md), [UN Careers](sites/uncareers.md), [Workable](sites/workable.md) | [Adzuna](sites/adzuna.md), [Avature](sites/avature.md), [iCIMS](sites/icims.md), [INOMICS](sites/inomics.md), [LinkedIn](sites/linkedin.md), [SmartRecruiters](sites/smartrecruiters.md), [StepStone](sites/stepstone.md), [Workday](sites/workday.md), [XING](sites/xing.md) |
+| `description` | [AcademicTransfer](sites/academictransfer.md), [AEA JOE](sites/aea.md), [Ashby](sites/ashby.md), [Cornerstone](sites/cornerstone.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [Lever](sites/lever.md), [Personio](sites/personio.md), [ReliefWeb](sites/reliefweb.md), [UN Careers](sites/uncareers.md), [Workable](sites/workable.md) | [Adzuna](sites/adzuna.md), [Avature](sites/avature.md), [iCIMS](sites/icims.md), [INOMICS](sites/inomics.md), [LinkedIn](sites/linkedin.md), [SmartRecruiters](sites/smartrecruiters.md), [StepStone](sites/stepstone.md), [SuccessFactors](sites/successfactors.md), [Workday](sites/workday.md), [XING](sites/xing.md) |
 | `language` | [AcademicTransfer](sites/academictransfer.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [SmartRecruiters](sites/smartrecruiters.md), [StepStone](sites/stepstone.md), [XING](sites/xing.md) | — |
 | `company_url` | [Indeed](sites/indeed.md), [ReliefWeb](sites/reliefweb.md), [XING](sites/xing.md) | [iCIMS](sites/icims.md), [LinkedIn](sites/linkedin.md), [StepStone](sites/stepstone.md) |
 | `company_logo` | [EconJobMarket](sites/econjobmarket.md), [Indeed](sites/indeed.md), [StepStone](sites/stepstone.md), [XING](sites/xing.md) | [LinkedIn](sites/linkedin.md) |
@@ -103,8 +103,8 @@ Which sites fill each detail key, and whether a search fills it or only `--detai
 | `employment_type` | [AcademicTransfer](sites/academictransfer.md), [Adzuna](sites/adzuna.md), [Ashby](sites/ashby.md), [Indeed](sites/indeed.md), [Lever](sites/lever.md), [Personio](sites/personio.md), [ReliefWeb](sites/reliefweb.md), [SmartRecruiters](sites/smartrecruiters.md), [Workable](sites/workable.md), [XING](sites/xing.md) | [Avature](sites/avature.md), [iCIMS](sites/icims.md), [LinkedIn](sites/linkedin.md), [StepStone](sites/stepstone.md), [Workday](sites/workday.md) |
 | `workplace_type` | [Ashby](sites/ashby.md), [Indeed](sites/indeed.md), [INOMICS](sites/inomics.md), [Lever](sites/lever.md), [SmartRecruiters](sites/smartrecruiters.md), [Workable](sites/workable.md), [XING](sites/xing.md) | — |
 | `salary_min`, `salary_max`, `salary_currency`, `salary_period` | [AcademicTransfer](sites/academictransfer.md), [Ashby](sites/ashby.md), [Indeed](sites/indeed.md), [Personio](sites/personio.md), [XING](sites/xing.md) | [Adzuna](sites/adzuna.md), [LinkedIn](sites/linkedin.md) |
-| `posted_at` | [AcademicTransfer](sites/academictransfer.md), [AEA JOE](sites/aea.md), [Ashby](sites/ashby.md), [Cornerstone](sites/cornerstone.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [INOMICS](sites/inomics.md), [Lever](sites/lever.md), [Personio](sites/personio.md), [ReliefWeb](sites/reliefweb.md), [SmartRecruiters](sites/smartrecruiters.md), [StepStone](sites/stepstone.md), [UN Careers](sites/uncareers.md), [Workable](sites/workable.md), [XING](sites/xing.md) | [Adzuna](sites/adzuna.md), [Avature](sites/avature.md), [iCIMS](sites/icims.md), [LinkedIn](sites/linkedin.md), [Workday](sites/workday.md) |
-| `expires_at` | [AcademicTransfer](sites/academictransfer.md), [AEA JOE](sites/aea.md), [Cornerstone](sites/cornerstone.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [ReliefWeb](sites/reliefweb.md), [StepStone](sites/stepstone.md), [UN Careers](sites/uncareers.md), [XING](sites/xing.md) | [Adzuna](sites/adzuna.md), [INOMICS](sites/inomics.md), [LinkedIn](sites/linkedin.md) |
+| `posted_at` | [AcademicTransfer](sites/academictransfer.md), [AEA JOE](sites/aea.md), [Ashby](sites/ashby.md), [Cornerstone](sites/cornerstone.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [INOMICS](sites/inomics.md), [Lever](sites/lever.md), [Personio](sites/personio.md), [ReliefWeb](sites/reliefweb.md), [SmartRecruiters](sites/smartrecruiters.md), [StepStone](sites/stepstone.md), [UN Careers](sites/uncareers.md), [Workable](sites/workable.md), [XING](sites/xing.md) | [Adzuna](sites/adzuna.md), [Avature](sites/avature.md), [iCIMS](sites/icims.md), [LinkedIn](sites/linkedin.md), [SuccessFactors](sites/successfactors.md), [Workday](sites/workday.md) |
+| `expires_at` | [AcademicTransfer](sites/academictransfer.md), [AEA JOE](sites/aea.md), [Cornerstone](sites/cornerstone.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [ReliefWeb](sites/reliefweb.md), [StepStone](sites/stepstone.md), [UN Careers](sites/uncareers.md), [XING](sites/xing.md) | [Adzuna](sites/adzuna.md), [INOMICS](sites/inomics.md), [LinkedIn](sites/linkedin.md), [SuccessFactors](sites/successfactors.md) |
 | `apply_url` | [AcademicTransfer](sites/academictransfer.md), [Ashby](sites/ashby.md), [Indeed](sites/indeed.md), [Lever](sites/lever.md), [Workable](sites/workable.md), [XING](sites/xing.md) | [Adzuna](sites/adzuna.md), [SmartRecruiters](sites/smartrecruiters.md) |
 | `apply_type`, `applicants`, `experience_months` | — | [LinkedIn](sites/linkedin.md) |
 | `education` | [AcademicTransfer](sites/academictransfer.md), [Workable](sites/workable.md) | [LinkedIn](sites/linkedin.md) |
@@ -250,7 +250,8 @@ so rerunning may recover skipped listings.
 In a `--details` search, jobrake still tries to fetch all remaining postings before raising
 `Stopped`: `stop.partial` contains every search result (filled where fetches succeeded), and
 `stop.failed` lists the URLs that couldn't be read so you can pass them to `<site>.postings`.
-Adzuna has no `postings` command and leaves `stop.failed` empty; rerun the search instead.
+Adzuna and SuccessFactors have no `postings` command and leave `stop.failed` empty; rerun the
+search instead.
 On LinkedIn, fetching stops early once three postings in a row stay rate limited through their
 retries, and all remaining unread URLs go in `stop.failed`.
 
@@ -294,9 +295,9 @@ For a handler that draws them, see the [guide](guide.md#show-progress).
 
 ## Configuration
 
-jobrake keeps the Adzuna, Avature, iCIMS, LinkedIn, Workday, SmartRecruiters, StepStone, INOMICS,
-and XING postings it fetched in one SQLite file, `jobrake.sqlite3`, under your user cache directory:
-`~/Library/Caches/jobrake/` on macOS, `$XDG_CACHE_HOME/jobrake/` on Linux
+jobrake keeps the Adzuna, Avature, iCIMS, LinkedIn, Workday, SmartRecruiters, StepStone,
+SuccessFactors, INOMICS, and XING postings it fetched in one SQLite file, `jobrake.sqlite3`, under
+your user cache directory: `~/Library/Caches/jobrake/` on macOS, `$XDG_CACHE_HOME/jobrake/` on Linux
 (`~/.cache/jobrake/` when that variable is unset), and `%LOCALAPPDATA%\jobrake\` on Windows.
 No other site is cached.
 
