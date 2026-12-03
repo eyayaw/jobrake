@@ -66,6 +66,9 @@ _BLOCK_TAGS = (
 # Characters that render as nothing and can split a word or reverse a run of text. ZWJ, ZWNJ,
 # and the LRM and RLM marks stay, because Persian, Arabic, and Indic text use them.
 _INVISIBLE = re.compile("[\u00ad\u200b\u2060\ufeff\u202a-\u202e\u2066-\u2069]")
+# A browser reads a closing br tag as a line break, and html.parser drops it
+# (https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody).
+_CLOSING_BR = re.compile(r"</br\s*>", re.IGNORECASE)
 
 
 def parse_html(html: str) -> "BeautifulSoup":
@@ -102,7 +105,7 @@ def html_text(html: str) -> str:
     """
     if not html:
         return ""
-    soup = parse_html(html)
+    soup = parse_html(_CLOSING_BR.sub("<br>", html))
     for tag in soup.find_all(True):
         if tag.decomposed:  # inside an element removed earlier in this loop
             continue

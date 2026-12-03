@@ -26,8 +26,10 @@ _INVISIBLE_CHARACTERS = (
             "Clearance None\nType Regular",
         ),
         ("<style>p { color: red; }</style><p>Prose stays.</p>", "Prose stays."),
+        # A browser breaks the line at a closing br tag, as Maximus' Avature postings write it.
+        ("Onsite role.</br></BR >Clearance required.", "Onsite role.\nClearance required."),
     ],
-    ids=["entities", "blocks", "table-cells", "style"],
+    ids=["entities", "blocks", "table-cells", "style", "closing-br"],
 )
 def test_html_text_renders_what_a_reader_sees(html, text):
     assert html_text(html) == text
