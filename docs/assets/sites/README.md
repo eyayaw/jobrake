@@ -22,6 +22,7 @@ third-party servers or favicons disappearing in dark mode.
 | `reliefweb.png` | Favicon from `reliefweb.int` (48×48 frame) | 2026-12-01 |
 | `smartrecruiters.png` | App icon from `smartrecruiters.com`, scaled to 64×64 | 2026-12-01 |
 | `stepstone.png` | Favicon from `stepstone.de`, scaled to 64×64 | 2026-12-01 |
+| `successfactors.svg` | The `sap` icon of [Simple Icons](https://simpleicons.org), in `#0FAAFF` | 2026-12-03 |
 | `uncareers.png` | The `unitednations` icon of [Simple Icons](https://simpleicons.org) in `#009EDB`, rasterized to 64×64 | 2026-12-01 |
 | `workable.png` | Touch icon from `workable.com`, scaled to 64×64 | 2026-12-01 |
 | `workday.png` | Favicon from `workday.com` (32×32 frame) | 2026-12-01 |

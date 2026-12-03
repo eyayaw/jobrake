@@ -152,6 +152,18 @@ def test_a_site_function_the_cli_cannot_build_fails_when_decorated(function, mat
             "not an Avature portal URL",
         ),  # a client would ask for /jobs
         ("avature", {"board": "https://[/x"}, ValueError, "not an Avature portal URL"),
+        ("successfactors", {"board": "careers.ey.com"}, ValueError, "not a career site URL"),
+        ("successfactors", {"board": "https://careers"}, ValueError, "not a career site URL"),
+        (
+            "successfactors",
+            {"board": "https://careers.ey.com:8443"},
+            ValueError,
+            "not a career site URL",
+        ),  # the requests would go to port 443
+        ("successfactors", {"board": "https://[/x"}, ValueError, "not a career site URL"),
+        # The one site that takes any host name refuses an IP address, in any of its number forms.
+        ("successfactors", {"board": "https://127.0.0.1"}, ValueError, "not a career site URL"),
+        ("successfactors", {"board": "https://0x7f.0x1"}, ValueError, "not a career site URL"),
         ("icims", {"board": "https://example.com/jobs"}, ValueError, "not an iCIMS portal URL"),
         ("icims", {"board": "careers-usu.icims.com"}, ValueError, "not an iCIMS portal URL"),
         (
@@ -273,6 +285,9 @@ def test_identify_names_the_site_and_id_a_search_gives(link, named):
         "https://www..linkedin.com/jobs/view/4449382178",
         "https://example.com/jobs/view/4449382178",
         "https://inomics.com/scholarship/postdoctoral-scholarship-1555359",
+        # A SuccessFactors posting is on the employer's own domain, where its address looks like
+        # one on any other website.
+        "https://careers.ey.com/ey/job/Berlin-Rechtsanwalt-Arbeitsrecht-EY-Law/1454761633/",
         # A posting ID holds digits 0-9, and \d also matches other scripts' digits.
         "https://www.stepstone.de/job/１４５６９０４２",  # noqa: RUF001  fullwidth digits are the input under test
         "https://jobs.smartrecruiters.com/BoschGroup/７４４０００１５８１９７８８９",  # noqa: RUF001  fullwidth digits are the input under test

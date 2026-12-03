@@ -8,7 +8,7 @@
 
 ___The job boards shed new postings every day. Bring a rake.___
 
-jobrake is a Python package and CLI tool for fetching job postings from [21 job boards](#supported-job-boards)
+jobrake is a Python package and CLI tool for fetching job postings from [22 job boards](#supported-job-boards)
 without sign-in, including LinkedIn, Indeed, StepStone, academic and UN listings, and employers'
 own boards on major ATSs.
 It returns each posting with the [same fields](https://github.com/eyayaw/jobrake/blob/main/docs/reference.md#the-record),
@@ -241,14 +241,15 @@ See the [reference](https://github.com/eyayaw/jobrake/blob/main/docs/reference.m
 | <a href="https://reliefweb.int/jobs"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/reliefweb.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/reliefweb.md">`reliefweb`</a> | Documented API, humanitarian and development postings | Included in search results | `JOBRAKE_RELIEFWEB_APPNAME` |
 | <a href="https://www.smartrecruiters.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/smartrecruiters.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/smartrecruiters.md">`smartrecruiters`</a> | Public Posting API, one employer's board | Optional and cached, one request per posting | `--board` |
 | <a href="https://www.stepstone.de"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/stepstone.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/stepstone.md">`stepstone`</a> | Mobile-app listings API, German job board | Optional and cached, one request per posting | — |
+| <a href="https://www.sap.com/products/hcm.html"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/successfactors.svg" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/successfactors.md">`successfactors`</a> | Career site search pages, one employer's career site | Optional and cached, one request per posting | `--board`, the career site URL |
 | <a href="https://careers.un.org"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/uncareers.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/uncareers.md">`uncareers`</a> | Web app's list API, every UN Secretariat opening | Included in search results | — |
 | <a href="https://www.workable.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/workable.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/workable.md">`workable`</a> | Public widget API, one employer's board | Included in search results | `--board` |
 | <a href="https://www.workday.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/workday.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/workday.md">`workday`</a> | Career site JSON API, one employer's career site | Optional and cached, one request per posting | `--board`, the career site URL |
 | <a href="https://www.xing.com"><picture><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/xing-light.svg"><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/xing-dark.svg"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/xing-light.svg" alt="" height="16"></picture></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/xing.md">`xing`</a> | Mobile-app GraphQL API, German-speaking job market | Optional and cached, one request per posting | — |
 
 For employer-board sites, pass the employer's URL slug to `--board` (like `airbnb` in
-`boards.greenhouse.io/airbnb`). Avature, Cornerstone, iCIMS, and Workday take the full career site
-URL instead.
+`boards.greenhouse.io/airbnb`). Avature, Cornerstone, iCIMS, SuccessFactors, and Workday take the
+full career site URL instead.
 
 Glassdoor is not planned, as it is
 [part of Indeed](https://web.archive.org/web/20260704043638/https://www.glassdoor.com/about/).
@@ -300,6 +301,7 @@ Issues and pull requests are welcome. Run the test suite and linters before open
 > [ReliefWeb](https://reliefweb.int/terms-conditions),
 > [SmartRecruiters](https://www.smartrecruiters.com/legal/terms-of-use/),
 > [StepStone](https://www.stepstone.de/ueber-stepstone/general-terms-of-use-from-april-27th-2022/),
+> [SuccessFactors](https://www.sap.com/about/legal/terms-of-use.html),
 > [UN Careers](https://www.un.org/en/about-us/terms-of-use),
 > [Workable](https://www.workable.com/terms),
 > [Workday](https://www.workday.com/en-us/legal/site-terms.html), and

@@ -41,6 +41,7 @@ SITE_NAMES = {
     "reliefweb": "ReliefWeb",
     "smartrecruiters": "SmartRecruiters",
     "stepstone": "StepStone",
+    "successfactors": "SuccessFactors",
     "uncareers": "UN Careers",
     "workable": "Workable",
     "workday": "Workday",

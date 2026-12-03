@@ -4,6 +4,9 @@
 
 ### Added
 
+- `successfactors`: search an employer's SAP SuccessFactors career site, such as
+  `careers.ey.com`, by keyword and location, with `--details` for descriptions, posting and
+  closing dates, and structured locations.
 - `avature`: search an employer's Avature career portal (`<tenant>.avature.net/<portal>`) by
   keyword, with `--details` and `postings` for descriptions. A portal on the employer's own domain
   is read through its `avature.net` address.
