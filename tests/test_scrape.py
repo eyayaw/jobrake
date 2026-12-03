@@ -133,6 +133,14 @@ def test_a_site_function_the_cli_cannot_build_fails_when_decorated(function, mat
             ValueError,
             "not a Cornerstone career site",
         ),  # urlsplit refuses
+        ("icims", {"board": "https://example.com/jobs"}, ValueError, "not an iCIMS portal URL"),
+        ("icims", {"board": "careers-usu.icims.com"}, ValueError, "not an iCIMS portal URL"),
+        (
+            "icims",
+            {"board": "https://[/x"},
+            ValueError,
+            "not an iCIMS portal URL",
+        ),  # urlsplit refuses
         (
             "academictransfer",
             {"vacancy_type": "phd"},
@@ -212,6 +220,10 @@ def test_check_and_scrape_reject_bad_options_before_any_request(site, kwargs, er
         (
             "https://www.adzuna.de/details/5954501613",
             ("adzuna", "5954501613"),
+        ),
+        (
+            "https://main-princeton.icims.com/jobs/23591/sr.-business-intelligence-analyst/job?in_iframe=1",
+            ("icims", "main-princeton:23591"),
         ),
     ],
 )

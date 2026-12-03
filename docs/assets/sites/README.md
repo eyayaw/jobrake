@@ -12,6 +12,7 @@ third-party servers or favicons disappearing in dark mode.
 | `cornerstone.png` | Favicon from `cornerstoneondemand.com` (48×48 frame) | 2026-12-01 |
 | `econjobmarket.png` | Logo from `econjobmarket.org/images/ejm_logo.png` | 2026-12-01 |
 | `greenhouse.svg` | The `greenhouse` icon of [Simple Icons](https://simpleicons.org), in `#24A47F` | 2026-12-01 |
+| `icims.png` | Site icon from `icims.com`, scaled to 64×64 | 2026-12-03 |
 | `indeed-light.svg`, `indeed-dark.svg` | The `indeed` icon of [Simple Icons](https://simpleicons.org), in its blue `#003a9b` and in white | 2026-11-10 |
 | `inomics.png` | Favicon from `inomics.com` (64×64 frame) | 2026-12-01 |
 | `lever.png` | Favicon from `lever.co/images/favicon-lever.png` | 2026-12-01 |
