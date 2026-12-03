@@ -4,6 +4,9 @@
 
 ### Added
 
+- `avature`: search an employer's Avature career portal (`<tenant>.avature.net/<portal>`) by
+  keyword, with `--details` and `postings` for descriptions. A portal on the employer's own domain
+  is read through its `avature.net` address.
 - `icims`: search an employer's iCIMS career portal (`<portal>.icims.com`) by keyword, with
   `--details` and `postings` for descriptions, posting dates, and structured locations.
 

@@ -8,7 +8,7 @@
 
 ___The job boards shed new postings every day. Bring a rake.___
 
-jobrake is a Python package and CLI tool for fetching job postings from [20 job boards](#supported-job-boards)
+jobrake is a Python package and CLI tool for fetching job postings from [21 job boards](#supported-job-boards)
 without sign-in, including LinkedIn, Indeed, StepStone, academic and UN listings, and employers'
 own boards on major ATSs.
 It returns each posting with the [same fields](https://github.com/eyayaw/jobrake/blob/main/docs/reference.md#the-record),
@@ -228,6 +228,7 @@ See the [reference](https://github.com/eyayaw/jobrake/blob/main/docs/reference.m
 | <a href="https://www.adzuna.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/adzuna.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/adzuna.md">`adzuna`</a> | Mobile-app API, 19 country editions | Optional and cached, one request per posting | `--country` |
 | <a href="https://www.aeaweb.org/joe/listings"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/aea.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/aea.md">`aea`</a> | JOE listings page and its XML export, every active listing | Included in search results | — |
 | <a href="https://www.ashbyhq.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/ashby.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/ashby.md">`ashby`</a> | Public Job Posting API, one employer's board | Included in search results | `--board` |
+| <a href="https://www.avature.net"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/avature.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/avature.md">`avature`</a> | Portal search pages, one employer's career portal | Optional and cached, one request per posting | `--board`, the portal URL on `avature.net` |
 | <a href="https://www.cornerstoneondemand.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/cornerstone.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/cornerstone.md">`cornerstone`</a> | Career site search API, one employer's career site | Included in search results | `--board`, the career site URL |
 | <a href="https://econjobmarket.org"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/econjobmarket.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/econjobmarket.md">`econjobmarket`</a> | Public ad feed, every open ad | Included in search results | — |
 | <a href="https://www.greenhouse.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/greenhouse.svg" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/greenhouse.md">`greenhouse`</a> | Public Job Board API, one employer's board | Included in search results | `--board` |
@@ -246,7 +247,8 @@ See the [reference](https://github.com/eyayaw/jobrake/blob/main/docs/reference.m
 | <a href="https://www.xing.com"><picture><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/xing-light.svg"><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/xing-dark.svg"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/xing-light.svg" alt="" height="16"></picture></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/xing.md">`xing`</a> | Mobile-app GraphQL API, German-speaking job market | Optional and cached, one request per posting | — |
 
 For employer-board sites, pass the employer's URL slug to `--board` (like `airbnb` in
-`boards.greenhouse.io/airbnb`). Cornerstone, iCIMS, and Workday take the full career site URL instead.
+`boards.greenhouse.io/airbnb`). Avature, Cornerstone, iCIMS, and Workday take the full career site
+URL instead.
 
 Glassdoor is not planned, as it is
 [part of Indeed](https://web.archive.org/web/20260704043638/https://www.glassdoor.com/about/).
@@ -285,6 +287,7 @@ Issues and pull requests are welcome. Run the test suite and linters before open
 > [Adzuna](https://www.adzuna.co.uk/terms-and-conditions.html),
 > [AEA JOE](https://www.aeaweb.org/joe/listings),
 > [Ashby](https://www.ashbyhq.com/resources/terms-and-policies),
+> [Avature](https://www.avature.net/avature-legal/),
 > [Cornerstone](https://www.cornerstoneondemand.com/terms-of-use/),
 > [EconJobMarket](https://backend.econjobmarket.org/docs/ad-redisplay/Ad-Redisplay.0.md),
 > [Greenhouse](https://www.greenhouse.com/legal),
