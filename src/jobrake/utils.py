@@ -31,6 +31,7 @@ SITE_NAMES = {
     "cornerstone": "Cornerstone",
     "econjobmarket": "EconJobMarket",
     "greenhouse": "Greenhouse",
+    "icims": "iCIMS",
     "indeed": "Indeed",
     "inomics": "INOMICS",
     "lever": "Lever",

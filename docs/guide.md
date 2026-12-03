@@ -105,8 +105,8 @@ Indeed allows one employer per search, while LinkedIn accepts several.
 ## Read an employer's board
 
 Many employers publish their openings on a board that their applicant tracking system (ATS) hosts.
-jobrake reads boards on Ashby, Cornerstone, Greenhouse, Lever, Personio, SmartRecruiters, Workable,
-and Workday.
+jobrake reads boards on Ashby, Cornerstone, Greenhouse, iCIMS, Lever, Personio, SmartRecruiters,
+Workable, and Workday.
 A search names one employer's board with `--board`.
 An Ashby, Greenhouse, Lever, Personio, or Workable search returns every posting on the board:
 
@@ -126,12 +126,13 @@ jobs = asyncio.run(scrape("greenhouse", board="airbnb"))
 
 These five boards don't support server-side filtering, so [pipe the results](#pipe-results) to
 narrow them down.
-Cornerstone, SmartRecruiters, and Workday accept a query and a result limit; Cornerstone also
+Cornerstone, iCIMS, SmartRecruiters, and Workday accept a query and a result limit; Cornerstone also
 filters by country and age, and SmartRecruiters by age and remote work.
 
 The board token is the employer slug in the board's URL, like `airbnb` in
 `boards.greenhouse.io/airbnb`.
-Cornerstone and Workday don't use tokens; pass the employer's career site or job search URL instead.
+Cornerstone, iCIMS, and Workday don't use tokens; pass the employer's career site or job search URL
+instead.
 
 On [SmartRecruiters](sites/smartrecruiters.md#options), a misspelled token returns an empty list
 instead of an error, so double-check the token before assuming an employer has no openings.
@@ -186,7 +187,7 @@ jobrake inomics search -n 500 | jq '[.[] | select(.date != null and .date >= "20
 
 ## Fetch posting details
 
-Searches on Adzuna, INOMICS, LinkedIn, SmartRecruiters, StepStone, Workday, and XING don't return
+Searches on Adzuna, iCIMS, INOMICS, LinkedIn, SmartRecruiters, StepStone, Workday, and XING don't return
 full descriptions by default. Pass `--details` (`details=True`) to fetch each posting's page during
 the search. All other sites already include descriptions in search results.
 

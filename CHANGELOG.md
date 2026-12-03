@@ -2,6 +2,11 @@
 
 ## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.38.0...HEAD)
 
+### Added
+
+- `icims`: search an employer's iCIMS career portal (`<portal>.icims.com`) by keyword, with
+  `--details` and `postings` for descriptions, posting dates, and structured locations.
+
 ### Fixed
 
 - Kept LinkedIn `--details` and `postings` reading past a posting that stays rate limited
