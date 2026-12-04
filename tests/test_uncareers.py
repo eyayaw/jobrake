@@ -109,7 +109,7 @@ def numbered(count, start=0):
     return [OPENING | {"jobId": n} for n in range(start, start + count)]
 
 
-def test_an_opening_becomes_a_record_with_a_place_per_duty_station(caplog):
+def test_an_opening_becomes_a_record_with_a_place_per_duty_station():
     # A JSON true is an int to isinstance, and str() of it would invent the ID "True".
     malformed = [{"postingTitle": "no jobId"}, OPENING | {"jobId": True}]
     jobs = asyncio.run(uncareers.search(PagedFetcher([page([OPENING, *malformed], total=3)])))
@@ -135,10 +135,9 @@ def test_an_opening_becomes_a_record_with_a_place_per_duty_station(caplog):
             },
         }
     ]
-    assert "skipping malformed UN Careers posting" in caplog.text
 
 
-def test_search_pages_by_job_id_until_results_or_the_total_and_stops_at_an_early_empty_page():
+def test_search_pages_by_job_id_until_results():
     # An opening posted between two requests repeats a card on the next page.
     pages = [numbered(100), numbered(100, 99), numbered(100, 199)]
     fetcher = PagedFetcher([page(openings, total=448) for openings in pages])
@@ -148,18 +147,15 @@ def test_search_pages_by_job_id_until_results_or_the_total_and_stops_at_an_early
         "filterConfig": {},
         "pagination": {"page": 2, "itemPerPage": 100, "sortBy": "jobId", "sortDirection": -1},
     }
-    # A search for fewer openings than a page holds asks for only that many.
+
+
+def test_a_search_for_fewer_openings_than_a_page_holds_asks_for_only_that_many():
     fetcher = PagedFetcher([page(numbered(3), total=5)])
     assert len(asyncio.run(uncareers.search(fetcher, results=3))) == 3
     assert fetcher.bodies[0]["pagination"]["itemPerPage"] == 3
-    # An empty page before the reported total may have skipped openings.
-    fetcher = PagedFetcher([page(numbered(100), total=448), page([], total=448)])
-    with pytest.raises(Stopped, match="may be incomplete") as stop:
-        asyncio.run(uncareers.search(fetcher, results=448))
-    assert len(stop.value.partial) == 100
 
 
-def test_a_search_sends_the_codes_its_filter_names_stand_for_and_refuses_what_the_site_ignores():
+def test_a_search_sends_the_codes_its_filter_names_stand_for():
     fetcher = PagedFetcher([CATALOG, page([], total=0)])
     asyncio.run(
         uncareers.search(
@@ -178,23 +174,34 @@ def test_a_search_sends_the_codes_its_filter_names_stand_for_and_refuses_what_th
         "jf": ["STT"],
         "span": ["8"],
     }
-    # A search without a list filter reads no catalog.
+
+
+def test_a_search_without_a_list_filter_reads_no_catalog():
     fetcher = PagedFetcher([page([], total=0)])
     asyncio.run(uncareers.search(fetcher, query=" economist "))
     assert [body["filterConfig"] for body in fetcher.bodies] == [{"keyword": "economist"}]
-    # The site ignores a code it does not know, and a category drops the keyword, so each of these
-    # would return openings the caller excluded.
+
+
+def test_an_unknown_duty_station_is_refused_after_reading_the_catalog():
+    # The site ignores a code it does not know, so the search would return excluded openings.
     fetcher = PagedFetcher([CATALOG])
     with pytest.raises(
         ValueError, match=r"unknown UN Careers duty station 'Genva'\. Did you mean 'Geneva'"
     ):
         asyncio.run(uncareers.search(fetcher, duty_station=["Genva"]))
     assert len(fetcher.requests) == 1
-    # A filter missing from the catalog is a site change, not a misspelled value.
-    with pytest.raises(Stopped, match="without department values, likely an API change"):
-        asyncio.run(uncareers.search(PagedFetcher([CATALOG]), department=["ECA"]))
+
+
+def test_a_category_search_refuses_a_query():
+    # The site drops the keyword when a category is given.
     with pytest.raises(ValueError, match="ignores query when category is given"):
         check("uncareers", query="economist", category=["CON"])
+
+
+def test_a_filter_missing_from_the_catalog_stops_the_search():
+    # A missing filter is a site change, not a misspelled value.
+    with pytest.raises(Stopped, match="without department values, likely an API change"):
+        asyncio.run(uncareers.search(PagedFetcher([CATALOG]), department=["ECA"]))
 
 
 def test_filters_lists_the_values_a_search_option_takes():

@@ -172,8 +172,9 @@ def test_a_search_maps_each_vacancy_and_waits_before_each_api_request(monkeypatc
         fetcher.headers[1:]
         == [{"Authorization": "Bearer public-token", "Accept": "application/json; version=2"}] * 2
     )
-    # Each wait comes after the request before it and before the next.
-    assert waits == [(academictransfer.DELAY, 1), (academictransfer.DELAY, 2)]
+    # robots.txt asks for 10 seconds between requests, and each wait comes after the request
+    # before it and before the next.
+    assert waits == [(10, 1), (10, 2)]
 
 
 def test_an_empty_page_before_the_count_stops_the_search_with_the_pages_before_it():

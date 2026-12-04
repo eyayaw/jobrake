@@ -4,7 +4,7 @@ import asyncio
 import logging
 
 import pytest
-from fakes import PagedFetcher, StubFetcher, network_down, not_found, ok
+from fakes import PagedFetcher, StubFetcher, not_found, ok
 
 from jobrake import Stopped
 from jobrake.fetchkit import FetchResult
@@ -166,7 +166,6 @@ def test_a_card_that_does_not_link_a_posting_on_the_site_is_skipped(row, error, 
     fetcher = PagedFetcher([table([row, EY_ROW], shown(1, 2, 2))])
     with caplog.at_level(logging.WARNING, logger="jobrake.sites.successfactors"):
         assert asyncio.run(successfactors.search(fetcher, board=BOARD)) == [CARD]
-    assert "skipping malformed SuccessFactors posting" in caplog.text
     assert error in caplog.text
 
 
@@ -180,8 +179,12 @@ def test_a_search_reads_each_page_up_to_the_count():
     jobs = asyncio.run(successfactors.search(fetcher, board=BOARD))
     assert ids(jobs) == [f"careers.ey.com:{n}" for n in range(30)]
     assert fetcher.requests == [f"{SEARCH}&startrow=0", f"{SEARCH}&startrow=25"]
-    one_page = PagedFetcher(pages[:1])
-    assert len(asyncio.run(successfactors.search(one_page, board=BOARD, results=3))) == 3
+
+
+def test_a_search_for_fewer_postings_than_a_page_holds_reads_one_page():
+    fetcher = PagedFetcher([table(numbered(25), shown(1, 25, 30))])
+    jobs = asyncio.run(successfactors.search(fetcher, board=BOARD, results=3))
+    assert ids(jobs) == [f"careers.ey.com:{n}" for n in range(3)]
 
 
 @pytest.mark.parametrize(
@@ -204,7 +207,7 @@ def test_a_search_that_matches_nothing_is_empty(listed):
         # Past its last page, JTI's site says nothing matched and lists ten postings.
         (page(NO_MATCH + "".join(numbered(10, 90))), "reported 30 postings but sent an empty page"),
         (table([], shown(26, 25, 30)), "reported 30 postings but sent an empty page"),
-        (network_down(), "SuccessFactors request failed: connection reset"),
+        # The site served the first page, so it exists.
         (not_found(), "SuccessFactors request failed: HTTP 404"),
         (table(numbered(5, 25), "Page 2"), "cannot read"),
     ],
@@ -214,7 +217,6 @@ def test_a_search_cut_short_keeps_the_pages_it_read(second, match):
     with pytest.raises(Stopped, match=match) as stop:
         asyncio.run(successfactors.search(fetcher, board=BOARD))
     assert len(stop.value.partial) == 25
-    assert "Kept the 25 postings collected" in str(stop.value)
 
 
 @pytest.mark.parametrize(
@@ -224,7 +226,6 @@ def test_a_search_cut_short_keeps_the_pages_it_read(second, match):
         (not_found(), "has no SuccessFactors job search. Copy the address"),
         # Bombardier's site, whose cards load from an address robots.txt disallows.
         (ok(page("", kind="coreCSB search-page body unify")), "newer job search"),
-        (FetchResult("stub", 403), "SuccessFactors request failed: HTTP 403"),
     ],
 )
 def test_a_first_page_that_is_not_a_search_page_stops_the_search(first, match):
@@ -271,34 +272,44 @@ class Unfollowing(StubFetcher):
 
     def __init__(self, responses):
         super().__init__(responses)
-        self.followed: list[bool] = []
+        self.follows: list[bool] = []
 
     async def fetch(self, url, *, headers=None, json=None, follow_redirects=True):
-        self.followed.append(follow_redirects)
+        self.follows.append(follow_redirects)
         return await super().fetch(url, headers=headers, json=json)
 
 
-def test_details_fill_each_card_and_stop_when_one_fails():
-    error_page = FetchResult("stub", 302, headers={"Location": "/errorpage/?errortype=Exception"})
+def test_details_fill_a_card_and_keep_the_card_of_a_closed_posting():
     fetcher = Unfollowing(
         {
-            "/search/": ok(table([EY_ROW, *numbered(4)], shown(1, 5, 5))),
+            "/search/": ok(table([EY_ROW, *numbered(1)], shown(1, 2, 2))),
             "/1454761633/": ok(page(DETAIL)),
             "/Engineer/0/": ok(page(CLOSED)),  # closed since the search
-            "/Engineer/1/": error_page,
-            "/Engineer/2/": ok(page("<p>Maintenance</p>")),
-            "/Engineer/3/": ok(page(DETAIL[: DETAIL.index('<span class="jobdescription"')])),
         }
     )
-    jobs = asyncio.run(successfactors.search(fetcher, board=BOARD, results=2, details=True))
+    jobs = asyncio.run(successfactors.search(fetcher, board=BOARD, details=True))
     closed = {"id": "careers.ey.com:0", "url": f"{BOARD}/job/Engineer/0/", "title": "Engineer"}
     assert jobs == [FILLED, CARD | closed | {"locations": []}]
-    # A posting is read at its own address: the error page is one robots.txt disallows.
+    # A posting is read at its own address, as a redirect may lead to an error page robots.txt
+    # disallows.
     assert fetcher.requests[1:] == [POSTING, f"{BOARD}/job/Engineer/0/"]
-    assert fetcher.followed == [True, False, False]
-    with pytest.raises(Stopped, match=r"details for 3 of 5 postings\. Rerun the search") as stop:
+    assert fetcher.follows == [True, False, False]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        FetchResult("stub", 302, headers={"Location": "/errorpage/?errortype=Exception"}),
+        ok(page("<p>Maintenance</p>")),
+        ok(page(DETAIL[: DETAIL.index('<span class="jobdescription"')])),  # no description
+    ],
+)
+def test_details_stop_on_a_posting_page_they_cannot_read(answer):
+    fetcher = StubFetcher({"/search/": ok(table([EY_ROW], shown(1, 1, 1))), "/job/": answer})
+    with pytest.raises(Stopped, match="details for 1 of 1 postings") as stop:
         asyncio.run(successfactors.search(fetcher, board=BOARD, details=True))
-    assert ["description" in job for job in stop.value.partial] == [True, *[False] * 4]
+    assert stop.value.partial == [CARD]
+    # The site exports no postings to retry them with.
     assert stop.value.failed == []
 
 

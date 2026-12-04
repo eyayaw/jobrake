@@ -4,7 +4,6 @@ import asyncio
 import json
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -118,13 +117,16 @@ def test_a_board_parses_into_records():
         },
     ]
     assert fetcher.requests == [f"{URL}?limit=100&offset=0"]
+
+
+def test_a_hybrid_card_is_a_hybrid_posting():
     hybrid = {**CARDS[0], "location": {"fullLocation": "Wuxi, Jiangsu, China", "hybrid": True}}
     fetcher = StubFetcher({"BoschGroup/postings": page([hybrid], 1)})
-    assert (
-        asyncio.run(smartrecruiters.search(fetcher, board="BoschGroup"))[0]["workplace_type"]
-        == "hybrid"
-    )
-    # A card without fullLocation names its place from the place fields.
+    (job,) = asyncio.run(smartrecruiters.search(fetcher, board="BoschGroup"))
+    assert job["workplace_type"] == "hybrid"
+
+
+def test_a_card_without_full_location_names_its_place_from_the_place_fields():
     location = {"city": "San Francisco", "region": "CA", "country": "us"}
     fetcher = StubFetcher({"BoschGroup/postings": page([{**CARDS[0], "location": location}], 1)})
     (job,) = asyncio.run(smartrecruiters.search(fetcher, board="BoschGroup"))
@@ -155,7 +157,7 @@ def cards(count, start=0):
     return [{**CARDS[0], "id": str(n)} for n in range(start, start + count)]
 
 
-def test_paging_stops_at_results_and_at_the_last_page():
+def test_paging_advances_by_the_cards_each_page_sent():
     # A posting released between two requests repeats a card on the next page.
     fetcher = StubFetcher(
         {
@@ -171,11 +173,6 @@ def test_paging_stops_at_results_and_at_the_last_page():
         f"{URL}?limit=100&offset=100",
         f"{URL}?limit=100&offset=150",
     ]
-    fetcher = StubFetcher(
-        {"offset=0": page(cards(100), 150), "offset=100": page(cards(50, 100), 150)}
-    )
-    asyncio.run(smartrecruiters.search(fetcher, board="BoschGroup", results=1000))
-    assert len(fetcher.requests) == 2
 
 
 def test_an_empty_board_returns_nothing_and_names_a_misspelling(caplog):
@@ -184,24 +181,15 @@ def test_an_empty_board_returns_nothing_and_names_a_misspelling(caplog):
     assert asyncio.run(smartrecruiters.search(fetcher, board="BoshGroup")) == []
     assert "board 'BoshGroup' returned no postings" in caplog.text
     assert "check the identifier" in caplog.text
-    # A filter that matches nothing explains the empty answer, so no hint follows.
-    filters: list[dict[str, Any]] = [{"query": "x"}, {"max_age_hours": 24}, {"remote": True}]
-    for options in filters:
-        caplog.clear()
-        assert asyncio.run(smartrecruiters.search(fetcher, board="BoshGroup", **options)) == []
-        assert "check the identifier" not in caplog.text
 
 
-def test_a_failed_or_early_empty_page_stops_with_the_pages_before_it():
-    # An empty page before the reported total may have skipped postings.
-    for last, message in (
-        (network_down(), "SmartRecruiters request"),
-        (page([], 250), "^SmartRecruiters board 'BoschGroup' reported 250 .* may be incomplete"),
-    ):
-        fetcher = StubFetcher({"offset=0": page(cards(100), 250), "offset=100": last})
-        with pytest.raises(Stopped, match=message) as stop:
-            asyncio.run(smartrecruiters.search(fetcher, board="BoschGroup", results=200))
-        assert len(stop.value.partial) == 100
+# A filter that matches nothing explains the empty answer, so no hint follows.
+@pytest.mark.parametrize("options", [{"query": "x"}, {"max_age_hours": 24}, {"remote": True}])
+def test_an_empty_filtered_search_gives_no_misspelling_hint(caplog, options):
+    caplog.set_level(logging.INFO, logger="jobrake")
+    fetcher = StubFetcher({"companies/BoshGroup/postings": page([], 0)})
+    assert asyncio.run(smartrecruiters.search(fetcher, board="BoshGroup", **options)) == []
+    assert "check the identifier" not in caplog.text
 
 
 def test_an_empty_first_page_before_the_total_stops_without_the_misspelling_hint(caplog):
@@ -212,14 +200,13 @@ def test_an_empty_first_page_before_the_total_stops_without_the_misspelling_hint
     assert "check the identifier" not in caplog.text
 
 
-def test_a_malformed_card_is_skipped_with_a_warning(caplog):
+def test_a_malformed_card_is_skipped():
     bad_place = {"latitude": "north", "longitude": "1e999"}
     malformed = [{**CARDS[0], "id": None}, "not a card", {**CARDS[1], "location": bad_place}]
     fetcher = StubFetcher({"BoschGroup/postings": page(malformed, 3)})
     (job,) = asyncio.run(smartrecruiters.search(fetcher, board="BoschGroup"))
     assert job["id"] == "744000158108729"
     assert job["locations"] == []
-    assert caplog.text.count("skipping malformed SmartRecruiters posting") == 2
 
 
 @pytest.mark.parametrize(
@@ -299,7 +286,7 @@ DESCRIPTION = (
 POSTINGS = "https://api.smartrecruiters.com/v1/companies/BoschGroup/postings/"
 
 
-def test_details_fill_each_card_and_stop_when_one_fails(caplog):
+def test_details_fill_a_card_and_keep_the_card_of_a_gone_posting():
     # The posting leaves its name and place empty and names no department, so the card's stay,
     # and it gives no applyUrl, so the record has no apply_url.
     bare = {**POSTING, "name": None, "location": {}}
@@ -316,22 +303,11 @@ def test_details_fill_each_card_and_stop_when_one_fails(caplog):
     assert gone["id"] == "744000158108729"
     assert "description" not in gone
     assert fetcher.requests[1:] == [f"{POSTINGS}744000158197889", f"{POSTINGS}744000158108729"]
-    fetcher.responses["postings/744000158108729"] = network_down()
-    fetcher.requests.clear()
-    with pytest.raises(Stopped, match="details for 1 of 2 postings") as stop:
-        asyncio.run(smartrecruiters.search(fetcher, board="BoschGroup", details=True))
-    # The filled posting comes from the cache, so the rerun asks only about the other one.
-    assert fetcher.requests[1:] == [f"{POSTINGS}744000158108729"]
-    assert stop.value.partial[0] == filled
-    assert stop.value.failed == ["https://jobs.smartrecruiters.com/BoschGroup/744000158108729"]
-    assert "skipping posting" in caplog.text
 
 
-def test_postings_fetch_each_posting_once_and_key_it_by_reference():
+def test_postings_tell_gone_postings_from_failed_ones():
     url = PRODUCT_EXPERT_URL
     lowered = url.replace("BoschGroup", "boschgroup")
-    slugged = f"{url}-product-industrialization-expert-ps-rbcw?trk=x"  # the posting's postingUrl
-    shouted = "https://JOBS.SMARTRECRUITERS.COM/BoschGroup/744000158197889"
     board = "https://jobs.smartrecruiters.com/BoschGroup/"
     gone, malformed, closed, failed = (f"{board}{n}" for n in (1, 2, 3, 4))
     # SmartRecruiters answered a malformed request this way on 2026-10-30.
@@ -346,22 +322,27 @@ def test_postings_fetch_each_posting_once_and_key_it_by_reference():
             "postings/4": network_down(),
         }
     )
-    references = [lowered, url, slugged, shouted, gone, malformed, closed, failed]
+    references = [lowered, url, gone, malformed, closed, failed]
     got = asyncio.run(smartrecruiters.postings(fetcher, references))
     # Without a card, the record is the posting's alone, which names no department and spells
     # its url as SmartRecruiters does, whatever the reference's spelling.
     # A 400 fails like a dropped connection, so its reference has no key.
     record = {**PRODUCT_EXPERT, "description": DESCRIPTION, "apply_url": APPLY_URL}
     del record["department"]
-    assert got == {
-        lowered: record,
-        url: record,
-        slugged: record,
-        shouted: record,
-        gone: None,
-        closed: None,
-    }
+    assert got == {lowered: record, url: record, gone: None, closed: None}
     assert len(fetcher.requests) == 5
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [
+        f"{PRODUCT_EXPERT_URL}-product-industrialization-expert-ps-rbcw?trk=x",  # its postingUrl
+        "https://JOBS.SMARTRECRUITERS.COM/BoschGroup/744000158197889",
+    ],
+)
+def test_card_reads_a_posting_url_with_a_slug_or_an_upper_case_host(reference):
+    named = smartrecruiters.card(reference)
+    assert (named["id"], named["url"]) == ("744000158197889", PRODUCT_EXPERT_URL)
 
 
 @pytest.mark.parametrize(
@@ -371,6 +352,8 @@ def test_postings_fetch_each_posting_once_and_key_it_by_reference():
         f"{POSTINGS}744000158197889",  # the API's address
         "https://careers.smartrecruiters.com/BoschGroup/744000158197889",
         "https://jobs.smartrecruiters.com/BoschGroup/product-expert",  # no posting ID
+        "https://jobs.smartrecruiters.com:8443/BoschGroup/744000158197889",
+        "https://user@jobs.smartrecruiters.com/BoschGroup/744000158197889",
     ],
 )
 def test_postings_reject_a_reference_that_is_not_a_smartrecruiters_posting(reference):

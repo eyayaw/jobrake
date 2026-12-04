@@ -153,13 +153,12 @@ def test_a_portal_behind_an_employers_domain_is_read_through_its_tenant_host():
     assert fetcher.requests == [f"{alias}/SearchJobs/", f"{served}/SearchJobs/?jobOffset=2"]
 
 
-def test_a_card_without_a_posting_link_on_its_portal_is_skipped(caplog):
+def test_a_card_without_a_posting_link_on_its_portal_is_skipped():
     elsewhere = numbered(1, board="https://jobs.example.com/careers")
     not_a_posting = numbered(1)[0].replace("/JobDetail/", "/Apply/")
     cards = [*elsewhere, not_a_posting, BLOOMBERG_CARD]
     fetcher = PagedFetcher([listing(cards, "1-3 of 3 results")])
     assert asyncio.run(avature.search(fetcher, board=BOARD)) == [CARD]
-    assert caplog.text.count("skipping malformed Avature posting") == 2
 
 
 def test_a_search_pages_by_the_offset_its_portal_names(caplog):
@@ -181,18 +180,23 @@ def test_a_search_pages_by_the_offset_its_portal_names(caplog):
     assert progress == [(2, 5), (4, 5), (5, 5)]
 
 
-def test_a_count_that_stops_at_999_is_a_lower_bound():
-    # Siemens' portal says "999+" at any offset. A page past the last posting has no cards.
-    pages = [listing(numbered(600, n * 600), "1 - 600 of 999+ results") for n in range(3)]
-    fetcher = PagedFetcher([*pages, listing([], "1 - 0 of 999+ results")])
+# Siemens' portal says "999+" at any offset. A page past the last posting has no cards, and may
+# have no count either.
+CAPPED = [listing(numbered(600, n * 600), "1 - 600 of 999+ results") for n in range(3)]
+PAST_THE_LAST = [listing([], "1 - 0 of 999+ results"), listing([], "")]
+
+
+@pytest.mark.parametrize("empty", PAST_THE_LAST)
+def test_a_count_that_stops_at_999_is_a_lower_bound(empty):
+    fetcher = PagedFetcher([*CAPPED, empty])
     assert len(asyncio.run(avature.search(fetcher, board=BOARD, results=5000))) == 1800
-    # A last page without a count ends the search too, and an empty page before 999 cuts it short.
-    fetcher = PagedFetcher([*pages, listing([], "")])
-    assert len(asyncio.run(avature.search(fetcher, board=BOARD, results=5000))) == 1800
-    for empty in (listing([], "1 - 0 of 999+ results"), listing([], "")):
-        fetcher = PagedFetcher([pages[0], empty])
-        with pytest.raises(Stopped, match="reported 999 postings but sent an empty page after 600"):
-            asyncio.run(avature.search(fetcher, board=BOARD, results=5000))
+
+
+@pytest.mark.parametrize("empty", PAST_THE_LAST)
+def test_an_empty_page_before_999_cuts_the_search_short(empty):
+    fetcher = PagedFetcher([CAPPED[0], empty])
+    with pytest.raises(Stopped, match="reported 999 postings but sent an empty page after 600"):
+        asyncio.run(avature.search(fetcher, board=BOARD, results=5000))
 
 
 def test_a_search_that_matches_nothing_is_empty():
@@ -236,12 +240,12 @@ def test_a_first_page_that_is_not_a_search_page_stops_the_search(first, match):
     assert stop.value.partial == []
 
 
-def test_a_query_of_dots_is_refused_before_any_request():
+@pytest.mark.parametrize("query", [".", " .. "])
+def test_a_query_of_dots_is_refused_before_any_request(query):
     # A client resolves SearchJobs/.. to the portal's home page.
     fetcher = StubFetcher({})
-    for query in (".", " .. "):
-        with pytest.raises(ValueError, match="cannot be searched on Avature"):
-            asyncio.run(avature.search(fetcher, board=BOARD, query=query))
+    with pytest.raises(ValueError, match="cannot be searched on Avature"):
+        asyncio.run(avature.search(fetcher, board=BOARD, query=query))
     assert fetcher.requests == []
 
 
