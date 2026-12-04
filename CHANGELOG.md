@@ -1,17 +1,19 @@
 # Changelog
 
-## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.38.0...HEAD)
+## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.39.0...HEAD)
+
+## [0.39.0](https://github.com/eyayaw/jobrake/releases/tag/v0.39.0) - 2026-12-04
 
 ### Added
 
-- `successfactors`: search an employer's SAP SuccessFactors career site, such as
-  `careers.ey.com`, by keyword and location, with `--details` for descriptions, posting and
-  closing dates, and structured locations.
 - `avature`: search an employer's Avature career portal (`<tenant>.avature.net/<portal>`) by
   keyword, with `--details` and `postings` for descriptions. A portal on the employer's own domain
   is read through its `avature.net` address.
 - `icims`: search an employer's iCIMS career portal (`<portal>.icims.com`) by keyword, with
   `--details` and `postings` for descriptions, posting dates, and structured locations.
+- `successfactors`: search an employer's SAP SuccessFactors career site, such as
+  `careers.ey.com`, by keyword and location, with `--details` for descriptions, posting and
+  closing dates, and structured locations.
 
 ### Fixed
 
