@@ -377,7 +377,7 @@ def test_details_annualize_an_advertised_monthly_salary() -> None:
     assert job["site_data"] == {"category": "Scientific & QA Jobs", "source": "CV-Library"}
 
 
-def test_details_read_a_land_link_by_its_vhash_and_fill_blank_fields_from_the_edition() -> None:
+def test_details_read_a_land_link_and_fall_back_to_the_edition() -> None:
     land_card = {
         **CARDS[0],
         "id": "5968091702",

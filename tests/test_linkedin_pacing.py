@@ -454,7 +454,7 @@ RETRY_DELAY = 7.0  # unlike any wait the pacing computes
             {"prod-a"},
             ["prod-a"] * (1 + client.RETRIES),
             client.RETRIES,
-            id="the one fabric refuses",
+            id="only known fabric refuses",
         ),
     ],
 )

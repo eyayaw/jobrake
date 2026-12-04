@@ -467,7 +467,7 @@ GRAPH = {
         ),
         pytest.param(
             job_page(experienceRequirements={"monthsOfExperience": 24.5}),
-            {"experience_months": ABSENT},  # JobDict holds whole months
+            {"experience_months": ABSENT},  # JobDict stores whole months
             id="fractional months of experience",
         ),
         pytest.param(
@@ -475,15 +475,15 @@ GRAPH = {
             {"experience_months": ABSENT},
             id="experience as a bare string",
         ),
-        # A page holds the top card's markup beside the block, and the block's values win.
+        # When a page has both the top card's markup and the block, the block wins.
         pytest.param(
             job_page(title="Senior Economist", hiringOrganization={"name": "Acme BV"})
             + en_fragment(),
             {"title": "Senior Economist", "company": "Acme BV"},
             id="the block over the markup",
         ),
-        # Entities inside a script element reach the parser undecoded, so every string the block
-        # holds needs decoding, not just the description markup.
+        # Entities inside a script element reach the parser undecoded, so every string in the
+        # block needs decoding, not just the description markup.
         pytest.param(
             job_page(
                 title="Data &amp; Analytics Lead",
@@ -707,7 +707,7 @@ def test_a_lone_persistent_429_skips_its_posting_and_reads_the_rest(caplog):
     ]
 
 
-def test_a_persistently_limited_fragment_fails_a_posting_whose_page_redirected_away():
+def test_rate_limited_fragment_fails_a_redirected_posting():
     expired = FetchResult("https://nl.linkedin.com/jobs/search?trk=expired_jd_redirect", 200, "")
     fetcher = StubFetcher({"economist-at-acme-111": expired, "jobPosting/111": rate_limited()})
     assert asyncio.run(linkedin.postings(fetcher, [CANONICAL])) == {}
@@ -734,7 +734,7 @@ def test_a_details_search_caches_the_page_without_its_card():
     # the page's date wins over the card's, and its blank title leaves the card's
     assert (jobs[0]["date"], jobs[0]["title"]) == ("2026-08-05", "Economist")
     got = asyncio.run(linkedin.postings(StubFetcher({}), ["111"]))
-    assert fetched(got, "111")["title"] is None  # the cached page holds no card value
+    assert fetched(got, "111")["title"] is None  # the cached page keeps no card value
     cards = StubFetcher({"seeMoreJobPostings": ok(linkedin_card("111"))})
     again = asyncio.run(
         linkedin.search(cards, query="x", location="Seattle", results=1, details=True)
@@ -791,7 +791,7 @@ def test_a_posting_read_by_id_answers_its_other_addresses_from_the_cache(referen
     fetcher = resolving_fetcher()
     job = fetched(asyncio.run(linkedin.postings(fetcher, ["111"])), "111")
     fetcher.requests.clear()
-    # The cache holds the address and the posting, so no reference costs a request.
+    # The cache stores both the address and the posting, so no reference sends a request.
     assert asyncio.run(linkedin.postings(fetcher, [reference])) == {reference: job}
     assert fetcher.requests == []
 
@@ -831,7 +831,7 @@ def test_postings_reject_a_reference_that_is_not_a_linkedin_posting(reference):
 def test_postings_distrust_a_lookup_that_names_another_page(fragment):
     fetcher = StubFetcher({"jobPosting/111": ok(fragment)})
     assert asyncio.run(linkedin.postings(fetcher, ["111"])) == {}
-    # nothing is fetched on a link jobrake cannot tie back to posting 111
+    # Nothing is fetched on a link jobrake cannot tie back to posting 111.
     assert fetcher.requests == [LOOKUP]
 
 

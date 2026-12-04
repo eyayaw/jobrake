@@ -198,7 +198,7 @@ def ld_script(node: object) -> str:
         (TWO_TYPES, TWO_TYPES),
     ],
 )
-def test_json_ld_finds_a_node_wherever_its_script_puts_it(block, found):
+def test_json_ld_finds_matching_nodes_across_block_shapes(block, found):
     assert json_ld(parse_html(ld_script(block)), {"JobPosting"}) == [found]
 
 

@@ -185,7 +185,7 @@ def test_an_empty_board_returns_nothing_and_names_a_misspelling(caplog):
 
 # A filter that matches nothing explains the empty answer, so no hint follows.
 @pytest.mark.parametrize("options", [{"query": "x"}, {"max_age_hours": 24}, {"remote": True}])
-def test_an_empty_filtered_search_gives_no_misspelling_hint(caplog, options):
+def test_an_empty_filtered_search_omits_the_misspelling_hint(caplog, options):
     caplog.set_level(logging.INFO, logger="jobrake")
     fetcher = StubFetcher({"companies/BoshGroup/postings": page([], 0)})
     assert asyncio.run(smartrecruiters.search(fetcher, board="BoshGroup", **options)) == []
@@ -288,7 +288,7 @@ POSTINGS = "https://api.smartrecruiters.com/v1/companies/BoschGroup/postings/"
 
 def test_details_fill_a_card_and_keep_the_card_of_a_gone_posting():
     # The posting leaves its name and place empty and names no department, so the card's stay,
-    # and it gives no applyUrl, so the record has no apply_url.
+    # and omits applyUrl, so apply_url is omitted too.
     bare = {**POSTING, "name": None, "location": {}}
     del bare["applyUrl"]
     fetcher = StubFetcher(
