@@ -1,6 +1,9 @@
-"""The JSON response reading the sites share, and how each board site names an unknown board."""
+"""The response reading and paging the sites share, and how a board site names an unknown board."""
 
 import asyncio
+import json
+import logging
+from typing import Any
 from urllib.parse import urlsplit
 
 import pytest
@@ -8,13 +11,50 @@ from fakes import StubFetcher, network_down, not_found, ok
 
 from jobrake import Stopped
 from jobrake.fetchkit import FetchResult
-from jobrake.models import make_job
+from jobrake.models import JobDict, make_job
 from jobrake.sites import SITES
-from jobrake.sites.responses import collect, json_list, parse_postings, read_json
-from jobrake.utils import site_name
+from jobrake.sites.responses import (
+    collect,
+    json_ld,
+    json_list,
+    offset_pages,
+    parse_postings,
+    read_json,
+)
+from jobrake.utils import parse_html, site_name
 
 UNKNOWN = "acme has no board 'x'"
 UNREADABLE = r"^acme sent a response this version cannot read \("
+
+
+def posting(card: str) -> JobDict:
+    """Parse a search card, which here is the posting's ID alone."""
+    return make_job(site="acme", id=card, url=f"https://acme.test/{card}")
+
+
+class Search:
+    """
+    Serve a search's pages of cards in turn with its total, recording each offset asked for.
+
+    A request past the last page fails the test with an IndexError.
+    """
+
+    def __init__(self, total: int, *pages: list[Any]):
+        self.total = total
+        self.pages = pages
+        self.offsets: list[int] = []
+
+    async def __call__(self, offset: int) -> tuple[list[Any], int]:
+        self.offsets.append(offset)
+        return self.pages[len(self.offsets) - 1], self.total
+
+    def run(self, results: int, where: str | None = None) -> list[JobDict]:
+        pages = offset_pages(self, posting, site="acme", where=where)
+        return asyncio.run(collect("acme", pages, results))
+
+
+def progress(caplog):
+    return [record.progress for record in caplog.records if hasattr(record, "progress")]
 
 
 @pytest.mark.parametrize(
@@ -70,6 +110,103 @@ def test_a_malformed_posting_is_skipped_with_a_warning(caplog):
     assert [job["id"] for job in parse_postings(items, parse, site="acme")] == ["1"]
     skipped = [r.name for r in caplog.records if "malformed acme posting" in r.getMessage()]
     assert skipped == ["jobrake.sites.acme"] * 3
+
+
+def test_a_search_pages_by_the_cards_sent_and_ends_at_the_reported_total(caplog):
+    caplog.set_level(logging.INFO, logger="jobrake.sites.acme")
+    # None is a malformed card, and the second page repeats a card, as when a posting closes
+    # between the two requests. Both count toward the offset, and neither toward the postings.
+    search = Search(5, ["1", None, "2"], ["2", "3"])
+    assert [job["id"] for job in search.run(results=10)] == ["1", "2", "3"]
+    assert search.offsets == [0, 3]
+    assert progress(caplog) == [(2, 5), (3, 5)]
+
+
+def test_a_search_asks_for_no_page_past_its_results(caplog):
+    caplog.set_level(logging.INFO, logger="jobrake.sites.acme")
+    search = Search(9, ["1", "2", "3"])
+    assert [job["id"] for job in search.run(results=2)] == ["1", "2"]
+    assert search.offsets == [0]
+    assert progress(caplog) == [(2, 2)]
+
+
+def test_a_search_with_no_matches_is_complete():
+    assert Search(0, []).run(results=10) == []
+
+
+@pytest.mark.parametrize(
+    ("pages", "where", "message", "kept", "offsets"),
+    [
+        (
+            [["1", "2"], []],
+            None,
+            r"^acme reported 5 postings but sent an empty page after 2, so the result may be "
+            r"incomplete\. .* try running it again\. Kept the 2 postings collected$",
+            ["1", "2"],
+            [0, 2],
+        ),
+        (
+            [[]],
+            "acme board 'x'",
+            r"^acme board 'x' reported 5 postings but sent an empty page after 0, .* again$",
+            [],
+            [0],
+        ),
+    ],
+)
+def test_an_empty_page_before_the_reported_total_stops_with_the_postings_so_far(
+    pages, where, message, kept, offsets
+):
+    search = Search(5, *pages)
+    with pytest.raises(Stopped, match=message) as stop:
+        search.run(results=10, where=where)
+    assert [job["id"] for job in stop.value.partial] == kept
+    assert search.offsets == offsets
+
+
+def test_collect_closes_the_pages_it_stops_asking_for():
+    closed = []
+
+    async def pages():
+        try:
+            yield [posting("1"), posting("2")], 9
+        finally:
+            closed.append(True)
+
+    async def run():
+        await collect("acme", pages(), results=2)
+        return list(closed)  # read here, before asyncio.run closes a generator left open
+
+    assert asyncio.run(run()) == [True]
+
+
+POSTING = {"@type": "JobPosting", "title": "Economist"}
+EMPLOYER = {"@type": "Organization", "name": "Acme"}
+TWO_TYPES = {"@type": ["Thing", "JobPosting"], "title": "Economist"}
+
+
+def ld_script(node: object) -> str:
+    return f'<script type="application/ld+json">{json.dumps(node)}</script>'
+
+
+@pytest.mark.parametrize(
+    ("block", "found"),
+    [
+        (POSTING, POSTING),
+        ([EMPLOYER, POSTING], POSTING),
+        ({"@context": "https://schema.org", "@graph": [EMPLOYER, POSTING]}, POSTING),
+        (TWO_TYPES, TWO_TYPES),
+    ],
+)
+def test_json_ld_finds_a_node_wherever_its_script_puts_it(block, found):
+    assert json_ld(parse_html(ld_script(block)), {"JobPosting"}) == [found]
+
+
+def test_json_ld_skips_a_script_that_does_not_parse_and_reads_the_others_in_page_order():
+    cut_short = '<script type="application/ld+json">{"@type": "JobPosting", </script>'
+    page = ld_script(EMPLOYER) + cut_short + "<script>var x = 1</script>" + ld_script(POSTING)
+    assert json_ld(parse_html(page), {"JobPosting", "Organization"}) == [EMPLOYER, POSTING]
+    assert json_ld(parse_html(page), {"Article"}) == []
 
 
 @pytest.mark.parametrize("site", ["ashby", "greenhouse", "lever", "workable"])

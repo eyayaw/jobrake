@@ -94,6 +94,18 @@ def test_corrupt_data_disables_the_cache_with_one_warning(make_cache, caplog):
     assert warning.message.startswith(f"cache disabled ({cache.path})")
 
 
+def test_a_cache_that_cannot_open_misses_and_skips_writes_with_one_warning(tmp_path, caplog):
+    # A file sits where the cache's folder would go, so the database cannot be created. Lookups
+    # miss and writes are skipped, which is all the posting loop needs to keep fetching.
+    (tmp_path / "blocker").write_text("")
+    cache = Cache(tmp_path / "blocker" / "jobrake.sqlite3")
+    assert cache.get("linkedin", ["111"]) == {}
+    cache.put([JOB])
+    assert cache.get("linkedin", ["111"]) == {}
+    (warning,) = caplog.records
+    assert warning.message.startswith(f"cache disabled ({cache.path})")
+
+
 def test_a_lock_another_connection_holds_pauses_the_cache_and_keeps_it(
     make_cache, monkeypatch, caplog
 ):

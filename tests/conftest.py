@@ -19,6 +19,17 @@ def isolated_cache(tmp_path, monkeypatch):
     isolated.close()
 
 
+@pytest.fixture
+def clear_cache(isolated_cache):
+    """Return a function that empties the shared cache, so the next read of a posting fetches it."""
+
+    def clear():
+        isolated_cache.close()
+        isolated_cache.path.unlink(missing_ok=True)
+
+    return clear
+
+
 @pytest.fixture(autouse=True)
 def fresh_fabrics(monkeypatch):
     """Start every test with a new fabric pool, as a new process does."""
