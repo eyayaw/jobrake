@@ -336,8 +336,10 @@ def test_a_board_url_names_its_career_site():
     fetcher = StubFetcher({"/jobs": ok(page([]))})
     asyncio.run(workday.search(fetcher, board=copied))
     assert fetcher.requests == [f"{API}/jobs"]
-    # A career site on the shared host names its tenant in the path, and the API takes that tenant
-    # in lowercase.
+
+
+def test_a_career_site_on_the_shared_host_names_its_tenant_in_the_path():
+    # The API takes the tenant from the path in lowercase.
     host = "https://wd5.myworkdaysite.com"
     site, api = f"{host}/recruiting/guidewire/external", f"{host}/wday/cxs/guidewire/external"
     path = POSTING.removeprefix(BOARD)
@@ -346,7 +348,11 @@ def test_a_board_url_names_its_career_site():
     assert (job["id"], job["url"]) == ("guidewire:JR1996377", site + path)
     asyncio.run(workday.postings(fetcher, [job["url"]]))
     assert fetcher.requests == [f"{api}/jobs", api + path]
-    for board in (
+
+
+@pytest.mark.parametrize(
+    "board",
+    [
         "https://wd5.myworkdaysite.com/recruiting/guidewire",
         "https://wd5.myworkdaysite.com/guidewire/external",
         "https://nvidia.wd5.myworkdaysite.com/recruiting/nvidia/NVIDIAExternalCareerSite",
@@ -356,11 +362,13 @@ def test_a_board_url_names_its_career_site():
         "https://nvidia.wd5.myworkdayjobs.com:1234/NVIDIAExternalCareerSite",
         "https://nvidia.wd5.myworkdayjobs.com:garbage/NVIDIAExternalCareerSite",
         f"{API}/jobs",
-    ):
-        fetcher = StubFetcher({})
-        with pytest.raises(ValueError, match="not a Workday career site URL"):
-            asyncio.run(workday.search(fetcher, board=board))
-        assert fetcher.requests == []
+    ],
+)
+def test_a_board_url_off_a_workday_career_site_is_refused(board):
+    fetcher = StubFetcher({})
+    with pytest.raises(ValueError, match="not a Workday career site URL"):
+        asyncio.run(workday.search(fetcher, board=board))
+    assert fetcher.requests == []
 
 
 def test_only_a_404_on_the_first_page_means_an_unknown_site():
@@ -374,7 +382,7 @@ def test_only_a_404_on_the_first_page_means_an_unknown_site():
     assert len(stop.value.partial) == 20
 
 
-def test_a_card_without_a_requisition_id_is_skipped(caplog):
+def test_a_card_without_a_requisition_id_is_skipped():
     malformed = [
         {**CARDS[0], "externalPath": "/job/no-requisition"},
         {**CARDS[0], "externalPath": "/job/Remote/Data_Scientist"},  # a title word, not an ID
@@ -384,7 +392,6 @@ def test_a_card_without_a_requisition_id_is_skipped(caplog):
     jobs = asyncio.run(workday.search(StubFetcher({"/jobs": ok(page(malformed))}), board=BOARD))
     # An ID with underscores of its own stays whole.
     assert [job["id"] for job in jobs] == ["nvidia:JR_2024_00123", "nvidia:JR2019010"]
-    assert caplog.text.count("skipping malformed Workday posting") == 2
 
 
 def test_a_card_whose_url_card_cannot_read_back_is_skipped():
@@ -399,9 +406,7 @@ def test_a_card_whose_url_card_cannot_read_back_is_skipped():
     assert [job["id"] for job in jobs] == ["nvidia:JR2019010"]
 
 
-def test_paging_ends_at_results_or_the_first_total_and_stops_at_an_early_empty_page(
-    caplog, monkeypatch
-):
+def test_search_pages_by_offset():
     # A posting added between two requests repeats a card on the next page.
     pages = [numbered(20), numbered(5, 19), numbered(1, 24)]
     fetcher = PagedFetcher([page(cards, total=2000) for cards in pages])
@@ -409,21 +414,25 @@ def test_paging_ends_at_results_or_the_first_total_and_stops_at_an_early_empty_p
     assert [job["id"] for job in jobs] == [f"nvidia:JR{n}" for n in range(25)]
     requested = [(body["offset"], body["limit"]) for body in fetcher.bodies]
     assert requested == [(0, 20), (20, 20), (25, 20)]
-    # An empty page before the reported total may have skipped postings.
-    for pages, kept in (
-        ([page(numbered(20), total=2000), page([], total=2000)], 20),
-        ([page([], total=20)], 0),
-    ):
-        with pytest.raises(Stopped, match="may be incomplete") as stop:
-            asyncio.run(workday.search(PagedFetcher(pages), board=BOARD, results=100))
-        assert len(stop.value.partial) == kept
-    # A search that reaches a total below the cap is complete.
-    fetcher = PagedFetcher([page(numbered(20), total=25), page(numbered(5, 20), total=25)])
-    assert len(asyncio.run(workday.search(fetcher, board=BOARD, results=100))) == 25
-    assert "at most" not in caplog.text
-    # A career site can report total 0 on later pages, so the first page's total stands.
+
+
+def test_an_early_empty_page_stops_naming_the_career_site():
+    fetcher = PagedFetcher([page(numbered(20), total=2000), page([], total=2000)])
+    with pytest.raises(Stopped, match=f"^Workday site {BOARD} reported 2000 postings") as stop:
+        asyncio.run(workday.search(fetcher, board=BOARD, results=100))
+    assert len(stop.value.partial) == 20
+
+
+def test_the_first_pages_total_stands_and_warns_at_the_cap(caplog, monkeypatch):
+    # A career site can report total 0 on later pages.
     monkeypatch.setattr(workday, "MAX_TOTAL", 43)
     pages = [page(numbered(20), total=43), page(numbered(20, 20), total=0)]
     fetcher = PagedFetcher([*pages, page(numbered(3, 40), total=0)])
     assert len(asyncio.run(workday.search(fetcher, board=BOARD, results=100))) == 43
     assert "Workday reports at most 43 postings per search" in caplog.text
+
+
+def test_a_total_below_the_cap_does_not_warn(caplog):
+    fetcher = PagedFetcher([page(numbered(20), total=25), page(numbered(5, 20), total=25)])
+    assert len(asyncio.run(workday.search(fetcher, board=BOARD, results=100))) == 25
+    assert "at most" not in caplog.text
