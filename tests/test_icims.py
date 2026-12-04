@@ -133,13 +133,16 @@ def test_a_search_page_parses_into_records():
     assert fetcher.requests == [f"{SEARCH}&searchKeyword=professor&pr=0"]
 
 
-def test_a_card_whose_places_carry_another_label_has_no_locations():
-    # Prime Healthcare's portal says "Job Location", and an employer may label the field anything.
-    singular = USU_CARD.replace("Job Locations", "Job Location")
-    renamed = USU_CARD.replace("Job Locations", "Standorte")
-    fetcher = PagedFetcher([listing([singular]), listing([renamed])])
-    assert asyncio.run(icims.search(fetcher, board=BOARD)) == [CARD]
-    assert asyncio.run(icims.search(fetcher, board=BOARD)) == [CARD | {"locations": []}]
+@pytest.mark.parametrize(
+    ("label", "locations"),
+    [
+        ("Job Location", CARD["locations"]),  # Prime Healthcare's portal says this
+        ("Standorte", []),  # an employer may label the field anything
+    ],
+)
+def test_a_card_reads_its_places_only_under_the_job_location_label(label, locations):
+    fetcher = PagedFetcher([listing([USU_CARD.replace("Job Locations", label)])])
+    assert asyncio.run(icims.search(fetcher, board=BOARD)) == [CARD | {"locations": locations}]
 
 
 def test_a_card_link_relative_to_the_portal_names_its_posting():
@@ -149,12 +152,11 @@ def test_a_card_link_relative_to_the_portal_names_its_posting():
     assert (job["id"], job["url"]) == ("careers-usu:0", f"{BOARD}/jobs/0/engineer/job")
 
 
-def test_a_card_without_a_posting_link_is_skipped(caplog):
+def test_a_card_without_a_posting_link_is_skipped():
     unlinked = '<li class="iCIMS_JobCardItem"><h3>Engineer</h3></li>'
     elsewhere = numbered(1)[0].replace("/job?", "/apply?")
     fetcher = StubFetcher({"/jobs/search": ok(listing([unlinked, elsewhere, USU_CARD]))})
     assert asyncio.run(icims.search(fetcher, board=BOARD)) == [CARD]
-    assert caplog.text.count("skipping malformed iCIMS posting") == 2
 
 
 def test_a_search_reads_each_page_up_to_the_last(caplog):
@@ -217,33 +219,20 @@ def test_a_first_page_that_is_not_a_search_page_stops_the_search(first, match):
     assert stop.value.partial == []
 
 
-# A posting page's JSON-LD as USU's portal sent it on 2026-11-23, rewritten for the card above:
-# the description is cut short and two more places follow in the card's order. USU's portal leaves
-# the organization's name empty.
+# A posting page's JSON-LD as USU's portal sent it on 2026-11-23, trimmed to the fields jobrake
+# reads plus validThrough, which it ignores. The description is cut short, and two more places
+# follow in the card's order. USU's portal leaves the organization's name empty.
 DETAIL = {
-    "hiringOrganization": {"@type": "Organization", "name": "UNAVAILABLE", "sameAs": "UNAVAILABLE"},
+    "@type": "JobPosting",
+    "title": "Energy Engineering Professor",
+    "hiringOrganization": {"name": "UNAVAILABLE", "sameAs": "UNAVAILABLE"},
+    "datePosted": "2025-11-07T05:00:00.000Z",
     "validThrough": "2026-11-07T05:00:00.000Z",
+    "employmentType": "FULL_TIME",
+    "occupationalCategory": "Faculty",
     "jobLocation": [
-        {
-            "address": {
-                "addressCountry": "US",
-                "streetAddress": "8800 Old Main Hill",
-                "@type": "PostalAddress",
-                "postalCode": "84322",
-                "addressLocality": "Logan",
-                "addressRegion": "UT",
-                "postOfficeBoxNumber": "UNAVAILABLE",
-            },
-            "@type": "Place",
-        },
-        {
-            "address": {
-                "addressCountry": "US",
-                "streetAddress": "UNAVAILABLE",
-                "addressLocality": "Price",
-                "addressRegion": "UT",
-            }
-        },
+        {"address": {"addressCountry": "US", "addressLocality": "Logan", "addressRegion": "UT"}},
+        {"address": {"addressCountry": "US", "addressLocality": "Price", "addressRegion": "UT"}},
         {
             "address": {
                 "addressCountry": "US",
@@ -252,15 +241,7 @@ DETAIL = {
             }
         },
     ],
-    "employmentType": "FULL_TIME",
-    "@type": "JobPosting",
     "description": "<h2>Overview</h2>\n<p>Utah State University seeks a professor.</p>",
-    "directApply": True,
-    "datePosted": "2025-11-07T05:00:00.000Z",
-    "title": "Energy Engineering Professor",
-    "occupationalCategory": "Faculty",
-    "@context": "http://schema.org",
-    "url": POSTING,
 }
 # The record DETAIL fills, from a card or from its URL alone.
 FILLED = {
@@ -289,22 +270,19 @@ def posting(block):
     )
 
 
-def test_details_fill_each_card_and_stop_when_one_fails():
+def test_details_fill_each_card_from_its_posting_page():
     business_unit = {
         **DETAIL,
         "hiringOrganization": {"name": "SpringHealth", "sameAs": "https://springhealth.example"},
     }
-    cards = [USU_CARD, *numbered(3)]
     fetcher = StubFetcher(
         {
-            "/jobs/search": ok(listing(cards)),
+            "/jobs/search": ok(listing([USU_CARD, *numbered(1)])),
             "/jobs/9668/": ok(posting(DETAIL)),
             "/jobs/0/": ok(posting(business_unit)),
-            "/jobs/1/": FetchResult("stub", 410, listing(numbered(2, 7))),  # closed since
-            "/jobs/2/": ok(listing(numbered(2, 7))),  # a page without the posting's data
         }
     )
-    assert asyncio.run(icims.search(fetcher, board=BOARD, results=2, details=True)) == [
+    assert asyncio.run(icims.search(fetcher, board=BOARD, details=True)) == [
         FILLED,
         FILLED
         | {
@@ -315,20 +293,33 @@ def test_details_fill_each_card_and_stop_when_one_fails():
         },
     ]
     assert fetcher.requests[1] == f"{POSTING}?in_iframe=1"
-    with pytest.raises(Stopped, match="details for 1 of 4 postings") as stop:
+
+
+def test_details_keep_the_card_of_a_closed_posting_and_stop_on_a_page_without_data():
+    fetcher = StubFetcher(
+        {
+            "/jobs/search": ok(listing(numbered(2, 1))),
+            "/jobs/1/": FetchResult("stub", 410, listing(numbered(2, 7))),  # closed since
+            "/jobs/2/": ok(listing(numbered(2, 7))),  # a page without the posting's data
+        }
+    )
+    with pytest.raises(Stopped, match="details for 1 of 2 postings") as stop:
         asyncio.run(icims.search(fetcher, board=BOARD, details=True))
-    assert [job.get("description") is not None for job in stop.value.partial] == [
-        True,
-        True,
-        False,
-        False,
+    assert stop.value.partial == [
+        CARD
+        | {
+            "id": f"careers-usu:{n}",
+            "url": f"{BOARD}/jobs/{n}/engineer/job",
+            "title": "Engineer",
+            "locations": [],
+        }
+        for n in (1, 2)
     ]
     # The closed posting is not among the failed ones, which postings can retry.
     assert stop.value.failed == [f"{BOARD}/jobs/2/engineer/job"]
 
 
-def test_postings_fetch_each_posting_once_and_key_it_by_reference(caplog):
-    copied = "http://CAREERS-USU.icims.com/jobs/9668/energy-engineering-professor/job/?mode=view#x"
+def test_postings_tell_a_closed_posting_from_a_failed_one():
     closed, failed = f"{BOARD}/jobs/1/job", f"{BOARD}/jobs/2/job"
     fetcher = StubFetcher(
         {
@@ -337,10 +328,10 @@ def test_postings_fetch_each_posting_once_and_key_it_by_reference(caplog):
             "/jobs/2/": not_found(),
         }
     )
-    got = asyncio.run(icims.postings(fetcher, [POSTING, copied, closed, failed]))
-    assert got == {POSTING: FILLED, copied: FILLED, closed: None}
+    # Unlike the 410 a closed posting answers, a 404 says nothing about the posting.
+    got = asyncio.run(icims.postings(fetcher, [POSTING, closed, failed]))
+    assert got == {POSTING: FILLED, closed: None}
     assert fetcher.requests == [f"{url}?in_iframe=1" for url in (POSTING, closed, failed)]
-    assert "skipping posting" in caplog.text
 
 
 def test_a_posting_with_one_place_outside_a_list_keeps_it():
@@ -367,6 +358,11 @@ def test_a_value_the_portal_marks_unavailable_is_left_out():
     ("reference", "posting_id", "url"),
     [
         (f"{POSTING}?in_iframe=1", "careers-usu:9668", POSTING),
+        (
+            "http://CAREERS-USU.icims.com/jobs/9668/energy-engineering-professor/job/?mode=view#x",
+            "careers-usu:9668",
+            POSTING,
+        ),
         # The portal serves a posting under any title slug, or none.
         (f"{BOARD}/jobs/9668/job", "careers-usu:9668", f"{BOARD}/jobs/9668/job"),
         (

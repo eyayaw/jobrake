@@ -63,7 +63,7 @@ def numbered(count, start=0):
     return [{"fields": FIELDS | {"id": n}} for n in range(start, start + count)]
 
 
-def test_a_posting_becomes_a_record_with_a_place_per_country(caplog):
+def test_a_posting_becomes_a_record_with_a_place_per_country():
     # A JSON true is an int to isinstance, and str() of it would invent the ID "True".
     malformed = [{"fields": {"title": "no id"}}, {"fields": {"id": True}}, "not an object"]
     jobs = asyncio.run(reliefweb.search(PagedFetcher([page([POSTING, *malformed], total=4)])))
@@ -90,7 +90,6 @@ def test_a_posting_becomes_a_record_with_a_place_per_country(caplog):
             },
         }
     ]
-    assert caplog.text.count("skipping malformed ReliefWeb posting") == 3
 
 
 def test_a_blank_url_or_term_name_counts_as_absent():
@@ -108,7 +107,7 @@ def test_a_blank_url_or_term_name_counts_as_absent():
     assert job["site_data"] == {"experience": "3-4 years", "themes": ["Health"]}
 
 
-def test_search_pages_by_offset_until_results_or_the_total_and_stops_at_an_early_empty_page():
+def test_search_pages_by_offset_until_results():
     # A posting published between two requests repeats a card on the next page.
     pages = [numbered(1000), numbered(1000, 999), numbered(1000, 1999)]
     fetcher = PagedFetcher([page(postings, total=4480) for postings in pages])
@@ -122,15 +121,12 @@ def test_search_pages_by_offset_until_results_or_the_total_and_stops_at_an_early
         "offset": 2000,
         "limit": 1000,
     }
-    # A search for fewer postings than a page holds asks for only that many.
+
+
+def test_a_search_for_fewer_postings_than_a_page_holds_asks_for_only_that_many():
     fetcher = PagedFetcher([page(numbered(3), total=5)])
     assert len(asyncio.run(reliefweb.search(fetcher, results=3))) == 3
     assert fetcher.bodies[0]["limit"] == 3
-    # An empty page before the reported total may have skipped postings.
-    fetcher = PagedFetcher([page(numbered(1000), total=4480), page([], total=4480)])
-    with pytest.raises(Stopped, match="ReliefWeb reported 4480 postings") as stop:
-        asyncio.run(reliefweb.search(fetcher, results=4480))
-    assert len(stop.value.partial) == 1000
 
 
 def test_a_search_sends_its_keywords_country_and_age_as_the_api_takes_them():
@@ -157,8 +153,6 @@ def test_a_search_sends_its_keywords_country_and_age_as_the_api_takes_them():
     asyncio.run(reliefweb.search(fetcher))
     assert "filter" not in fetcher.bodies[0]
     assert "query" not in fetcher.bodies[0]
-    with pytest.raises(ValueError, match="'Kenya' is not an ISO 3166-1 code"):
-        check("reliefweb", country="Kenya")
 
 
 def test_every_request_names_the_users_appname(monkeypatch):
@@ -168,11 +162,14 @@ def test_every_request_names_the_users_appname(monkeypatch):
     assert fetcher.requests[0] == "https://api.reliefweb.int/v2/jobs?appname=UN-Desk+Q%26A"
 
 
+@pytest.mark.parametrize("appname", ["", " "])
+def test_a_blank_appname_fails_the_check(monkeypatch, appname):
+    monkeypatch.setenv("JOBRAKE_RELIEFWEB_APPNAME", appname)
+    with pytest.raises(ValueError, match="JOBRAKE_RELIEFWEB_APPNAME is unset or blank"):
+        check("reliefweb")
+
+
 def test_a_search_without_an_appname_fails_before_its_first_request(monkeypatch):
-    for unset in ("", " "):
-        monkeypatch.setenv("JOBRAKE_RELIEFWEB_APPNAME", unset)
-        with pytest.raises(ValueError, match="JOBRAKE_RELIEFWEB_APPNAME is unset or blank"):
-            check("reliefweb")
     monkeypatch.delenv("JOBRAKE_RELIEFWEB_APPNAME")
     fetcher = PagedFetcher([])
     with pytest.raises(ValueError, match="requires an approved appname"):

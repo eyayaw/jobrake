@@ -6,7 +6,6 @@ import json
 import pytest
 from fakes import PagedFetcher, StubFetcher, ok
 
-from jobrake import Stopped
 from jobrake.fetchkit import FetchResult
 from jobrake.sites import stepstone
 
@@ -73,32 +72,44 @@ def _page(cards: list[dict[str, object]], total: int) -> str:
     return json.dumps({"data": {"items": cards, "totalItems": total, "limit": 50, "offset": 0}})
 
 
-def test_search_parses_a_card_with_its_coordinates_and_dates() -> None:
+def test_search_parses_each_card_and_drops_a_zero_coordinate() -> None:
     fetcher = PagedFetcher([_page(CARDS, 2)])
-    [city, _] = asyncio.run(stepstone.search(fetcher, query="data", location="Brühl"))
-
-    assert city["id"] == "14660809"
-    assert city["url"] == "https://www.stepstone.de/job/14660809"
-    assert city["company"] == "KBV"
-    assert city["locations"] == [
+    assert asyncio.run(stepstone.search(fetcher, query="data", location="Brühl")) == [
         {
-            "name": "Brühl",
-            "country_code": "DE",
-            "latitude": 49.4026985168457,
-            "longitude": 8.538100242614746,
-        }
+            "site": "stepstone",
+            "id": "14660809",
+            "url": "https://www.stepstone.de/job/14660809",
+            "title": "Data Scientist (w/m/d)",
+            "company": "KBV",
+            "locations": [
+                {
+                    "name": "Brühl",
+                    "country_code": "DE",
+                    "latitude": 49.4026985168457,
+                    "longitude": 8.538100242614746,
+                }
+            ],
+            "date": "2026-11-01",
+            "language": "de",
+            "company_logo": "https://www.stepstone.de/logo/kbv.gif",
+            "posted_at": "2026-11-01T05:05:15.882000+00:00",
+            "expires_at": "2026-12-01T09:00:26.107000+00:00",
+            "site_data": {"section": "main", "labels": ["BLAD", "REMOTE"]},
+        },
+        {
+            "site": "stepstone",
+            "id": "14569042",
+            "url": "https://www.stepstone.de/job/14569042",
+            "title": "Volkswirt im Transfer Pricing (m/w/d)",
+            "company": "Deloitte",
+            "locations": [{"name": "Berlin, Düsseldorf, München", "country_code": "DE"}],
+            "date": "2026-11-01",
+            "language": "de",
+            "posted_at": "2026-11-01T05:05:15.882000+00:00",
+            "expires_at": "2026-12-01T09:00:26.107000+00:00",
+            "site_data": {"section": "regionalExtended", "labels": ["BLAD"]},
+        },
     ]
-    assert city["date"] == "2026-11-01"
-    assert city["posted_at"] == "2026-11-01T05:05:15.882000+00:00"
-    assert city["expires_at"] == "2026-12-01T09:00:26.107000+00:00"
-    assert city["site_data"] == {"section": "main", "labels": ["BLAD", "REMOTE"]}
-
-
-def test_a_multi_city_card_keeps_its_label_and_drops_the_zero_coordinate() -> None:
-    fetcher = PagedFetcher([_page(CARDS, 2)])
-    [_, deloitte] = asyncio.run(stepstone.search(fetcher, query="data"))
-
-    assert deloitte["locations"] == [{"name": "Berlin, Düsseldorf, München", "country_code": "DE"}]
 
 
 def test_a_card_on_the_prime_meridian_keeps_its_coordinates() -> None:
@@ -115,7 +126,7 @@ def test_search_pages_until_the_reported_total_with_its_filters_on_every_page() 
 
     assert [job["id"] for job in jobs] == ["14660809", "14569042"]
     assert len(fetcher.requests) == 2
-    assert fetcher.headers[0]["ApiKey"] == stepstone.APP_KEY
+    assert [headers["ApiKey"] for headers in fetcher.headers] == [stepstone.APP_KEY] * 2
     assert "workFromHome=1" in fetcher.requests[1]
 
 
@@ -127,14 +138,6 @@ def test_a_card_without_a_posting_number_is_skipped() -> None:
     jobs = asyncio.run(stepstone.search(fetcher, query="data"))
 
     assert [job["id"] for job in jobs] == ["14660809"]
-
-
-def test_an_empty_page_before_the_total_stops_the_search_with_what_it_has() -> None:
-    fetcher = PagedFetcher([_page(CARDS, 5), _page([], 5)])
-    with pytest.raises(Stopped) as caught:
-        asyncio.run(stepstone.search(fetcher, query="data"))
-
-    assert len(caught.value.partial) == 2
 
 
 def test_details_fill_the_description_and_employment_type() -> None:

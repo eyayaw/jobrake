@@ -62,8 +62,9 @@ ADS = [
 ]
 
 
-def test_the_feed_parses_into_records():
-    fetcher = StubFetcher({"json/Ads": ok(json.dumps(ADS))})
+def test_the_feed_parses_into_records_and_skips_an_ad_without_a_number():
+    malformed = {**ADS[0], "url": "https://econjobmarket.org/"}
+    fetcher = StubFetcher({"json/Ads": ok(json.dumps([malformed, *ADS]))})
     assert asyncio.run(econjobmarket.search(fetcher)) == [
         {
             "site": "econjobmarket",
@@ -115,11 +116,3 @@ def test_the_feed_parses_into_records():
         },
     ]
     assert fetcher.requests == ["https://backend.econjobmarket.org/data/zz_public/json/Ads"]
-
-
-def test_an_ad_whose_url_holds_no_number_is_skipped(caplog):
-    malformed = [{**ADS[0], "url": "https://econjobmarket.org/"}, ADS[1]]
-    fetcher = StubFetcher({"json/Ads": ok(json.dumps(malformed))})
-    jobs = asyncio.run(econjobmarket.search(fetcher))
-    assert [job["id"] for job in jobs] == ["12558"]
-    assert "skipping malformed EconJobMarket posting" in caplog.text

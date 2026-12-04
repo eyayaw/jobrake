@@ -1,13 +1,13 @@
 """JOE listings page and export tests."""
 
 import asyncio
-from datetime import datetime
+from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fakes import PagedFetcher
 
-from jobrake import Stopped
+from jobrake import Stopped, utils
 from jobrake.sites import aea
 
 # The listings page of www.aeaweb.org/joe/listings, fetched 2026-11-17, trimmed to two listings and
@@ -70,7 +70,7 @@ Energy &amp;amp; Environment Economics
 </JOE_EXPORT>"""
 
 
-def test_a_search_reads_the_page_for_dates_and_the_export_for_the_rest(caplog):
+def test_a_search_reads_the_page_for_dates_and_the_export_for_the_rest():
     fetcher = PagedFetcher([PAGE, EXPORT])
     jobs = asyncio.run(
         aea.search(
@@ -123,7 +123,6 @@ def test_a_search_reads_the_page_for_dates_and_the_export_for_the_rest(caplog):
             },
         },
     ]
-    assert "skipping malformed AEA JOE posting" in caplog.text
     page, export = fetcher.requests
     assert parse_qs(urlsplit(page).query) == {
         "ListingsForm[lpp]": ["5000"],
@@ -148,29 +147,39 @@ def test_an_unreadable_deadline_is_reported_with_its_listing(caplog):
     assert f"expires_at 'TBA' of {listing} is not" in caplog.text
 
 
-def test_a_search_sends_jel_codes_and_a_date_range():
+class HalfPastMidnight(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 11, 17, 0, 30, tzinfo=UTC)
+
+
+def test_a_search_sends_jel_codes_and_a_date_range(monkeypatch):
+    for module in (aea, utils):
+        monkeypatch.setattr(module, "datetime", HalfPastMidnight)
     fetcher = PagedFetcher([PAGE, EXPORT])
     asyncio.run(aea.search(fetcher, jel=["j", "h"], max_age_hours=48))
     sent = parse_qs(urlsplit(fetcher.requests[0]).query)
     assert sent["ListingsForm[jel][0]"] == ["J"]
     assert sent["ListingsForm[jel][1]"] == ["H"]
+    # The range runs from the UTC date 48 hours ago to today's.
     assert sent["ListingsForm[recent_only][0][option]"] == ["date_range"]
-    since, until = (
-        datetime.strptime(sent[f"ListingsForm[recent_only][0][{end}]"][0], "%m/%d/%Y")
-        for end in ("from", "to")
-    )
-    assert since < until
+    assert sent["ListingsForm[recent_only][0][from]"] == ["11/15/2026"]
+    assert sent["ListingsForm[recent_only][0][to]"] == ["11/17/2026"]
 
 
-def test_a_search_returns_nothing_for_no_match_and_stops_on_a_changed_page():
-    # A search that matches nothing gets a page without listings or an export: one request.
+def test_a_search_that_matches_nothing_reads_only_the_listings_page():
+    # A search that matches nothing gets a page without listings or an export.
     empty = PAGE.partition('<a href="/joe/resultset')[0] + "</body></html>"
     fetcher = PagedFetcher([empty])
     assert asyncio.run(aea.search(fetcher, query="nothing")) == []
     assert len(fetcher.requests) == 1
-    # A page JOE changed, or one it serves in place of the listings, would otherwise lose listings,
-    # their dates, or all of them without a word.
-    for page, reason in (
+
+
+# A page JOE changed, or one it serves in place of the listings, would otherwise lose listings,
+# their dates, or all of them without a word.
+@pytest.mark.parametrize(
+    ("page", "reason"),
+    [
         (PAGE.replace("resultset_output.php?mode=full_xml", "elsewhere.php"), "links no export"),
         (PAGE.replace("listing-item-header-title", "renamed"), "shows no posted dates"),
         (PAGE.replace('id="ListingsForm"', 'id="Maintenance"'), "holds no listings form"),
@@ -179,6 +188,8 @@ def test_a_search_returns_nothing_for_no_match_and_stops_on_a_changed_page():
             PAGE.replace('href="/joe/resultset', 'href="https://[broken/joe/resultset'),
             r"cannot read \(ValueError",
         ),
-    ):
-        with pytest.raises(Stopped, match=reason):
-            asyncio.run(aea.search(PagedFetcher([page])))
+    ],
+)
+def test_a_changed_listings_page_stops_the_search(page, reason):
+    with pytest.raises(Stopped, match=reason):
+        asyncio.run(aea.search(PagedFetcher([page])))

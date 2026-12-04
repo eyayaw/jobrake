@@ -147,7 +147,7 @@ def test_a_search_keeps_the_first_results_and_stops_when_the_site_sends_fewer_th
 def test_an_answer_without_its_count_stops_the_search():
     answer = [{"command": "insert", "selector": "#block-venice-content", "data": ""}]
     fetcher = StubFetcher({"ajax/filter": ok(json.dumps(answer))})
-    with pytest.raises(Stopped) as caught:
+    with pytest.raises(Stopped, match="holds no result count") as caught:
         asyncio.run(inomics.search(fetcher))
     assert caught.value.partial == []
 

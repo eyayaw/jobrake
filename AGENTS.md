@@ -145,6 +145,29 @@ minimal: `httpx` and `beautifulsoup4`.
 - Keep `CHANGELOG.md` entries concise and user-facing: group edge-case hardening instead of listing
   every fuzzer counterexample or warning-wording tweak separately.
 
+## Testing
+
+- Give each contract one home. Test shared machinery (`@checked`, `read_json`,
+  `offset_pages`/`collect`, `postings_of`/`fill_details`, `make_job`, the cache) once, at its owner.
+  A site test asserts only what that site decides: its requests, parsing, paging quirks, and which
+  answers mean a posting is gone or a read failed.
+- Build fixtures from trimmed real responses, noting where and when they were fetched, and keep
+  them in the site's own test file. Cut fields the parser never reads, but keep one it deliberately
+  leaves out.
+- In the happy path, compare whole records (`assert jobs == [{...}]`) so an extra or missing key
+  fails. Assert single fields only for targeted edge cases.
+- Give each test one scenario, named for the behavior it checks. Use `@pytest.mark.parametrize`
+  tables instead of `for` loops or tests that stack several stories.
+- Check external contracts against independently written values, such as the 10-second
+  AcademicTransfer crawl delay rather than `academictransfer.DELAY`; a module constant compared with
+  itself proves only that it is wired in. Test through public functions, and call private helpers
+  only for golden vectors such as `adzuna._sign`.
+- Don't assert another module's log or error wording. Assert the outcome, or a fragment the site's
+  own code writes.
+- Treat file size as a smell test, not a cap: about 100–200 lines for a simple API board and
+  250–350 for an HTML or ATS site with `postings`. Past that, look for shared contracts tested
+  again.
+
 ## Live requests and verification
 
 - The test suite is offline. Ask before making live requests to external boards, and keep any live
