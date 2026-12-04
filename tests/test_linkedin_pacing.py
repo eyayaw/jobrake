@@ -297,7 +297,9 @@ def test_pacing_drops_a_pin_whose_request_lands_elsewhere(monkeypatch):
 
     class Rerouting(Routing):
         async def fetch(self, url, *, headers=None, json=None, follow_redirects=True):
-            result = await super().fetch(url, headers=headers)
+            result = await super().fetch(
+                url, headers=headers, json=json, follow_redirects=follow_redirects
+            )
             if (headers or {})["cookie"] == 'lidc="prod-b"':
                 result.headers = {"x-li-fabric": "prod-a"}
             return result
@@ -542,7 +544,9 @@ def test_concurrent_postings_calls_run_their_own_workers_on_one_shared_budget(cl
                 all_reading.set()
             await release.wait()
             self.reading -= 1
-            return await super().fetch(url, headers=headers)
+            return await super().fetch(
+                url, headers=headers, json=json, follow_redirects=follow_redirects
+            )
 
     # A fetcher for each call, so the budget they share is the process's and no fetcher's own.
     page = '<div class="show-more-less-html__markup">A role</div>'

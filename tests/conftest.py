@@ -1,4 +1,4 @@
-"""Fixtures for an isolated cache, a fresh fabric pool, a ReliefWeb appname, and a fake site."""
+"""Shared pytest fixtures for test isolation, LinkedIn pacing, and a fake site."""
 
 import itertools
 
