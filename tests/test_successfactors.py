@@ -181,7 +181,7 @@ def test_a_search_reads_each_page_up_to_the_count():
     assert fetcher.requests == [f"{SEARCH}&startrow=0", f"{SEARCH}&startrow=25"]
 
 
-def test_a_search_for_fewer_postings_than_a_page_holds_reads_one_page():
+def test_a_small_result_limit_reads_one_page():
     fetcher = PagedFetcher([table(numbered(25), shown(1, 25, 30))])
     jobs = asyncio.run(successfactors.search(fetcher, board=BOARD, results=3))
     assert ids(jobs) == [f"careers.ey.com:{n}" for n in range(3)]

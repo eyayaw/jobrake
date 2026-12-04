@@ -129,7 +129,7 @@ def test_an_unread_posting_stops_the_fill_with_every_card_and_how_to_retry(
     assert stop.value.failed == failed
 
 
-def test_the_cached_posting_holds_none_of_its_cards_fields(isolated_cache):
+def test_the_cached_posting_excludes_card_fields(isolated_cache):
     # Every later card of the posting is filled from the cached record, so the title and place
     # this search gave the card must not reach it.
     read = Reader({URL: {"url": RENAMED, "description": "Text"}})
@@ -156,7 +156,7 @@ def test_postings_key_each_record_by_its_reference_and_read_aliases_once():
     references = [url(2), slugged, URL, copied]
     read = Reader({url(2): {"title": "Analyst"}, slugged: {"title": "Economist"}})
     got = asyncio.run(postings_of(card, read)(FETCHER, references))
-    # Without a URL from the reader, the record takes the one its first reference named.
+    # Without a URL from the reader, the record uses the first reference's URL.
     economist = record(url=slugged, title="Economist")
     assert got == {
         url(2): record(2, title="Analyst"),
@@ -208,7 +208,7 @@ def test_a_posting_whose_fields_make_job_refuses_is_left_out_and_not_cached(capl
     assert isolated_cache.get("acme", ["1"]) == {}
 
 
-def test_cached_postings_cost_no_read_and_count_as_progress_from_the_start(caplog):
+def test_cached_postings_skip_reads_and_count_toward_progress(caplog):
     caplog.set_level(logging.INFO, logger="jobrake.sites.acme")
     references = [url(n) for n in range(4)]
     read = Reader({reference: {"title": "Economist"} for reference in references})
@@ -291,9 +291,7 @@ def test_only_three_rate_limited_postings_in_a_row_end_the_reads(workers, caplog
     assert len(stop.value.failed) == 11
 
 
-def test_a_run_of_rate_limits_cancels_the_reads_in_flight_and_keeps_the_postings_read(
-    caplog, isolated_cache
-):
+def test_three_rate_limits_cancel_in_flight_reads_and_keep_completed(caplog, isolated_cache):
     # Four workers share eight postings. The first is read at once. The next three are rate
     # limited, but only once a later read is in flight, and every later read waits until it
     # is cancelled.

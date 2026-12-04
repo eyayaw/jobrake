@@ -362,7 +362,7 @@ def test_indeed_omits_the_detail_a_posting_lacks():
 @pytest.mark.parametrize(
     ("salary_range", "salary"),
     [
-        # AtLeast carries no upper bound.
+        # AtLeast has no upper bound.
         ({"min": 90000.0}, {"salary_min": 90000.0, "salary_period": "YEAR"}),
         (
             {"value": 120000.0},

@@ -149,7 +149,7 @@ def test_search_pages_by_job_id_until_results():
     }
 
 
-def test_a_search_for_fewer_openings_than_a_page_holds_asks_for_only_that_many():
+def test_a_small_result_limit_requests_only_that_many():
     fetcher = PagedFetcher([page(numbered(3), total=5)])
     assert len(asyncio.run(uncareers.search(fetcher, results=3))) == 3
     assert fetcher.bodies[0]["pagination"]["itemPerPage"] == 3

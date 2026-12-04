@@ -295,7 +295,7 @@ def test_details_fill_each_card_from_its_posting_page():
     assert fetcher.requests[1] == f"{POSTING}?in_iframe=1"
 
 
-def test_details_keep_the_card_of_a_closed_posting_and_stop_on_a_page_without_data():
+def test_details_keep_a_closed_card_and_stop_on_unreadable_page():
     fetcher = StubFetcher(
         {
             "/jobs/search": ok(listing(numbered(2, 1))),
