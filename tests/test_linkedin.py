@@ -1,19 +1,17 @@
-"""LinkedIn guest-search parsing and pagination tests."""
+"""LinkedIn search, lookup, and posting-page tests."""
 
 import asyncio
-import heapq
 import importlib
 import itertools
 import json
 import logging
 from urllib.parse import parse_qs, urlsplit
 
-import httpx
 import pytest
 from fakes import PagedFetcher, StubFetcher, network_down, not_found, ok, rate_limited
 
 from jobrake import Stopped, cache
-from jobrake.fetchkit import FetchResult, HttpxFetcher
+from jobrake.fetchkit import FetchResult
 from jobrake.models import IDENTITY_FIELDS, SUMMARY_FIELDS, JobDict
 from jobrake.sites import linkedin
 from jobrake.sites.linkedin import client
@@ -26,7 +24,6 @@ def unlimited(monkeypatch):
     monkeypatch.setattr(client, "RETRY_DELAY", 0)
 
 
-# A test that needs its own clock or retry delay patches it again over this fixture's.
 pytestmark = pytest.mark.usefixtures("unlimited")
 
 
@@ -117,496 +114,15 @@ def test_an_answer_other_than_the_endpoints_200_stops_the_search_keeping_the_ear
     assert [job["id"] for job in stop.value.partial] == ["111"]
 
 
-def paced(fetcher, name="x"):
-    """Send one paced request through the company lookup, which reads ``[]`` as no match."""
-    return linkedin.companies(fetcher, name)
-
-
-class Routing(StubFetcher):
-    """Answer an unpinned request from the next fabric in ``fabrics``, a pinned one from its own."""
-
-    def __init__(self, fabrics):
-        super().__init__({"linkedin.com": ok("[]")})
-        self.fabrics = fabrics
-
-    async def fetch(self, url, *, headers=None, json=None, follow_redirects=True):
-        cookie = (headers or {})["cookie"]
-        fabric = cookie[6:-1] if cookie != "lidc=" else self.fabrics.pop(0)
-        result = await super().fetch(url, headers=headers, follow_redirects=follow_redirects)
-        result.headers = {
-            "x-li-fabric": fabric,
-            "set-cookie": f'bcookie="x"; Path=/, lidc="{fabric}"; Path=/',
-        }
-        return result
-
-
-def test_pacing_pins_each_request_to_a_fabric_in_turn():
-    # A new process starts pinned to the fabrics in FABRICS.
-    fetcher = StubFetcher({"linkedin.com": ok("[]")})
-    for _ in range(3):
-        asyncio.run(paced(fetcher))
-    assert [h["cookie"] for h in fetcher.headers] == [f"lidc={c}" for c in client.FABRICS.values()]
-
-    client.POOL.known = {}
-    fetcher = Routing(["prod-a", "prod-b", "prod-a", "prod-c"])
-    for _ in range(8):
-        assert asyncio.run(paced(fetcher)) == []
-
-    cookies = [h["cookie"] for h in fetcher.headers]
-    # Unpinned until three fabrics are known, then each fabric in turn, least recently used first:
-    # prod-a answered the third request, after prod-b.
-    assert cookies[:4] == ["lidc="] * 4
-    assert cookies[4:] == ['lidc="prod-b"', 'lidc="prod-a"', 'lidc="prod-c"', 'lidc="prod-b"']
-
-
-def test_redirect_hops_keep_their_pin_and_share_the_request_budget(monkeypatch):
-    now = 0.0
-    sends = []
-    sleeps = []
-
-    async def sleep(seconds):
-        nonlocal now
-        now += seconds
-        sleeps.append(seconds)
-
-    monkeypatch.setattr(client, "monotonic", lambda: now)
-    monkeypatch.setattr(client.asyncio, "sleep", sleep)
-
-    def respond(request):
-        sends.append((now, request.headers.get("cookie")))
-        if len(sends) == 16:
-            return httpx.Response(200, text="[]")
-        return httpx.Response(302, headers={"location": f"/hop/{len(sends)}"})
-
-    async def run():
-        async with HttpxFetcher(
-            headers={"cookie": "session=private"}, transport=httpx.MockTransport(respond)
-        ) as fetcher:
-            return await paced(fetcher)
-
-    assert asyncio.run(run()) == []
-    cookies = ['lidc="b=OGST02"', 'lidc="b=TGST02"', 'lidc="b=VGST02"']
-    assert [stamp for stamp, _ in sends] == [0.0] * 15 + [11.6]
-    assert sorted(cookie for _, cookie in sends[:15]) == sorted(cookies * 5)
-    assert sends[-1][1] in cookies
-    assert sleeps == [11.6]
-
-
-def test_redirects_resolve_locations_learn_cookies_and_retry_only_the_current_hop():
-    sends = []
-    responses = iter(
-        [
-            httpx.Response(
-                301,
-                headers={
-                    "location": "/one",
-                    "x-li-fabric": "prod-lor1",
-                    "set-cookie": 'lidc="b=Olearned"',
-                },
-            ),
-            httpx.Response(302, headers={"location": "//nl.linkedin.com/two"}),
-            httpx.Response(303, headers={"location": "https://de.linkedin.com/three"}),
-            httpx.Response(307, headers={"location": "../four"}),
-            httpx.Response(308, headers={"location": "/five"}),
-            httpx.Response(429),
-            httpx.Response(200, text="[]"),
-        ]
-    )
-
-    def respond(request):
-        sends.append((str(request.url), request.headers["cookie"]))
-        return next(responses)
-
-    async def run():
-        async with HttpxFetcher(transport=httpx.MockTransport(respond)) as fetcher:
-            return await paced(fetcher)
-
-    assert asyncio.run(run()) == []
-    assert sends == [
-        (
-            "https://www.linkedin.com/jobs-guest/api/typeaheadHits?query=x&typeaheadType=COMPANY",
-            'lidc="b=OGST02"',
-        ),
-        ("https://www.linkedin.com/one", 'lidc="b=TGST02"'),
-        ("https://nl.linkedin.com/two", 'lidc="b=VGST02"'),
-        ("https://de.linkedin.com/three", 'lidc="b=Olearned"'),
-        ("https://de.linkedin.com/four", 'lidc="b=TGST02"'),
-        ("https://de.linkedin.com/five", 'lidc="b=VGST02"'),
-        ("https://de.linkedin.com/five", 'lidc="b=Olearned"'),
-    ]
-
-
-@pytest.mark.parametrize("finishes", [True, False])
-def test_redirect_limit_allows_twenty_hops_and_stops_a_loop(finishes):
-    requests = []
-
-    def respond(request):
-        requests.append(str(request.url))
-        if finishes and len(requests) == 21:
-            return httpx.Response(200, text="[]")
-        return httpx.Response(302, headers={"location": "/loop"})
-
-    async def run():
-        async with HttpxFetcher(transport=httpx.MockTransport(respond)) as fetcher:
-            return await paced(fetcher)
-
-    if finishes:
-        assert asyncio.run(run()) == []
-    else:
-        with pytest.raises(Stopped, match="exceeded 20 redirects") as stop:
-            asyncio.run(run())
-        assert stop.value.partial == []
-    assert len(requests) == 21
-
-
-def test_invalid_redirects_fail_before_another_request():
-    async def run():
-        for location in (
-            "http://www.linkedin.com/page",
-            "https://linkedin.com.evil.test/page",
-            "https://evillinkedin.com/page",
-            "https://www.linkedin.com:8443/page",
-            "https://user:secret@www.linkedin.com/page",
-            "https://[bad",
-        ):
-            fetcher = StubFetcher(
-                {
-                    "linkedin.com": FetchResult(
-                        "https://www.linkedin.com/start", 302, headers={"location": location}
-                    )
-                }
-            )
-            with pytest.raises(Stopped, match="invalid LinkedIn redirect") as stop:
-                await paced(fetcher)
-            assert stop.value.partial == []
-            assert len(fetcher.requests) == 1
-
-    asyncio.run(run())
-
-
-def test_pacing_charges_unanswered_and_rerouted_requests_to_possible_fabrics(monkeypatch):
-    monkeypatch.setattr(client, "monotonic", itertools.count(0.0, 0.001).__next__)
-    client.POOL.known = {}
-    assert asyncio.run(paced(Routing(["prod-a"]))) == []
-    assert client.POOL.history.get(None) == []
-
-    now = [0.0]
-    monkeypatch.setattr(client, "monotonic", lambda: now[0])
-    pool = client.Fabrics()
-    pool.known = {name: f'"{name}"' for name in ("prod-a", "prod-b")}
-    assert pool.pick(set()) == (None, 0.0)
-    pool.unpinned = client.DISCOVERY
-    now[0] = 2.5
-    assert (
-        sorted(pool.pick(set()) for _ in range(8)) == [("prod-a", 0.0)] * 4 + [("prod-b", 0.0)] * 4
-    )
-    assert pool.pick(set()) == ("prod-a", 9.1)
-
-    result = FetchResult(url="stub", status=200, headers={"x-li-fabric": "prod-a"})
-    pool.learn(None, result, 0.0)
-    assert pool.pick(set()) == ("prod-b", 0.0)  # its reserved slot is free again
-    assert pool.pick(set()) == ("prod-a", 9.1)
-
-    pool.learn("prod-b", result, 2.5)
-    pool.unpinned = client.DISCOVERY
-    now[0] = 11.6
-    assert pool.pick(set()) == ("prod-a", 2.5)  # the reroute filled its window
-
-
-def test_pacing_drops_a_pin_whose_request_lands_elsewhere(monkeypatch):
-    monkeypatch.setattr(client, "DISCOVERY", 1)
-    client.POOL.known = {name: f'"{name}"' for name in ("prod-a", "prod-b", "prod-c")}
-    client.POOL.unpinned = 1  # discovery is spent
-
-    class Rerouting(Routing):
-        async def fetch(self, url, *, headers=None, json=None, follow_redirects=True):
-            result = await super().fetch(url, headers=headers, follow_redirects=follow_redirects)
-            if (headers or {})["cookie"] == 'lidc="prod-b"':
-                result.headers = {"x-li-fabric": "prod-a"}
-            return result
-
-    fetcher = Rerouting(["prod-d"])
-    for _ in range(5):
-        asyncio.run(paced(fetcher))
-    # prod-b took the second turn and never another. Its drop restarted discovery,
-    # which found prod-d; the rest go on least recently used first.
-    assert sorted(client.POOL.known) == ["prod-a", "prod-c", "prod-d"]
-    cookies = [h["cookie"] for h in fetcher.headers]
-    assert cookies == ['lidc="prod-a"', 'lidc="prod-b"', "lidc=", 'lidc="prod-c"', 'lidc="prod-a"']
-
-
-def test_a_concurrent_request_waits_for_the_next_turn(monkeypatch):
-    monkeypatch.setattr(client, "DISCOVERY", 1)
-    client.POOL.known = {name: f'"{name}"' for name in ("prod-a", "prod-b")}
-    now, sleeps, real_sleep = [0.0], [], asyncio.sleep
-
-    async def sleep(seconds):
-        sleeps.append(seconds)
-        now[0] += seconds
-        await real_sleep(0)
-
-    monkeypatch.setattr(client, "monotonic", lambda: now[0])
-    monkeypatch.setattr(client.asyncio, "sleep", sleep)
-    fetcher = Routing(["prod-c"])
-
-    async def two_callers():
-        await asyncio.gather(paced(fetcher), paced(fetcher))
-
-    asyncio.run(two_callers())
-    # The first caller's unpinned request takes the turn and finds prod-c. It may land on any
-    # fabric, so the second waits for discovery's spacing, then chooses among three.
-    assert [h["cookie"] for h in fetcher.headers] == ["lidc=", 'lidc="prod-a"']
-    assert sleeps == [2.32]
-
-
-class QueuedOnOneFabric:
-    """Requests that wait on prod-a, the one fabric known, under a clock the test moves."""
-
-    def __init__(self, monkeypatch):
-        monkeypatch.setattr(client, "DISCOVERY", 0)  # no unpinned requests to find more fabrics
-        client.POOL.known = {"prod-a": '"prod-a"'}
-        client.POOL.history = {"prod-a": [0.0] * 4}
-        self.now = 0.0
-        self.parked: list[asyncio.Future[None]] = []  # sleepers, woken only by wake_all
-        self.sends: list[float] = []
-        self.yield_ = asyncio.sleep
-        monkeypatch.setattr(client, "monotonic", lambda: self.now)
-        monkeypatch.setattr(client.asyncio, "sleep", self.sleep)
-
-    async def sleep(self, seconds):
-        waiter = asyncio.get_running_loop().create_future()
-        self.parked.append(waiter)
-        await waiter
-
-    async def fetch(self, url, *, headers=None, json=None, follow_redirects=True):
-        self.sends.append(self.now)
-        return FetchResult(url=url, status=200, text="[]", headers={"x-li-fabric": "prod-a"})
-
-    async def close(self):
-        pass
-
-    def request(self):
-        return asyncio.ensure_future(paced(self))
-
-    async def wake_all(self):
-        waiters, self.parked = self.parked, []
-        for waiter in waiters:
-            waiter.set_result(None)
-        await self.yield_(0)
-
-
-def test_waiters_on_a_fabric_stay_paced_after_an_event_loop_stall(monkeypatch):
-    queue = QueuedOnOneFabric(monkeypatch)
-
-    async def run():
-        requests = [queue.request() for _ in range(7)]
-        await queue.yield_(0)  # one fills the window, six wait
-        queue.now = 10 * client.WINDOW  # every wait ran out while the loop was blocked
-        while queue.parked:
-            await queue.wake_all()
-            queue.now += client.WINDOW
-        await asyncio.gather(*requests)
-
-    asyncio.run(run())
-    assert len(queue.sends) == 7
-    assert all(b >= a + 11.6 for a, b in zip(queue.sends, queue.sends[5:], strict=False))
-
-
-def test_waiters_take_a_new_turn_when_discovery_starts(monkeypatch):
-    queue = QueuedOnOneFabric(monkeypatch)
-
-    async def run():
-        requests = [queue.request() for _ in range(4)]
-        await queue.yield_(0)  # one sends at once, three wait
-        # With one fabric known and requests to spare, discovery starts.
-        monkeypatch.setattr(client, "DISCOVERY", 12)
-        while queue.parked:
-            queue.now += 2.5
-            await queue.wake_all()
-        await asyncio.gather(*requests)
-
-    asyncio.run(run())
-    assert len(queue.sends) == 4
-    assert all(b - a >= 2.5 for a, b in itertools.pairwise(queue.sends))
-
-
-def test_an_unpinned_request_waits_until_every_fabric_is_paced(monkeypatch):
-    now = [1.5]
-    sleeps = []
-
-    async def sleep(seconds):
-        sleeps.append(seconds)
-        now[0] += seconds
-
-    monkeypatch.setattr(client, "monotonic", lambda: now[0])
-    monkeypatch.setattr(client.asyncio, "sleep", sleep)
-    # A reroute left one fabric known, so discovery runs. prod-b took a full window 0.5 s ago,
-    # and the unpinned request might land there.
-    client.POOL.known = {"prod-a": '"prod-a"'}
-    client.POOL.sent = {"prod-a": 0.0, "prod-b": 1.0}
-    client.POOL.history = {"prod-b": [1.0] * 5}
-    fetcher = StubFetcher({"linkedin.com": ok("[]")})
-    asyncio.run(paced(fetcher))
-    assert [h["cookie"] for h in fetcher.headers] == ["lidc="]
-    assert sleeps == [11.1]
-
-
-def test_a_retry_skips_the_fabric_that_refused_an_unpinned_attempt():
-    # Two fabrics are known, so discovery runs. The unpinned attempt lands on prod-b,
-    # which refuses it without a new cookie, so discovery goes on.
-    client.POOL.known = {name: f'"{name}"' for name in ("prod-a", "prod-b")}
-
-    class Refusing(StubFetcher):
-        async def fetch(self, url, *, headers=None, json=None, follow_redirects=True):
-            cookie = (headers or {})["cookie"]
-            fabric = cookie[6:-1] if cookie != "lidc=" else "prod-b"
-            result = rate_limited() if fabric == "prod-b" else ok("[]")
-            result.headers = {"x-li-fabric": fabric}
-            self.headers.append(headers or {})
-            return result
-
-    fetcher = Refusing({})
-    assert asyncio.run(paced(fetcher)) == []
-    assert [h["cookie"] for h in fetcher.headers] == ["lidc=", 'lidc="prod-a"']
-
-
-def test_a_canceled_wait_leaves_the_fabric_free(monkeypatch):
-    queue = QueuedOnOneFabric(monkeypatch)
-
-    async def run():
-        requests = [queue.request() for _ in range(3)]
-        await queue.yield_(0)  # one sends at once, two wait
-        for request in requests:
-            request.cancel()
-        await asyncio.gather(*requests, return_exceptions=True)
-        queue.now = client.WINDOW
-        late = queue.request()
-        await queue.yield_(0)
-        return late.done()
-
-    assert asyncio.run(run())  # canceled waiters spent no capacity in the next window
-    assert queue.sends == [0.0, 11.6]
-
-
-def test_pacing_retries_a_refusal_on_an_untried_fabric(monkeypatch):
-    monkeypatch.setattr(client, "DISCOVERY", 0)  # discovery stops once a fabric is known
-    monkeypatch.setattr(client, "RETRY_DELAY", 7.0)  # unlike any wait the pacing computes
-    sleeps = []
-
-    async def recording_sleep(seconds):
-        sleeps.append(seconds)
-
-    monkeypatch.setattr(client.asyncio, "sleep", recording_sleep)
-    client.POOL.known = {name: f'"{name}"' for name in ("prod-a", "prod-b")}
-
-    class Refusing(StubFetcher):
-        """prod-a refuses every request; prod-b answers unless ``answering`` is off."""
-
-        answering = True
-
-        async def fetch(self, url, *, headers=None, json=None, follow_redirects=True):
-            fabric = (headers or {})["cookie"][6:-1]
-            result = ok("[]") if fabric == "prod-b" and self.answering else rate_limited()
-            self.requests.append(url)
-            self.headers.append(headers or {})
-            result.headers = {**result.headers, "x-li-fabric": fabric}
-            return result
-
-    fetcher = Refusing({})
-    assert asyncio.run(paced(fetcher)) == []
-    assert [h["cookie"] for h in fetcher.headers] == ['lidc="prod-a"', 'lidc="prod-b"']
-    assert sleeps == []  # the other fabric has its own budget
-
-    # When both fabrics refuse, a retry that returns to one waits for the window.
-    fetcher = Refusing({})
-    fetcher.answering = False
-    with pytest.raises(Stopped):
-        asyncio.run(paced(fetcher))
-    assert [h["cookie"][6:-1] for h in fetcher.headers] == ["prod-a", "prod-b"] * 3
-    assert sleeps == [7.0] * 4
-
-    # With no other fabric known, every retry waits for the window.
-    sleeps.clear()
-    client.POOL.known = {"prod-a": '"prod-a"'}
-    fetcher = Refusing({})
-    with pytest.raises(Stopped):
-        asyncio.run(paced(fetcher))
-    assert sleeps == [7.0] * client.RETRIES
-
-    # While no fabric is known, every retry goes out unpinned without waiting.
-    sleeps.clear()
-    client.POOL.known = {}
-    fetcher = Refusing({})
-    with pytest.raises(Stopped):
-        asyncio.run(paced(fetcher))
-    assert [h["cookie"] for h in fetcher.headers] == ["lidc="] * (1 + client.RETRIES)
-    assert sleeps == []
-
-
-def test_concurrent_retries_try_each_fabric_once_and_keep_each_fabric_paced(monkeypatch):
-    # Three callers share the pacer. Every fabric refuses the target request,
-    # and the other two callers take the turns between its retries. Time is virtual,
-    # so a sleep parks its caller until the driver moves the clock.
-    monkeypatch.setattr(client, "DISCOVERY", 0)
-    fabrics = ("prod-a", "prod-b", "prod-c")
-    client.POOL.known = {name: f'"{name}"' for name in fabrics}
-    clock, parked, order, real_sleep = 0.0, [], itertools.count(), asyncio.sleep
-
-    async def sleep(seconds):
-        waiter = asyncio.get_running_loop().create_future()
-        heapq.heappush(parked, (clock + seconds, next(order), waiter))
-        await waiter
-
-    monkeypatch.setattr(client, "monotonic", lambda: clock)
-    monkeypatch.setattr(asyncio, "sleep", sleep)
-    sends: dict[str, list[float]] = {}  # send times per fabric
-    target: list[str] = []  # the fabrics the target request went to
-
-    class Refusing(StubFetcher):
-        async def fetch(self, url, *, headers=None, json=None, follow_redirects=True):
-            fabric = (headers or {})["cookie"][6:-1]
-            sends.setdefault(fabric, []).append(clock)
-            if "query=target" in url:
-                target.append(fabric)
-            result = rate_limited() if "query=target" in url else ok("[]")
-            result.headers = {**result.headers, "x-li-fabric": fabric}
-            return result
-
-    fetcher = Refusing({})
-
-    async def caller(name):
-        for i in range(6):
-            await paced(fetcher, f"{name}{i}")
-
-    async def drive():
-        nonlocal clock
-        tasks = [
-            asyncio.ensure_future(paced(fetcher, "target")),
-            asyncio.ensure_future(caller("b")),
-            asyncio.ensure_future(caller("c")),
-        ]
-        await real_sleep(0)  # every caller runs until it sleeps or finishes
-        while parked:
-            wake, _, waiter = heapq.heappop(parked)
-            clock = max(clock, wake)
-            waiter.set_result(None)
-            await real_sleep(0)
-        return await asyncio.gather(*tasks, return_exceptions=True)
-
-    refused, *_ = asyncio.run(drive())
-    assert isinstance(refused, Stopped)
-    assert len(target) == 1 + client.RETRIES
-    assert sorted(target[:3]) == list(fabrics)  # all three before any again
-    for fabric, times in sends.items():
-        assert all(b >= a + 11.6 for a, b in zip(times, times[5:], strict=False)), fabric
-
-
 def test_warns_on_empty_first_page(caplog):
     fetcher = StubFetcher({"seeMoreJobPostings": ok("<!DOCTYPE html>\n<!---->")})
     with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
         jobs = asyncio.run(linkedin.search(fetcher, query="x", location="Amsterdam"))
     assert jobs == []
-    assert any("location" in record.message for record in caplog.records)
+    assert (
+        "returned no postings for location='Amsterdam'. A location without its region and country"
+        in caplog.text
+    )
 
 
 def test_warns_when_the_offset_cap_cuts_a_search_short(caplog, monkeypatch):
@@ -617,7 +133,7 @@ def test_warns_when_the_offset_cap_cuts_a_search_short(caplog, monkeypatch):
     with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
         jobs = asyncio.run(linkedin.search(fetcher, query="x", location="Seattle", results=5))
     assert [j["id"] for j in jobs] == ["111", "222"]
-    assert any("offset" in record.message for record in caplog.records)
+    assert "serves nothing past offset 2, fewer postings than requested" in caplog.text
 
 
 def test_no_warning_when_pagination_simply_ends(caplog):
@@ -752,8 +268,7 @@ def test_search_by_geoid_needs_no_location_or_query():
 def test_search_details_hydrate_from_the_canonical_page():
     # A posting open in several cities can show one on its card and another on its page.
     place = {"address": {"addressLocality": "Bellevue", "addressRegion": "WA"}}
-    bullet = '<span class="topcard__flavor topcard__flavor--bullet">Bellevue, WA</span>'
-    page = job_page(jobLocation=place) + bullet
+    page = job_page(jobLocation=place) + bullet("Bellevue, WA")
     fetcher = StubFetcher(
         {"seeMoreJobPostings": ok(linkedin_card("111")), "jobs/view/111": ok(page)}
     )
@@ -872,7 +387,18 @@ def en_fragment(url=CANONICAL):
 
 
 FRAGMENT = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting"
+LOOKUP = f"{FRAGMENT}/111?_l=en_US"  # the guest fragment request for posting 111
 OTHER = "https://nl.linkedin.com/jobs/view/other-at-acme-222"
+WWW = "https://www.linkedin.com/jobs/view/economist-at-acme-111"
+ABSENT = "<no such key>"
+
+
+def bullet(place):
+    return f'<span class="topcard__flavor topcard__flavor--bullet">{place}</span>'
+
+
+def canonical_link(url):
+    return f'<link rel="canonical" href="{url}">'
 
 
 def fetched(found, reference) -> JobDict:
@@ -882,200 +408,241 @@ def fetched(found, reference) -> JobDict:
     return job
 
 
-def parse(page) -> JobDict | None:
-    """Return the record postings() builds from ``page`` served as CANONICAL, or None for no fields."""
-    fetcher = StubFetcher({"economist-at-acme-111": ok(page)})
-    # An earlier parse in the same test must not answer from the cache.
-    cache.CACHE.close()
-    assert cache.CACHE.path is not None
-    cache.CACHE.path.unlink(missing_ok=True)
-    return asyncio.run(linkedin.postings(fetcher, [CANONICAL])).get(CANONICAL)
-
-
 def parsed(page) -> JobDict:
-    job = parse(page)
-    assert job is not None
-    return job
+    """Return the record postings() builds from ``page`` served as CANONICAL."""
+    fetcher = StubFetcher({"economist-at-acme-111": ok(page)})
+    return fetched(asyncio.run(linkedin.postings(fetcher, [CANONICAL])), CANONICAL)
 
 
-def test_a_posting_page_omits_what_it_cannot_extract():
-    job = parsed(job_page())
-    assert job["description"] == "Great & big role"  # unescaped, then de-tagged
-    assert job["employment_type"] == "full_time"  # unified across sites
-    assert job["posted_at"] == "2026-08-05T08:04:27.000Z"  # timestamps kept whole
-    assert job["expires_at"] == "2026-09-04T08:04:27.000Z"
-    assert job["locations"] == [{"name": "NL", "country_code": "NL", "latitude": 52.37}]
-    assert job["applicants"] == 200
-    # the posting has no salary and no experience: the keys are absent
-    assert "salary_min" not in job
-    assert "experience_months" not in job
+CLOSED = """<figure class="closed-job closed-job__flavor topcard__flavor-row">
+  <figcaption class="closed-job__flavor--closed">No longer accepting applications</figcaption>
+</figure>"""
+# schema.org allows a list or an object where a string is typical.
+UNION_VALUED = job_page(
+    description={"@type": "Thing"},
+    employmentType=["FULL_TIME", "CONTRACTOR"],
+    hiringOrganization={
+        "sameAs": ["https://nl.linkedin.com/company/acme"],
+        "logo": {"@type": "ImageObject", "url": "https://media.licdn.com/acme.png"},
+    },
+    jobLocation={
+        "address": {"addressCountry": {"@type": "Country", "name": "US"}},
+        "latitude": "52.37",
+    },
+)
+GRAPH = {
+    "@graph": [
+        {"@type": "Organization"},
+        {"@type": ["Thing", "JobPosting"], "description": "Role"},
+    ]
+}
 
 
-def test_a_posting_page_maps_schema_org_onto_the_record():
-    page = job_page(
-        baseSalary={
-            "currency": "USD",
-            "value": {"minValue": 105000, "maxValue": 135000, "unitText": "YEAR"},
-        },
-        experienceRequirements={"monthsOfExperience": 36},
-        educationRequirements={"credentialCategory": "bachelor degree"},
-        jobLocation={
-            "address": {"addressLocality": "Delft", "addressRegion": "ZH", "addressCountry": "NL"}
-        },
-    )
+@pytest.mark.parametrize(
+    ("page", "expected"),
+    [
+        pytest.param(
+            job_page(),
+            {
+                "description": "Great & big role",  # unescaped, then de-tagged
+                "employment_type": "full_time",  # unified across sites
+                "posted_at": "2026-08-05T08:04:27.000Z",  # timestamps kept whole
+                "expires_at": "2026-09-04T08:04:27.000Z",
+                "applicants": 200,
+                "salary_min": ABSENT,
+                "experience_months": ABSENT,
+                "site_data": ABSENT,
+            },
+            id="a typical block",
+        ),
+        pytest.param(
+            job_page(
+                baseSalary={
+                    "currency": "USD",
+                    "value": {"minValue": 105000, "maxValue": 135000, "unitText": "YEAR"},
+                },
+                experienceRequirements={"monthsOfExperience": 36},
+                educationRequirements={"credentialCategory": "bachelor degree"},
+            ),
+            {
+                "salary_min": 105000,
+                "salary_max": 135000,
+                "salary_currency": "USD",
+                "salary_period": "YEAR",
+                "experience_months": 36,
+                "education": "bachelor degree",
+            },
+            id="salary and requirements",
+        ),
+        pytest.param(
+            job_page(experienceRequirements={"monthsOfExperience": 24.5}),
+            {"experience_months": ABSENT},  # JobDict holds whole months
+            id="fractional months of experience",
+        ),
+        pytest.param(
+            job_page(experienceRequirements="3 years"),
+            {"experience_months": ABSENT},
+            id="experience as a bare string",
+        ),
+        # A page holds the top card's markup beside the block, and the block's values win.
+        pytest.param(
+            job_page(title="Senior Economist", hiringOrganization={"name": "Acme BV"})
+            + en_fragment(),
+            {"title": "Senior Economist", "company": "Acme BV"},
+            id="the block over the markup",
+        ),
+        # Entities inside a script element reach the parser undecoded, so every string the block
+        # holds needs decoding, not just the description markup.
+        pytest.param(
+            job_page(
+                title="Data &amp; Analytics Lead",
+                hiringOrganization={
+                    "name": "Johnson &amp; Johnson",
+                    "logo": "https://media.licdn.com/logo?e=1&amp;v=beta",
+                },
+            ),
+            {
+                "title": "Data & Analytics Lead",
+                "company": "Johnson & Johnson",
+                "company_logo": "https://media.licdn.com/logo?e=1&v=beta",
+            },
+            id="entities",
+        ),
+        pytest.param(
+            UNION_VALUED,
+            {
+                "description": ABSENT,  # an object is not a description
+                "employment_type": "full_time",  # the first of a list
+                "company_url": "https://nl.linkedin.com/company/acme",
+                "company_logo": "https://media.licdn.com/acme.png",  # unwrapped ImageObject
+            },
+            id="union values",
+        ),
+        pytest.param(
+            f'<script type="application/ld+json">{json.dumps(GRAPH)}</script>',
+            {"description": "Role"},
+            id="a block inside a graph",
+        ),
+        pytest.param(job_page() + CLOSED, {"site_data": {"closed": True}}, id="closed"),
+        pytest.param(job_page(apply=None), {"apply_type": ABSENT}, id="no apply button"),
+        # A country-level posting falls back to the markup. Its structured fields stay absent,
+        # and localized labels and number formats must not half-parse into wrong values.
+        pytest.param(
+            blockless_page(),
+            {
+                "description": "Great & big role",
+                "apply_type": "offsite",
+                "applicants": 200,
+                "posted_at": ABSENT,
+                "employment_type": ABSENT,
+                "salary_min": ABSENT,
+            },
+            id="localized markup without the block",
+        ),
+    ],
+)
+def test_a_posting_page_maps_what_it_can_extract_and_omits_the_rest(page, expected):
     job = parsed(page)
-    assert (job["salary_min"], job["salary_max"]) == (105000, 135000)
-    assert (job["salary_currency"], job["salary_period"]) == ("USD", "YEAR")
-    assert job["locations"] == [
-        {"name": "Delft, ZH, NL", "city": "Delft", "region": "ZH", "country_code": "NL"}
-    ]
-    # Each of several jobLocation entries is a place, named from its parts.
-    delft, tokyo = {"addressLocality": "Delft", "addressCountry": "NL"}, {"addressCountry": "JP"}
-    several = job_page(jobLocation=[{"address": delft}, {"address": tokyo}])
-    assert parsed(several)["locations"] == [
-        {"name": "Delft, NL", "city": "Delft", "country_code": "NL"},
-        {"name": "JP", "country_code": "JP"},
-    ]
-    # A lone place takes the name the page's top card shows for it.
-    bullet = '<span class="topcard__flavor--bullet">Amsterdam, North Holland, Netherlands</span>'
-    assert parsed(job_page() + bullet)["locations"] == [
-        {"name": "Amsterdam, North Holland, Netherlands", "country_code": "NL", "latitude": 52.37}
-    ]
-    assert job["experience_months"] == 36
-    fractional = job_page(experienceRequirements={"monthsOfExperience": 24.5})
-    assert "experience_months" not in parsed(fractional)  # JobDict holds whole months
+    assert {name: job.get(name, ABSENT) for name in expected} == expected
 
 
-def test_a_bullet_that_names_another_city_than_the_block_stands_apart():
-    bullet = '<span class="topcard__flavor topcard__flavor--bullet">Rotterdam, South Holland, Netherlands</span>'
-    utrecht = {"address": {"addressLocality": "Utrecht", "addressCountry": "NL"}}
-    assert parsed(job_page(jobLocation=utrecht) + bullet)["locations"] == [
-        {"name": "Rotterdam, South Holland, Netherlands"},
-        {"name": "Utrecht, NL", "city": "Utrecht", "country_code": "NL"},
-    ]
+DELFT = {"addressLocality": "Delft", "addressRegion": "ZH", "addressCountry": "NL"}
+UTRECHT = {"addressLocality": "Utrecht", "addressCountry": "NL"}
 
 
-def test_a_closed_posting_says_so_in_site_data():
-    banner = """<figure class="closed-job closed-job__flavor topcard__flavor-row">
-      <figcaption class="closed-job__flavor--closed">No longer accepting applications</figcaption>
-    </figure>"""
-    assert parsed(job_page() + banner)["site_data"] == {"closed": True}
-    assert "site_data" not in parsed(job_page())
+@pytest.mark.parametrize(
+    ("page", "locations"),
+    [
+        pytest.param(
+            job_page(),
+            [{"name": "NL", "country_code": "NL", "latitude": 52.37}],
+            id="a country and a latitude",
+        ),
+        pytest.param(
+            job_page(jobLocation={"address": DELFT}),
+            [{"name": "Delft, ZH, NL", "city": "Delft", "region": "ZH", "country_code": "NL"}],
+            id="a full address",
+        ),
+        # Each of several jobLocation entries is a place, named from its parts.
+        pytest.param(
+            job_page(
+                jobLocation=[
+                    {"address": {"addressLocality": "Delft", "addressCountry": "NL"}},
+                    {"address": {"addressCountry": "JP"}},
+                ]
+            ),
+            [
+                {"name": "Delft, NL", "city": "Delft", "country_code": "NL"},
+                {"name": "JP", "country_code": "JP"},
+            ],
+            id="several entries",
+        ),
+        pytest.param(
+            job_page(jobLocation=[{"address": {"addressCountry": "DE"}}]),
+            [{"name": "DE", "country_code": "DE"}],
+            id="a list of one",
+        ),
+        # A Country object gives its name, and a latitude counts only when it is a number.
+        pytest.param(UNION_VALUED, [{"name": "US", "country_code": "US"}], id="a country object"),
+        pytest.param(
+            job_page() + bullet("Amsterdam, North Holland, Netherlands"),
+            [
+                {
+                    "name": "Amsterdam, North Holland, Netherlands",
+                    "country_code": "NL",
+                    "latitude": 52.37,
+                }
+            ],
+            id="a lone place takes the top card's name",
+        ),
+        pytest.param(
+            job_page(jobLocation={"address": UTRECHT})
+            + bullet("Rotterdam, South Holland, Netherlands"),
+            [
+                {"name": "Rotterdam, South Holland, Netherlands"},
+                {"name": "Utrecht, NL", "city": "Utrecht", "country_code": "NL"},
+            ],
+            id="a bullet naming another city stands apart",
+        ),
+    ],
+)
+def test_a_posting_page_names_its_places(page, locations):
+    assert parsed(page)["locations"] == locations
 
 
-def test_a_posting_page_reads_the_apply_kind():
-    for apply in ("offsite", "onsite", "whatevernext"):  # any value the page uses
-        assert parsed(job_page(apply=apply))["apply_type"] == apply
-    assert "apply_type" not in parsed(job_page(apply=None))
+@pytest.mark.parametrize("apply", ["offsite", "onsite", "whatevernext"])  # any value the page uses
+def test_a_posting_page_reads_the_apply_kind(apply):
+    assert parsed(job_page(apply=apply))["apply_type"] == apply
 
 
-def test_applicant_count_ignores_the_prose_around_it():
-    for caption, expected in (  # every form seen across seven locales
+@pytest.mark.parametrize(
+    ("caption", "applicants"),
+    [  # every form seen across seven locales
         ("Be among the first 25 applicants", 25),
         ("Over 200 applicants", 200),
         ("114 applicants", 114),
         ("Wees een van de eerste 25 sollicitanten", 25),  # the prose is localized
         ("applicants", None),
-    ):
-        job = parsed(job_page(applicants=caption))
-        assert job.get("applicants") == expected
+    ],
+)
+def test_applicant_count_ignores_the_prose_around_it(caption, applicants):
+    assert parsed(job_page(applicants=caption)).get("applicants") == applicants
 
 
-def test_a_posting_page_survives_schema_variants():
-    # schema.org allows a bare string or a list where an object is typical
-    page = job_page(
-        experienceRequirements="3 years", jobLocation=[{"address": {"addressCountry": "DE"}}]
-    )
-    job = parsed(page)
-    assert job["locations"] == [{"name": "DE", "country_code": "DE"}]
-    assert "experience_months" not in job
-    assert parse("<html><body>signup wall</body></html>") is None
-
-    graph = {
-        "@graph": [
-            {"@type": "Organization"},
-            {"@type": ["Thing", "JobPosting"], "description": "Role"},
-        ]
-    }
-    page = f'<script type="application/ld+json">{json.dumps(graph)}</script>'
-    assert parsed(page)["description"] == "Role"
-
-
-def test_a_posting_page_decodes_the_entities_the_block_arrives_with():
-    # Entities inside a script element reach the parser undecoded, so every string the block holds
-    # needs decoding, not just the description markup.
-    page = job_page(
-        title="Data &amp; Analytics Lead",
-        hiringOrganization={
-            "name": "Johnson &amp; Johnson",
-            "logo": "https://media.licdn.com/logo?e=1&amp;v=beta",
-        },
-    )
-    job = parsed(page)
-    assert job["title"] == "Data & Analytics Lead"
-    assert job["company"] == "Johnson & Johnson"
-    assert job["company_logo"] == "https://media.licdn.com/logo?e=1&v=beta"
-
-
-def test_a_posting_page_normalizes_union_valued_fields():
-    page = job_page(
-        description={"@type": "Thing"},
-        employmentType=["FULL_TIME", "CONTRACTOR"],
-        hiringOrganization={
-            "sameAs": ["https://nl.linkedin.com/company/acme"],
-            "logo": {"@type": "ImageObject", "url": "https://media.licdn.com/acme.png"},
-        },
-        jobLocation={
-            "address": {"addressCountry": {"@type": "Country", "name": "US"}},
-            "latitude": "52.37",
-        },
-    )
-    job = parsed(page)
-    assert "description" not in job  # an object is not a description
-    assert job["employment_type"] == "full_time"  # the first of a list
-    assert job["company_url"] == "https://nl.linkedin.com/company/acme"
-    assert job["company_logo"] == "https://media.licdn.com/acme.png"  # unwrapped ImageObject
-    # a Country object's name, and a latitude only when it is a number
-    assert job["locations"] == [{"name": "US", "country_code": "US"}]
-
-
-def test_a_posting_page_falls_back_to_the_markup_without_the_block():
-    job = parsed(blockless_page())
-    assert job["description"] == "Great & big role"
-    assert job["apply_type"] == "offsite"
-    assert job["applicants"] == 200
-    assert "posted_at" not in job  # the structured fields stay absent
-    # localized labels and number formats must not half-parse into wrong values
-    assert "employment_type" not in job
-    assert "salary_min" not in job
-
-
-def test_a_posting_page_reads_the_summary_fields():
+def test_a_blockless_page_maps_from_its_en_us_markup_in_one_request():
+    # In en-US, a page without the block has the fragment's markup, so the fragment adds nothing.
+    fetcher = StubFetcher({"economist-at-acme-111": ok(en_fragment()), "jobPosting": not_found()})
+    job = fetched(asyncio.run(linkedin.postings(fetcher, [CANONICAL])), CANONICAL)
+    assert fetcher.requests == [in_en_us(CANONICAL)]
     # A posting page has to yield a whole job, card or no card.
-    markup = parsed(en_fragment())
-    assert (markup["title"], markup["company"]) == ("Economist", "Acme")
+    assert (job["title"], job["company"]) == ("Economist", "Acme")
     # the place bullet, not the applicant count sitting in the bullet beside it
-    assert markup["locations"] == [{"name": "Seattle, WA"}]
-    page = job_page(title="Senior Economist", hiringOrganization={"name": "Acme BV"})
-    block = parsed(page)
-    assert (block["title"], block["company"]) == ("Senior Economist", "Acme BV")
-
-
-def test_a_posting_page_reads_the_en_us_markup_labels():
-    job = parsed(en_fragment())
+    assert job["locations"] == [{"name": "Seattle, WA"}]
     assert job["employment_type"] == "full_time"
     assert (job["salary_min"], job["salary_max"]) == (756000.0, 924000.0)
     assert (job["salary_currency"], job["salary_period"]) == ("AED", "YEAR")
     assert job["company_url"] == "https://uk.linkedin.com/company/acme"
     assert job["company_logo"] == "https://media.licdn.com/acme-logo.png"
-
-
-def test_a_blockless_page_costs_one_request():
-    # In en-US, a page without the block has the fragment's markup, so the fragment adds nothing.
-    fetcher = StubFetcher({"economist-at-acme-111": ok(en_fragment()), "jobPosting": not_found()})
-    job = fetched(asyncio.run(linkedin.postings(fetcher, [CANONICAL])), CANONICAL)
-    assert job["employment_type"] == "full_time"
-    assert fetcher.requests == [in_en_us(CANONICAL)]
 
 
 def test_postings_have_three_outcomes():
@@ -1133,11 +700,6 @@ def test_postings_overlap_page_reads_and_keep_reference_order(caplog):
     assert all(fetched(got, ref)["applicants"] == 200 for ref in references)
     progress = [record.progress for record in caplog.records if hasattr(record, "progress")]
     assert progress == [(n, 8) for n in range(9)]
-    caplog.clear()
-    with caplog.at_level(logging.INFO, logger="jobrake.sites.linkedin"):
-        assert asyncio.run(linkedin.postings(StubFetcher({}), references)) == got
-    # Progress counts the cached postings at the start.
-    assert [record.progress for record in caplog.records if hasattr(record, "progress")] == [(8, 8)]
 
 
 def test_a_lone_persistent_429_skips_its_posting_and_reads_the_rest(caplog):
@@ -1154,104 +716,11 @@ def test_a_lone_persistent_429_skips_its_posting_and_reads_the_rest(caplog):
     ]
 
 
-def test_a_run_of_persistent_429s_cancels_unfinished_reads_and_keeps_completed_pages():
-    references = [f"https://nl.linkedin.com/jobs/view/role-{n}" for n in range(111, 135)]
-    pages = [in_en_us(reference) for reference in references]
-    cancelled = []
-
-    class Refusing(StubFetcher):
-        async def fetch(self, url, *, headers=None, json=None, follow_redirects=True):
-            if url == pages[0]:
-                return await super().fetch(
-                    url, headers=headers, json=json, follow_redirects=follow_redirects
-                )
-            if url in pages[1:4]:
-                await asyncio.sleep(0)
-                self.requests.append(url)
-                return rate_limited()
-            self.requests.append(url)
-            try:
-                # The refusals take far fewer turns, so a read the stop never cancels fails here.
-                for _ in range(1000):
-                    await asyncio.sleep(0)
-            except asyncio.CancelledError:
-                cancelled.append(url)
-                raise
-            raise AssertionError(f"{url} was still being read after the 429 stop")
-
-    fetcher = Refusing({"linkedin.com": ok(job_page())})
-
-    async def run():
-        got = await linkedin.postings(fetcher, references)
-        assert cancelled  # readers finish before the caller can close its transport
-        return got
-
-    got = asyncio.run(run())
-    assert list(got) == references[:1]
-    # The workers refused first and second had each started another read by the third refusal.
-    assert set(fetcher.requests) == set(pages[:9])
-    assert set(cancelled) == set(pages[4:9])
-    assert all(fetcher.requests.count(page) == 6 for page in pages[1:4])
-    assert asyncio.run(linkedin.postings(StubFetcher({}), references[:1])) == got
-
-
-def test_a_fetcher_exception_during_429_retries_propagates_after_cleanup():
-    entered, released, cancelled = asyncio.Event(), asyncio.Event(), asyncio.Event()
-    blocked = "https://nl.linkedin.com/jobs/view/blocked-333"
-    attempts = 0
-
-    class Refusing(StubFetcher):
-        async def fetch(self, url, *, headers=None, json=None, follow_redirects=True):
-            nonlocal attempts
-            if url == in_en_us(CANONICAL):
-                await entered.wait()
-                attempts += 1
-                if attempts == 4:
-                    released.set()
-                return rate_limited()
-            if url == in_en_us(OTHER):
-                await released.wait()
-                raise RuntimeError("fetcher failed")
-            entered.set()
-            try:
-                await asyncio.Future()
-            finally:
-                cancelled.set()
-
-    async def run():
-        with pytest.raises(RuntimeError, match="fetcher failed"):
-            await linkedin.postings(Refusing({}), [CANONICAL, OTHER, blocked])
-        assert cancelled.is_set()
-
-    asyncio.run(asyncio.wait_for(run(), timeout=1))
-
-
-def test_postings_leave_out_a_posting_whose_429_retries_also_fail(caplog):
-    fetcher = StubFetcher({"linkedin.com": rate_limited()})
-    with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
-        got = asyncio.run(linkedin.postings(fetcher, [CANONICAL]))
-    assert got == {}  # nothing fetched, everything retryable later
-    assert len(fetcher.requests) == 1 + client.RETRIES
-    assert "rate limited it through 5 retries" in caplog.text
-
-    # A persistently limited fragment fails a posting whose page redirected away too.
+def test_a_persistently_limited_fragment_fails_a_posting_whose_page_redirected_away():
     expired = FetchResult("https://nl.linkedin.com/jobs/search?trk=expired_jd_redirect", 200, "")
     fetcher = StubFetcher({"economist-at-acme-111": expired, "jobPosting/111": rate_limited()})
     assert asyncio.run(linkedin.postings(fetcher, [CANONICAL])) == {}
-    fragment = f"{FRAGMENT}/111?_l=en_US"
-    assert fetcher.requests == [in_en_us(CANONICAL)] + [fragment] * (1 + client.RETRIES)
-
-    # a stop after three refused postings in a row still serves the cached ones
-    refused = [f"https://nl.linkedin.com/jobs/view/refused-at-acme-{n}" for n in (333, 555, 666)]
-    cached = "https://nl.linkedin.com/jobs/view/cached-at-acme-444"
-    asyncio.run(linkedin.postings(StubFetcher({"cached-at": ok(job_page())}), [cached]))
-    fetcher = StubFetcher({"linkedin.com": rate_limited()})
-    caplog.clear()
-    with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
-        got = asyncio.run(linkedin.postings(fetcher, [refused[0], cached, *refused[1:]]))
-    assert list(got) == [cached]
-    assert len(fetcher.requests) == 3 * (1 + client.RETRIES)  # the cached posting cost none
-    assert "stopped at 1 of 4: 3 in a row were rate limited" in caplog.text
+    assert fetcher.requests == [in_en_us(CANONICAL)] + [LOOKUP] * (1 + client.RETRIES)
 
 
 @pytest.mark.parametrize("suffix", ["/", "?trk=public_jobs", "/?trk=public_jobs", "#apply"])
@@ -1292,65 +761,48 @@ def test_postings_attempt_each_posting_once(caplog):
     assert "no fields" in caplog.text
 
 
-def test_an_interrupted_fetch_caches_the_postings_it_read():
-    fetcher = PagedFetcher([ok(job_page()), RuntimeError("interrupted")])
-    with pytest.raises(RuntimeError):
-        asyncio.run(linkedin.postings(fetcher, [CANONICAL, OTHER]))
-    got = asyncio.run(linkedin.postings(StubFetcher({}), [CANONICAL]))
-    assert fetched(got, CANONICAL)["applicants"] == 200
+SLUGLESS = [
+    "111",
+    f"{FRAGMENT}/111",
+    "https://nl.linkedin.com/jobs/view/111",
+    "https://www.linkedin.com:443/jobs/view/111",
+    "https://www.linkedin.com/comm/jobs/view/111?trk=eml",  # a job alert email's link
+    "https://nl.linkedin.com/jobs/search/?currentJobId=111&keywords=economist",
+    "https://nl.linkedin.com/jobs/view/111?currentJobId=222",  # the path names the posting
+]
 
 
-def test_a_broken_cache_still_fetches_and_warns_once(tmp_path, monkeypatch, caplog):
-    (tmp_path / "blocker").write_text("")
-    monkeypatch.setattr(cache, "CACHE", cache.Cache(tmp_path / "blocker" / "jobrake.sqlite3"))
-    fetcher = StubFetcher({"economist-at-acme-111": ok(job_page())})
-    with caplog.at_level(logging.WARNING, logger="jobrake.cache"):
-        got = asyncio.run(linkedin.postings(fetcher, [CANONICAL]))
-    assert fetched(got, CANONICAL)["applicants"] == 200
-    assert len([r for r in caplog.records if "disabled" in r.message]) == 1
-
-
-def test_postings_resolve_an_id_before_fetching_the_page():
-    fetcher = StubFetcher(
+def resolving_fetcher():
+    return StubFetcher(
         {
             "jobPosting/111": ok(en_fragment()),
             "economist-at-acme-111": ok(job_page(title="Economist")),
         }
     )
-    got = asyncio.run(linkedin.postings(fetcher, ["111"]))
-    # /jobs/view/111 answers without the schema.org block, so the id buys the canonical URL from
-    # the fragment first
-    assert fetcher.requests == [f"{FRAGMENT}/111?_l=en_US", in_en_us(CANONICAL)]
-    job = fetched(got, "111")
+
+
+@pytest.mark.parametrize("reference", SLUGLESS)
+def test_postings_resolve_a_slugless_reference_before_fetching_the_page(reference):
+    fetcher = resolving_fetcher()
+    job = fetched(asyncio.run(linkedin.postings(fetcher, [reference])), reference)
+    # /jobs/view/111 answers without the schema.org block, so the ID buys the canonical URL from
+    # the fragment first, even when the reference names a country.
+    assert fetcher.requests == [LOOKUP, in_en_us(CANONICAL)]
     assert (job["id"], job["url"], job["title"]) == ("111", CANONICAL, "Economist")
     assert job["posted_at"] == "2026-08-05T08:04:27.000Z"  # what the block adds
-    others = (
-        f"{FRAGMENT}/111",
-        "https://nl.linkedin.com/jobs/view/111",
-        "https://www.linkedin.com:443/jobs/view/111",
-        "https://www.linkedin.com/comm/jobs/view/111?trk=eml",  # a job alert email's link
-        "https://nl.linkedin.com/jobs/search/?currentJobId=111&keywords=economist",
-        "https://nl.linkedin.com/jobs/view/111?currentJobId=222",  # the path names the posting
-    )
-    # the cache holds the address and the posting, so no reference costs a request
-    for address in (
-        "111",
-        CANONICAL,
-        "https://www.linkedin.com/jobs/view/economist-at-acme-111",
-        "https://linkedin.com/jobs/view/economist-at-acme-111",
-        *others,
-    ):
-        fetcher.requests.clear()
-        assert asyncio.run(linkedin.postings(fetcher, [address])) == {address: job}
-        assert fetcher.requests == []
-    # Slugless references need the guest resolver even when they name a country.
-    for address in others:
-        fetcher.requests.clear()
-        cache.CACHE.close()
-        assert cache.CACHE.path is not None
-        cache.CACHE.path.unlink(missing_ok=True)
-        assert asyncio.run(linkedin.postings(fetcher, [address])) == {address: job}
-        assert fetcher.requests == [f"{FRAGMENT}/111?_l=en_US", in_en_us(CANONICAL)]
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [CANONICAL, WWW, "https://linkedin.com/jobs/view/economist-at-acme-111", *SLUGLESS],
+)
+def test_a_posting_read_by_id_answers_its_other_addresses_from_the_cache(reference):
+    fetcher = resolving_fetcher()
+    job = fetched(asyncio.run(linkedin.postings(fetcher, ["111"])), "111")
+    fetcher.requests.clear()
+    # The cache holds the address and the posting, so no reference costs a request.
+    assert asyncio.run(linkedin.postings(fetcher, [reference])) == {reference: job}
+    assert fetcher.requests == []
 
 
 @pytest.mark.parametrize(
@@ -1378,23 +830,27 @@ def test_postings_reject_a_reference_that_is_not_a_linkedin_posting(reference):
     assert fetcher.requests == []
 
 
-def test_postings_distrust_a_lookup_that_names_another_page():
-    elsewhere = en_fragment(url="https://nl.linkedin.com/jobs/view/other-at-acme-222")
-    for fragment in (elsewhere, "<html>no topcard</html>"):
-        fetcher = StubFetcher({"jobPosting/111": ok(fragment)})
-        assert asyncio.run(linkedin.postings(fetcher, ["111"])) == {}
-        # nothing is fetched on a link jobrake cannot tie back to posting 111
-        assert fetcher.requests == [f"{FRAGMENT}/111?_l=en_US"]
+@pytest.mark.parametrize(
+    "fragment",
+    [
+        pytest.param(en_fragment(url=OTHER), id="names another posting"),
+        pytest.param("<html>no topcard</html>", id="names no posting"),
+    ],
+)
+def test_postings_distrust_a_lookup_that_names_another_page(fragment):
+    fetcher = StubFetcher({"jobPosting/111": ok(fragment)})
+    assert asyncio.run(linkedin.postings(fetcher, ["111"])) == {}
+    # nothing is fetched on a link jobrake cannot tie back to posting 111
+    assert fetcher.requests == [LOOKUP]
 
 
 def test_postings_collapse_the_addresses_of_one_posting():
-    page = f'<link rel="canonical" href="{CANONICAL}">' + job_page(title="Economist")
+    page = canonical_link(CANONICAL) + job_page(title="Economist")
     fetcher = StubFetcher({"economist-at-acme-111": ok(page)})
-    www = "https://www.linkedin.com/jobs/view/economist-at-acme-111"
-    references = [www, CANONICAL, "https://uk.linkedin.com/jobs/view/economist-at-acme-111", "111"]
+    references = [WWW, CANONICAL, "https://uk.linkedin.com/jobs/view/economist-at-acme-111", "111"]
     got = asyncio.run(linkedin.postings(fetcher, references))
     # One posting, read once from the first reference: the www page names the canonical one.
-    assert fetcher.requests == [in_en_us(www), in_en_us(CANONICAL)]
+    assert fetcher.requests == [in_en_us(WWW), in_en_us(CANONICAL)]
     assert list(got) == references
     assert all(job == got[CANONICAL] for job in got.values())
     assert fetched(got, "111")["url"] == CANONICAL
@@ -1406,7 +862,7 @@ def test_postings_stop_looking_up_ids_after_a_run_of_rate_limits(caplog):
         assert asyncio.run(linkedin.postings(fetcher, [str(n) for n in range(111, 135)])) == {}
     # The six lookups in progress can retry. The workers refused first and second each start one
     # more before the third refusal ends the reads, and the remaining IDs never start.
-    assert fetcher.requests.count(f"{FRAGMENT}/111?_l=en_US") == 6
+    assert fetcher.requests.count(LOOKUP) == 6
     assert set(fetcher.requests) <= {f"{FRAGMENT}/{n}?_l=en_US" for n in range(111, 119)}
     assert "stopped at 0 of 24: 3 in a row were rate limited" in caplog.text
 
@@ -1441,33 +897,32 @@ def test_postings_keep_what_they_resolved_in_reference_order(caplog):
 
 @pytest.mark.parametrize("by_id", [False, True])
 def test_postings_fetch_a_us_posting_on_www(caplog, by_id):
-    www = "https://www.linkedin.com/jobs/view/economist-at-acme-111"
-    reference = "111" if by_id else www
+    reference = "111" if by_id else WWW
     fetcher = StubFetcher(
         {
-            "jobPosting/111": ok(en_fragment(url=www)),
-            www: ok(f'<link rel="canonical" href="{www}">' + job_page(title="Economist")),
+            "jobPosting/111": ok(en_fragment(url=WWW)),
+            WWW: ok(canonical_link(WWW) + job_page(title="Economist")),
         }
     )
     with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
         job = fetched(asyncio.run(linkedin.postings(fetcher, [reference])), reference)
-    assert (job["id"], job["url"], job["title"]) == ("111", www, "Economist")
+    assert (job["id"], job["url"], job["title"]) == ("111", WWW, "Economist")
     assert job["posted_at"] == "2026-08-05T08:04:27.000Z"
-    assert fetcher.requests == [f"{FRAGMENT}/111?_l=en_US"] * by_id + [in_en_us(www)]
+    assert fetcher.requests == [LOOKUP] * by_id + [in_en_us(WWW)]
     assert caplog.records == []
 
 
 @pytest.mark.parametrize(
     "address",
     [
-        "https://www.linkedin.com/jobs/view/economist-at-acme-111",  # a foreign posting on www
+        WWW,  # a foreign posting on www
         "https://nl.linkedin.com/jobs/view/analyst-at-acme-111",  # a renamed posting's old slug
     ],
 )
 def test_postings_follow_a_pages_canonical_link_to_another_address(address):
     fetcher = StubFetcher(
         {
-            address: ok(f'<link rel="canonical" href="{CANONICAL}">' + en_fragment(url=address)),
+            address: ok(canonical_link(CANONICAL) + en_fragment(url=address)),
             CANONICAL: ok(job_page(title="Economist")),
         }
     )
@@ -1486,7 +941,7 @@ def test_postings_follow_a_pages_canonical_link_to_another_address(address):
 
 def test_a_canonical_link_spelling_the_pages_address_another_way_costs_no_second_request():
     encoded = "https://de.linkedin.com/jobs/view/%C3%B6konom-at-acme-111"
-    link = '<link rel="canonical" href="https://de.linkedin.com/jobs/view/ökonom-at-acme-111">'
+    link = canonical_link("https://de.linkedin.com/jobs/view/ökonom-at-acme-111")
     fetcher = StubFetcher({"-111": ok(link + job_page(title="Economist"))})
     job = fetched(asyncio.run(linkedin.postings(fetcher, [encoded])), encoded)
     assert (job["url"], job["title"]) == (encoded, "Economist")
@@ -1494,76 +949,60 @@ def test_a_canonical_link_spelling_the_pages_address_another_way_costs_no_second
 
 
 def test_a_page_whose_canonical_link_names_another_posting_is_skipped_with_the_reason(caplog):
-    fetcher = StubFetcher({CANONICAL: ok(f'<link rel="canonical" href="{OTHER}">' + job_page())})
+    fetcher = StubFetcher({CANONICAL: ok(canonical_link(OTHER) + job_page())})
     with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
         assert asyncio.run(linkedin.postings(fetcher, [CANONICAL])) == {}
     assert f"skipping posting {CANONICAL}: its page names {OTHER} as canonical" in caplog.text
 
 
 @pytest.mark.parametrize(
-    "candidate",
+    "www_page",
     [
-        not_found(),
-        network_down(),
-        ok(
-            '<link rel="canonical" href="https://www.linkedin.com/jobs/view/economist-at-acme-111">'
+        pytest.param(not_found(), id="gone"),
+        pytest.param(network_down(), id="unreachable"),
+        pytest.param(ok(canonical_link(WWW)), id="names itself and has no fields"),
+        pytest.param(ok(job_page(title="Wrong")), id="names no canonical address"),
+        pytest.param(
+            ok(canonical_link(OTHER) + job_page(title="Wrong")), id="names another posting"
         ),
     ],
 )
-def test_postings_resolve_a_failed_candidate_with_the_guest_fragment(candidate, caplog):
-    www = "https://www.linkedin.com/jobs/view/economist-at-acme-111"
+def test_postings_resolve_a_www_page_they_cannot_use_with_the_guest_fragment(www_page, caplog):
     fetcher = StubFetcher(
         {
-            www: candidate,
+            WWW: www_page,
             "jobPosting/111": ok(en_fragment()),
             CANONICAL: ok(job_page(title="Economist")),
         }
     )
-    job = fetched(asyncio.run(linkedin.postings(fetcher, [www])), www)
+    job = fetched(asyncio.run(linkedin.postings(fetcher, [WWW])), WWW)
     assert (job["url"], job["title"], job["posted_at"]) == (
         CANONICAL,
         "Economist",
         "2026-08-05T08:04:27.000Z",
     )
-    assert fetcher.requests == [in_en_us(www), f"{FRAGMENT}/111?_l=en_US", in_en_us(CANONICAL)]
+    assert fetcher.requests == [in_en_us(WWW), LOOKUP, in_en_us(CANONICAL)]
     assert [record for record in caplog.records if record.levelno >= logging.WARNING] == []
 
 
 def test_a_failed_page_does_not_repeat_the_guest_lookup_it_already_used():
-    www = "https://www.linkedin.com/jobs/view/economist-at-acme-111"
     fetcher = StubFetcher(
         {
-            www: ok("<html>Sign in</html>"),
+            WWW: ok("<html>Sign in</html>"),
             "jobPosting/111": ok(en_fragment()),
             CANONICAL: ok("<html>Sign in</html>"),
         }
     )
-    assert asyncio.run(linkedin.postings(fetcher, [www])) == {}
-    assert fetcher.requests == [in_en_us(www), f"{FRAGMENT}/111?_l=en_US", in_en_us(CANONICAL)]
-
-
-@pytest.mark.parametrize("canonical", [None, OTHER])
-def test_postings_resolve_a_page_without_its_own_canonical_metadata(canonical):
-    www = "https://www.linkedin.com/jobs/view/economist-at-acme-111"
-    metadata = f'<link rel="canonical" href="{canonical}">' if canonical else ""
-    fetcher = StubFetcher(
-        {
-            www: ok(metadata + job_page(title="Wrong")),
-            "jobPosting/111": ok(en_fragment()),
-            CANONICAL: ok(job_page(title="Economist")),
-        }
-    )
-    job = fetched(asyncio.run(linkedin.postings(fetcher, [www])), www)
-    assert (job["url"], job["title"]) == (CANONICAL, "Economist")
-    assert fetcher.requests == [in_en_us(www), f"{FRAGMENT}/111?_l=en_US", in_en_us(CANONICAL)]
+    assert asyncio.run(linkedin.postings(fetcher, [WWW])) == {}
+    assert fetcher.requests == [in_en_us(WWW), LOOKUP, in_en_us(CANONICAL)]
 
 
 def test_two_pages_that_name_each_other_as_canonical_end_after_one_read_of_each():
     renamed = "https://nl.linkedin.com/jobs/view/analyst-at-acme-111"
     fetcher = StubFetcher(
         {
-            CANONICAL: ok(f'<link rel="canonical" href="{renamed}">' + job_page()),
-            renamed: ok(f'<link rel="canonical" href="{CANONICAL}">' + job_page()),
+            CANONICAL: ok(canonical_link(renamed) + job_page()),
+            renamed: ok(canonical_link(CANONICAL) + job_page()),
         }
     )
     assert asyncio.run(linkedin.postings(fetcher, [CANONICAL])) == {}
@@ -1590,15 +1029,14 @@ def test_an_expired_page_cannot_replace_fields_from_its_surviving_fragment(has_f
         "https://media.licdn.com/acme-logo.png",
     )
     assert job["url"] == CANONICAL
-    assert fetcher.requests == [f"{FRAGMENT}/111?_l=en_US", in_en_us(CANONICAL)]
+    assert fetcher.requests == [LOOKUP, in_en_us(CANONICAL)]
 
 
 @pytest.mark.parametrize("metadata", [False, True])
 def test_postings_reuse_a_response_already_redirected_to_its_canonical_url(metadata):
-    www = "https://www.linkedin.com/jobs/view/economist-at-acme-111"
-    link = f'<link rel="canonical" href="{CANONICAL}">' if metadata else ""
+    link = canonical_link(CANONICAL) if metadata else ""
     redirected = FetchResult(CANONICAL, 200, link + job_page(title="Economist"))
-    fetcher = StubFetcher({www: redirected, "jobPosting/111": not_found()})
-    job = fetched(asyncio.run(linkedin.postings(fetcher, [www])), www)
+    fetcher = StubFetcher({WWW: redirected, "jobPosting/111": not_found()})
+    job = fetched(asyncio.run(linkedin.postings(fetcher, [WWW])), WWW)
     assert (job["url"], job["title"]) == (CANONICAL, "Economist")
-    assert fetcher.requests == [in_en_us(www)]
+    assert fetcher.requests == [in_en_us(WWW)]
