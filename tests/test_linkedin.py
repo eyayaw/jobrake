@@ -2,7 +2,6 @@
 
 import asyncio
 import importlib
-import itertools
 import json
 import logging
 from urllib.parse import parse_qs, urlsplit
@@ -15,14 +14,6 @@ from jobrake.fetchkit import FetchResult
 from jobrake.models import IDENTITY_FIELDS, SUMMARY_FIELDS, JobDict
 from jobrake.sites import linkedin
 from jobrake.sites.linkedin import client
-
-
-@pytest.fixture
-def unlimited(monkeypatch):
-    """Expire every fabric's window, so no request waits, and retry a 429 at once."""
-    monkeypatch.setattr(client, "monotonic", itertools.count(0.0, client.WINDOW).__next__)
-    monkeypatch.setattr(client, "RETRY_DELAY", 0)
-
 
 pytestmark = pytest.mark.usefixtures("unlimited")
 

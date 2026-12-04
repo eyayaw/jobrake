@@ -15,14 +15,6 @@ from jobrake.sites.linkedin import client
 
 TURN = client.WINDOW / client.REQUESTS  # the spacing between unpinned requests
 
-
-@pytest.fixture
-def unlimited(monkeypatch):
-    """Expire every fabric's window, so no request waits, and retry a 429 at once."""
-    monkeypatch.setattr(client, "monotonic", itertools.count(0.0, client.WINDOW).__next__)
-    monkeypatch.setattr(client, "RETRY_DELAY", 0)
-
-
 # A test about the waits themselves asks for ``clock``, which replaces this fixture's clock.
 pytestmark = pytest.mark.usefixtures("unlimited")
 

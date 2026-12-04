@@ -267,20 +267,8 @@ FILLED = {
 }
 
 
-class Unfollowing(StubFetcher):
-    """Record whether each request follows redirects."""
-
-    def __init__(self, responses):
-        super().__init__(responses)
-        self.follows: list[bool] = []
-
-    async def fetch(self, url, *, headers=None, json=None, follow_redirects=True):
-        self.follows.append(follow_redirects)
-        return await super().fetch(url, headers=headers, json=json)
-
-
 def test_details_fill_a_card_and_keep_the_card_of_a_closed_posting():
-    fetcher = Unfollowing(
+    fetcher = StubFetcher(
         {
             "/search/": ok(table([EY_ROW, *numbered(1)], shown(1, 2, 2))),
             "/1454761633/": ok(page(DETAIL)),
@@ -293,7 +281,7 @@ def test_details_fill_a_card_and_keep_the_card_of_a_closed_posting():
     # A posting is read at its own address, as a redirect may lead to an error page robots.txt
     # disallows.
     assert fetcher.requests[1:] == [POSTING, f"{BOARD}/job/Engineer/0/"]
-    assert fetcher.follows == [True, False, False]
+    assert fetcher.followed == [True, False, False]
 
 
 @pytest.mark.parametrize(
