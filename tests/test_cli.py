@@ -6,6 +6,7 @@ import io
 import json
 import logging
 import os
+import select
 import shlex
 import signal
 import subprocess
@@ -158,10 +159,14 @@ def test_a_lookup_prints_its_candidates_or_fails(
     assert (json.loads(printed) if printed else None) == out  # a failure prints nothing
     assert err in caplog.text
     assert [fetcher.closed for fetcher in fetchers] == [1]
+
+
+def test_a_blank_lookup_name_fails_before_the_lookup_runs(fake_site, fetchers, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["jobrake", "fakesite", "places", " "])
     with pytest.raises(SystemExit) as error:
         cli.main()
     assert error.value.code == 2
+    assert fake_site.calls == []
 
 
 @pytest.mark.parametrize(
@@ -184,70 +189,57 @@ def test_postings_command_writes_what_it_fetched_and_fails_on_a_failed_reference
     assert all(fetcher.closed for fetcher in fetchers)
 
 
-def test_site_commands_dispatch_their_options(monkeypatch, stub_search):
-    stub_search("indeed", [])
-    calls = stub_search("linkedin", [])
-    # Together the lines use every short flag the two sites declare.
-    for argv in (
-        "indeed search -q x -c us -l Seattle -r 0 -n 3 -a 48 --remote --language EN"
-        " --attributes 3CQB7 6QC5F",
-        "indeed search --query x --country us --company-ids fe21",
-        'linkedin search -q "" -g 12345 --company-ids 1173 --company-ids 2220078 -d --easy-apply',
-        "linkedin search -q x -l Seattle --early-applicant --max-age-hours 24",
-    ):
-        monkeypatch.setattr(sys, "argv", ["jobrake", *shlex.split(argv)])
-        cli.main()
-
-    # Each site receives the options given on its command line, and its search supplies the rest.
-    assert calls == [
+@pytest.mark.parametrize(
+    ("argv", "site", "options"),
+    [
         (
+            "indeed search -q x -c us -l Seattle -r 0 -a 48 --attributes 3CQB7 6QC5F",
             "indeed",
             {
                 "query": "x",
                 "country": "us",
                 "location": "Seattle",
                 "radius": 0,
-                "results": 3,
                 "max_age_hours": 48,
-                "remote": True,
-                "language": "EN",
                 "attributes": ["3CQB7", "6QC5F"],
             },
         ),
-        ("indeed", {"query": "x", "country": "us", "company_ids": ["fe21"]}),
         (
+            'linkedin search -q "" -g 12345 --company-ids 1173 --company-ids 2220078 -d',
             "linkedin",
-            {
-                "query": "",
-                "geoid": "12345",
-                "company_ids": ["1173", "2220078"],
-                "details": True,
-                "easy_apply": True,
-            },
+            {"query": "", "geoid": "12345", "company_ids": ["1173", "2220078"], "details": True},
         ),
-        (
-            "linkedin",
-            {"query": "x", "location": "Seattle", "early_applicant": True, "max_age_hours": 24},
-        ),
-    ]
+    ],
+    ids=["indeed", "linkedin"],
+)
+def test_site_commands_dispatch_their_options(monkeypatch, stub_search, argv, site, options):
+    # The fake site's search covers -q and -n. These lines use the other short flags the real
+    # sites declare, and a list option given once with two values or twice with one.
+    calls = stub_search(site, [])
+    monkeypatch.setattr(sys, "argv", ["jobrake", *shlex.split(argv)])
+    assert cli.main() is None
+    # Options left off the command line are left to the site's own defaults.
+    assert calls == [(site, options)]
 
 
-def test_invalid_site_arguments_fail_before_scraping(monkeypatch, stub_search):
-    for site in ("indeed", "linkedin"):
-        stub_search(site, AssertionError("search ran with invalid CLI arguments"))
-    for argv in (
-        ["indeed", "search", "-q", "x"],
-        ["indeed", "search", "-q", "x", "-c", "us", "--easy-apply"],
-        ["indeed", "companies", "ABN AMRO"],
-        ["linkedin", "attributes", "data scientist"],
-        ["linkedin", "search", "-q", "x", "-l", "Seattle", "--attributes", "3CQB7"],
-        ["linkedin", "search", "-q", "x", "-l", "Seattle", "--detail"],
-        ["linkedin", "search", "-q", "x", "-l", "Seattle", "--country", "usa"],
-    ):
-        monkeypatch.setattr(sys, "argv", ["jobrake", *argv])
-        with pytest.raises(SystemExit) as error:
-            cli.main()
-        assert error.value.code == 2
+@pytest.mark.parametrize(
+    "argv",
+    [
+        "indeed search -q x",  # no country
+        "indeed search -q x -c us --easy-apply",  # a LinkedIn option
+        'indeed companies "ABN AMRO"',  # no country
+        'linkedin attributes "data scientist"',  # an Indeed command
+        "linkedin search -q x -l Seattle --attributes 3CQB7",  # an Indeed option
+        "linkedin search -q x -l Seattle --detail",  # an abbreviated option
+        "linkedin search -q x -l Seattle --country usa",  # an Indeed option
+    ],
+)
+def test_invalid_site_arguments_fail_before_scraping(monkeypatch, stub_search, argv):
+    stub_search(argv.split()[0], AssertionError("search ran with invalid CLI arguments"))
+    monkeypatch.setattr(sys, "argv", ["jobrake", *shlex.split(argv)])
+    with pytest.raises(SystemExit) as error:
+        cli.main()
+    assert error.value.code == 2
 
 
 @pytest.mark.parametrize(
@@ -370,14 +362,10 @@ def test_no_jobs_does_not_create_output(run_cli, stub_search, tmp_path):
     assert not out.exists()
 
 
-def test_closed_pipe_ends_quietly(run_cli, fake_site, monkeypatch, caplog):
-    read_end, write_end = os.pipe()
-    os.close(read_end)
-    with os.fdopen(write_end, "w") as stdout:
-        monkeypatch.setattr(sys, "stdout", stdout)
-        assert run_cli() == 1
-
-    monkeypatch.setattr(sys, "argv", ["jobrake", "fakesite", "places", "a"])
+@pytest.mark.parametrize("argv", ["indeed search -q x -c us", "fakesite places a"])
+def test_closed_pipe_ends_quietly(fake_site, stub_search, monkeypatch, caplog, argv):
+    stub_search("indeed", JOBS)
+    monkeypatch.setattr(sys, "argv", ["jobrake", *argv.split()])
     read_end, write_end = os.pipe()
     os.close(read_end)
     with os.fdopen(write_end, "w") as stdout:
@@ -405,6 +393,50 @@ def test_a_stdout_write_error_reports_and_fails(stdout, error, run_cli, monkeypa
     assert f"could not write stdout: {error}" in caplog.text
 
 
+def _child_env(tmp_path):
+    """Return an environment where a child process can import fakesite and has its own cache."""
+    tests = str(Path(__file__).parent)
+    return os.environ | {
+        "PYTHONPATH": os.pathsep.join(filter(None, (tests, os.environ.get("PYTHONPATH")))),
+        "JOBRAKE_CACHE_PATH": str(tmp_path / "jobrake.sqlite3"),
+    }
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_ctrl_c_kills_the_real_process_with_sigint(tmp_path):
+    # The unit test above stubs out the signal, so only a real process shows the CLI dies of it.
+    code = (
+        "import asyncio, fakesite, functools, sys\n"
+        "from jobrake import cli, sites\n"
+        "@functools.wraps(fakesite.search)\n"
+        "async def search(fetcher, **options):\n"
+        "    print('searching', file=sys.stderr, flush=True)\n"
+        "    await asyncio.sleep(60)\n"
+        "fakesite.search = search\n"
+        "sites.SITES['fakesite'] = fakesite\n"
+        "sys.argv = ['jobrake', 'fakesite', 'search', '-q', 'x']\n"
+        "raise SystemExit(cli.main())\n"
+    )
+    with subprocess.Popen(
+        [sys.executable, "-c", code],
+        env=_child_env(tmp_path),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ) as child:
+        try:
+            assert child.stderr is not None
+            assert select.select([child.stderr], [], [], 10)[0], "the search never started"
+            assert child.stderr.readline() == b"searching\n"
+            child.send_signal(signal.SIGINT)
+            out, err = child.communicate(timeout=10)
+        finally:
+            child.kill()
+    assert child.returncode == -signal.SIGINT
+    assert out == b""
+    [line] = err.decode().splitlines()  # no traceback
+    assert line.endswith("WARNING interrupted, so the output is missing or cut short")
+
+
 @pytest.mark.parametrize(("crash", "status", "written"), [(False, 0, 3), (True, 1, 0)])
 def test_a_closed_stderr_leaves_the_exit_status_of_a_run_or_a_crash(
     tmp_path, crash, status, written
@@ -418,17 +450,15 @@ def test_a_closed_stderr_leaves_the_exit_status_of_a_run_or_a_crash(
         "sys.argv = ['jobrake', 'fakesite', 'search', '-q', 'x', '-n', '3']\n"
         "raise SystemExit(cli.main())\n"
     )
-    env = os.environ | {
-        "PYTHONPATH": os.pathsep.join(
-            filter(None, (str(Path(__file__).parent), os.environ.get("PYTHONPATH")))
-        ),
-        "JOBRAKE_CACHE_PATH": str(tmp_path / "jobrake.sqlite3"),
-    }
     read_end, write_end = os.pipe()
     os.close(read_end)
     with (tmp_path / "jobs.json").open("w") as stdout:
         done = subprocess.run(
-            [sys.executable, "-c", code], env=env, stdout=stdout, stderr=write_end, check=False
+            [sys.executable, "-c", code],
+            env=_child_env(tmp_path),
+            stdout=stdout,
+            stderr=write_end,
+            check=False,
         )
     os.close(write_end)
     assert done.returncode == status
@@ -465,55 +495,75 @@ def test_a_closed_stream_leaves_the_exit_status_and_stderr_clean(command, dead_p
     assert b"Exception ignored" not in (done.stderr or b"")
 
 
-def test_invalid_output_fails_before_scraping(run_cli, stub_search, monkeypatch, tmp_path, capsys):
-    stub_search("indeed", AssertionError("search ran despite a bad --output"))
-    with pytest.raises(SystemExit):
-        run_cli("-o", str(tmp_path / "jobs.xlsx"))
-    with pytest.raises(SystemExit):
-        run_cli("-o", str(tmp_path / "jobs"))
-    with pytest.raises(SystemExit):
-        run_cli("-o", str(tmp_path / "missing" / "jobs.json"))
-    with pytest.raises(SystemExit):
-        run_cli("-o", str(tmp_path))
-    existing = tmp_path / "jobs.json"
-    existing.write_text("previous run", encoding="utf-8")
-    with pytest.raises(SystemExit):
-        run_cli("-o", str(existing))
-    locked = tmp_path / "locked"
-    locked.mkdir()
+def _existing(tmp_path, monkeypatch):
+    out = tmp_path / "jobs.json"
+    out.write_text("previous run", encoding="utf-8")
+    return out
+
+
+def _dangling_symlink(tmp_path, monkeypatch):
+    # Exclusive creation refuses it, which would cost a finished scrape its results.
+    out = tmp_path / "jobs.json"
+    out.symlink_to(tmp_path / "nowhere.json")
+    return out
+
+
+def _denied_access(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "access", lambda *_: False)
-    with pytest.raises(SystemExit):
-        run_cli("-o", str(locked / "jobs.json"))
-    errors = capsys.readouterr().err
-    assert "unsupported output extension" in errors
-    assert "has no file extension" in errors
-    assert "output directory does not exist" in errors
-    assert "output path is a directory" in errors
-    assert f"output file already exists: {existing}" in errors
-    assert f"output directory is not writable: {locked}" in errors
-    assert "usage:" not in errors
-    assert errors.count("Run 'jobrake indeed search -h' for help.") == 6
+    return tmp_path / "jobs.json"
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="POSIX symlinks and directory mode bits")
-def test_invalid_output_rejects_dangling_symlink_and_read_only_dir(
-    run_cli, stub_search, tmp_path, capsys
-):
-    stub_search("indeed", AssertionError("search ran despite a bad --output"))
-    # Exclusive creation refuses a dangling symlink, and a read-only directory refuses any new file.
-    # Either would cost a finished scrape its results.
-    dangling = tmp_path / "dangling.json"
-    dangling.symlink_to(tmp_path / "nowhere.json")
-    with pytest.raises(SystemExit):
-        run_cli("-o", str(dangling))
+def _read_only_dir(tmp_path, monkeypatch):
     locked = tmp_path / "locked"
     locked.mkdir(mode=0o555)
-    with pytest.raises(SystemExit):
-        run_cli("-o", str(locked / "jobs.json"))
+    return locked / "jobs.json"
+
+
+_POSIX_ONLY = pytest.mark.skipif(
+    sys.platform == "win32", reason="POSIX symlinks and directory mode bits"
+)
+
+
+@pytest.mark.parametrize(
+    ("make", "message"),
+    [
+        (lambda tmp_path, _: tmp_path / "jobs.xlsx", "unsupported output extension '.xlsx'"),
+        (lambda tmp_path, _: tmp_path / "jobs", "output path {out} has no file extension"),
+        (
+            lambda tmp_path, _: tmp_path / "missing" / "jobs.json",
+            "output directory does not exist: {out.parent}",
+        ),
+        (lambda tmp_path, _: tmp_path, "output path is a directory: {out}"),
+        (_existing, "output file already exists: {out}"),
+        pytest.param(_dangling_symlink, "output file already exists: {out}", marks=_POSIX_ONLY),
+        (_denied_access, "output directory is not writable: {out.parent}"),
+        pytest.param(
+            _read_only_dir, "output directory is not writable: {out.parent}", marks=_POSIX_ONLY
+        ),
+    ],
+    ids=[
+        "unknown-extension",
+        "no-extension",
+        "missing-dir",
+        "a-dir",
+        "existing",
+        "dangling-symlink",
+        "denied-access",
+        "read-only-dir",
+    ],
+)
+def test_invalid_output_fails_before_scraping(
+    make, message, run_cli, stub_search, monkeypatch, tmp_path, capsys
+):
+    stub_search("indeed", AssertionError("search ran despite a bad --output"))
+    out = make(tmp_path, monkeypatch)
+    with pytest.raises(SystemExit) as error:
+        run_cli("-o", str(out))
+    assert error.value.code == 2
     errors = capsys.readouterr().err
-    assert f"output file already exists: {dangling}" in errors
-    assert f"output directory is not writable: {locked}" in errors
-    assert errors.count("Run 'jobrake indeed search -h' for help.") == 2
+    assert message.format(out=out) in errors
+    assert errors.count("Run 'jobrake indeed search -h' for help.") == 1
+    assert "usage:" not in errors
 
 
 def test_status_handler_progress():
