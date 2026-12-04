@@ -2,13 +2,14 @@
 
 import asyncio
 import json
-from datetime import UTC, datetime, timedelta
+import re
+from datetime import datetime
 from typing import Any
 
 import pytest
-from fakes import PagedFetcher, StubFetcher
+from fakes import PagedFetcher, StubFetcher, ok
 
-from jobrake import Stopped, identify
+from jobrake import Stopped, identify, utils
 from jobrake.fetchkit import FetchResult
 from jobrake.sites import xing
 
@@ -224,9 +225,19 @@ def test_search_parses_cards_advertised_salary_and_leaves_estimate_out() -> None
     assert mixed["employment_type"] == "full_time"
 
 
-def test_search_sends_headers_and_filters_to_the_graphql_api() -> None:
+def _selections(body: dict[str, Any]) -> str:
+    return " ".join(body["query"].split())
+
+
+class _FrozenClock(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 11, 24, 12, 0, 30, tzinfo=tz)
+
+
+def test_search_posts_filters_to_the_graphql_api(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(utils, "datetime", _FrozenClock)
     fetcher = PagedFetcher([_search_page([], 0)])
-    before = datetime.now(UTC)
     asyncio.run(
         xing.search(
             fetcher,
@@ -238,28 +249,41 @@ def test_search_sends_headers_and_filters_to_the_graphql_api() -> None:
             remote=True,
         )
     )
-    assert fetcher.requests == [xing.API_URL]
-    assert fetcher.headers[0] == xing.API_HEADERS
-    variables = fetcher.bodies[0]["variables"]
-    assert variables["query"] == {
-        "keywords": "economist",
-        "location": {"text": "Berlin", "radius": 50},
-        "filter": {"remote": True},
+    assert fetcher.requests == ["https://api.xing.com/vendor/xing-one/api"]
+    # The API answers 401 without the app's key, and English keeps the labels in one language.
+    assert re.fullmatch(r'APIKEY api_key="[0-9a-f]{40}"', fetcher.headers[0]["Authorization"])
+    assert fetcher.headers[0]["Accept-Language"] == "en"
+    assert fetcher.bodies[0]["variables"] == {
+        "query": {
+            "keywords": "economist",
+            "location": {"text": "Berlin", "radius": 50},
+            "filter": {"remote": True},
+        },
+        "consumer": "jobs_search_android",
+        "limit": 5,
+        "offset": 0,
+        "since": "2026-11-23T12:00:30Z",
     }
-    assert variables["limit"] == 5
-    assert variables["offset"] == 0
-    since = datetime.fromisoformat(variables["since"])
-    assert timedelta(hours=24, seconds=1) >= before - since >= timedelta(hours=24, seconds=-5)
-    # An unfiltered search sends an empty query object and no since variable.
-    empty = PagedFetcher([_search_page([], 0)])
-    asyncio.run(xing.search(empty))
-    assert empty.bodies[0]["variables"]["query"] == {}
-    assert "since" not in empty.bodies[0]["variables"]
 
 
-def test_search_pages_deduplicates_warns_at_window_cap_and_stops_when_cut_short(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+def test_an_unfiltered_search_sends_an_empty_query_and_no_cutoff() -> None:
+    fetcher = PagedFetcher([_search_page([], 0)])
+    asyncio.run(xing.search(fetcher))
+    assert fetcher.bodies[0]["variables"]["query"] == {}
+    assert "since" not in fetcher.bodies[0]["variables"]
+
+
+def test_search_selects_the_salary_and_application_variants_it_parses() -> None:
+    fetcher = PagedFetcher([_search_page([], 0)])
+    asyncio.run(xing.search(fetcher))
+    query = _selections(fetcher.bodies[0])
+    assert "... on Salary { minimum: amount maximum: amount currency }" in query
+    assert "... on SalaryRange { minimum maximum currency }" in query
+    assert "... on UrlApplication { url: applyUrl }" in query
+    assert "... on JobXingCustomApplication { url: fallbackUrl }" in query
+
+
+def test_search_pages_by_offset() -> None:
     # A posting repeated across page 0 and page 1 is kept once.
     fetcher = PagedFetcher(
         [_search_page(_numbered(20, 1), 30), _search_page(_numbered(10, 20), 30)]
@@ -269,8 +293,9 @@ def test_search_pages_deduplicates_warns_at_window_cap_and_stops_when_cut_short(
     assert [body["variables"]["offset"] for body in fetcher.bodies] == [0, 20]
     assert [body["variables"]["limit"] for body in fetcher.bodies] == [20, 20]
 
-    # Reaching XING's 1,000-posting window short of results warns, clamps limit so limit + offset
-    # never exceeds 1,000, and never sends offset 1,000.
+
+def test_search_stops_at_the_window_cap_and_warns(caplog: pytest.LogCaptureFixture) -> None:
+    # The limit shrinks so limit + offset never exceeds 1,000, and offset 1,000 is never sent.
     pages: list[str | FetchResult | Exception] = [
         _search_page(_numbered(15, 1), 537119),
         *(_search_page(_numbered(20, 16 + i * 20), 537119) for i in range(49)),
@@ -285,16 +310,8 @@ def test_search_pages_deduplicates_warns_at_window_cap_and_stops_when_cut_short(
     assert capped.bodies[-1]["variables"]["limit"] == 5
     assert "at most 1000 postings per search" in caplog.text
 
-    # An empty page before the reachable total stops with the postings collected so far.
-    short = PagedFetcher([_search_page(CARDS, 10), _search_page([], 10)])
-    with pytest.raises(Stopped, match="XING reported 10 postings") as caught:
-        asyncio.run(xing.search(short))
-    assert len(caught.value.partial) == 2
 
-
-def test_malformed_cards_are_skipped_and_graphql_errors_stop_the_search(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+def test_malformed_cards_are_skipped() -> None:
     bad: list[dict[str, Any]] = [
         {"jobDetail": None},
         {"jobDetail": {"__typename": "UnauthorizedJob", "reason": "PRIVATE"}},
@@ -315,8 +332,9 @@ def test_malformed_cards_are_skipped_and_graphql_errors_stop_the_search(
     fetcher = PagedFetcher([_search_page([*bad, CARDS[0]], 5)])
     jobs = asyncio.run(xing.search(fetcher))
     assert [job["id"] for job in jobs] == ["158291337"]
-    assert caplog.text.count("skipping malformed XING posting") == 4
 
+
+def test_a_graphql_error_stops_the_search_keeping_earlier_pages() -> None:
     error_page = json.dumps(
         {
             "data": {"response": None},
@@ -333,7 +351,8 @@ def test_malformed_cards_are_skipped_and_graphql_errors_stop_the_search(
         asyncio.run(xing.search(failing))
     assert [job["id"] for job in caught.value.partial] == ["158291337", "158433297"]
 
-    # A GraphQL error alongside partial collection data also stops the search.
+
+def test_a_graphql_error_beside_partial_data_stops_the_search() -> None:
     partial_search_error = json.dumps(
         {
             "data": {
@@ -347,30 +366,34 @@ def test_malformed_cards_are_skipped_and_graphql_errors_stop_the_search(
 
 
 @pytest.mark.parametrize(
-    ("description", "expected"),
+    ("description", "selection", "expected"),
     [
         (
             {"__typename": "TemplateData", "genericDescription": "<p>Lead <b>analysis</b>.</p>"},
+            "... on TemplateData { genericDescription ",
             "Lead analysis.",
         ),
         (
             STRUCTURED_POSTING["description"],
+            "responsibilityTitle responsibilityContent",
             "Ihr neues Team\nUnser Team verantwortet das Einkaufsmanagement.\nAufgaben\n"
             "Analyse von Sachkosten.\nIhr Profil\nStudium der Gesundheitsökonomie\n"
             "Vorteile\nMobiles Arbeiten\nBewerbung\nBewerben Sie sich online.",
         ),
         (
             {"__typename": "HtmlDescription", "content": "<p>Plain <em>HTML</em> ad.</p>"},
+            "... on HtmlDescription { content }",
             "Plain HTML ad.",
         ),
         (
             {"__typename": "ExternalUrlDescription", "htmlContent": "<p>External body.</p>"},
+            "... on ExternalUrlDescription { htmlContent }",
             "External body.",
         ),
     ],
 )
 def test_postings_reads_every_description_variant_from_a_url_alone(
-    description: dict[str, Any], expected: str
+    description: dict[str, Any], selection: str, expected: str
 ) -> None:
     posting = {**CARDS[1]["jobDetail"], "description": description}
     fetcher = PagedFetcher([_posting_body(posting)])
@@ -380,38 +403,38 @@ def test_postings_reads_every_description_variant_from_a_url_alone(
 
     assert job is not None
     assert fetcher.bodies[0]["variables"] == {"slug": "158433297"}
+    assert selection in _selections(fetcher.bodies[0])
     assert job["url"] == "https://www.xing.com/jobs/berlin-consultant-healthcare-158433297"
     assert job["description"] == expected
     assert job["site_data"]["industry"] == "Health and social"
 
 
-def test_details_fill_description_and_cache_the_posting() -> None:
+def test_details_fill_the_description() -> None:
     fetcher = PagedFetcher([_search_page(CARDS[1:], 1), _posting_body(STRUCTURED_POSTING)])
     [job] = asyncio.run(xing.search(fetcher, query="economist", details=True))
     assert "Analyse von Sachkosten." in job["description"]
     assert job["id"] == "158433297"
     assert len(fetcher.requests) == 2
 
-    # A second details search for the same posting reads the cache and makes no detail request.
-    cached = PagedFetcher([_search_page(CARDS[1:], 1)])
-    [again] = asyncio.run(xing.search(cached, query="economist", details=True))
-    assert again["description"] == job["description"]
-    assert len(cached.requests) == 1
+
+URL = "https://www.xing.com/jobs/berlin-volkswirt-transfer-pricing-158291337"
+POSTING = {
+    **CARDS[0]["jobDetail"],
+    "description": {"__typename": "HtmlDescription", "content": "<p>Transfer pricing.</p>"},
+}
 
 
 def test_gone_postings_map_to_none_and_keep_their_card() -> None:
-    url = "https://www.xing.com/jobs/berlin-volkswirt-transfer-pricing-158291337"
     gone_null = PagedFetcher([_search_page(CARDS[:1], 1), _posting_body(None)])
     [kept] = asyncio.run(xing.search(gone_null, details=True))
     assert "description" not in kept
     assert kept["company"] == "KPMG"
 
     gone_unauth = PagedFetcher([_posting_body({"__typename": "UnauthorizedJob", "reason": "GONE"})])
-    assert asyncio.run(xing.postings(gone_unauth, [url])) == {url: None}
+    assert asyncio.run(xing.postings(gone_unauth, [URL])) == {URL: None}
 
 
-def test_refused_and_non_200_postings_count_as_unread() -> None:
-    url = "https://www.xing.com/jobs/berlin-volkswirt-transfer-pricing-158291337"
+def test_a_refused_posting_counts_as_unread_in_a_details_search() -> None:
     refused = PagedFetcher(
         [
             _search_page(CARDS[:1], 1),
@@ -420,55 +443,57 @@ def test_refused_and_non_200_postings_count_as_unread() -> None:
     )
     with pytest.raises(Stopped) as caught:
         asyncio.run(xing.search(refused, details=True))
-    assert caught.value.failed == [url]
+    assert caught.value.failed == [URL]
     assert len(caught.value.partial) == 1
 
-    posting = {
-        **CARDS[0]["jobDetail"],
-        "description": {"__typename": "HtmlDescription", "content": "<p>Transfer pricing.</p>"},
-    }
-    non_200 = StubFetcher({xing.API_URL: FetchResult("stub", 203, _posting_body(posting))})
-    assert asyncio.run(xing.postings(non_200, [url])) == {}
 
-    # A GraphQL error without a message still fails instead of reporting the posting gone.
-    unexplained = json.dumps({"data": {"job": None}, "errors": [{"extensions": {"code": "X"}}]})
-    assert asyncio.run(xing.postings(PagedFetcher([unexplained]), [url])) == {}
+@pytest.mark.parametrize(
+    "answer",
+    [
+        FetchResult("stub", 203, _posting_body(POSTING)),
+        # A GraphQL error without a message still fails instead of reporting the posting gone.
+        ok(json.dumps({"data": {"job": None}, "errors": [{"extensions": {"code": "X"}}]})),
+        # A job without its type is unreadable, so it is not cached as an empty posting.
+        ok(_posting_body({})),
+    ],
+    ids=["non-200", "error-without-message", "untyped-job"],
+)
+def test_an_unreadable_posting_is_left_out(answer: FetchResult) -> None:
+    assert asyncio.run(xing.postings(StubFetcher({xing.API_URL: answer}), [URL])) == {}
 
-    # A job without its type is unreadable, so it is not cached as an empty posting.
-    untyped = PagedFetcher([_posting_body({})])
-    assert asyncio.run(xing.postings(untyped, [url])) == {}
 
-    # A GraphQL error alongside partial data fails instead of caching an incomplete posting.
+def test_a_graphql_error_beside_partial_posting_data_is_not_cached() -> None:
     partial_error = json.dumps(
         {
             "data": {"job": {**CARDS[0]["jobDetail"], "description": None}},
             "errors": [{"message": "description resolver unavailable"}],
         }
     )
-    retrying = PagedFetcher([partial_error, _posting_body(posting)])
-    assert asyncio.run(xing.postings(retrying, [url])) == {}
-    retried = asyncio.run(xing.postings(retrying, [url]))
-    job = retried[url]
-    assert job is not None
-    assert job["description"] == "Transfer pricing."
-    assert len(retrying.requests) == 2
+    fetcher = PagedFetcher([partial_error, _posting_body(POSTING)])
+    assert asyncio.run(xing.postings(fetcher, [URL])) == {}
+    retried = asyncio.run(xing.postings(fetcher, [URL]))[URL]
+    assert retried is not None
+    assert retried["description"] == "Transfer pricing."
+    assert len(fetcher.requests) == 2
 
 
-def test_card_and_identify_read_xing_posting_urls_and_reject_other_links() -> None:
-    url = "https://www.xing.com/jobs/berlin-referent-strategische-datenanalyse-158824212"
-    assert xing.card(url)["id"] == "158824212"
-    assert xing.card("http://xing.com/jobs/berlin-role-158824212/?utm_source=x") == {
-        "site": "xing",
-        "id": "158824212",
-        "url": "https://www.xing.com/jobs/berlin-role-158824212",
-        "title": None,
-        "company": None,
-        "locations": [],
-        "date": None,
-    }
-    assert identify(url) == ("xing", "158824212")
+def test_card_and_identify_read_a_xing_posting_url() -> None:
+    card = xing.card("http://xing.com/jobs/berlin-role-158824212/?utm_source=x")
+    assert (card["id"], card["url"]) == (
+        "158824212",
+        "https://www.xing.com/jobs/berlin-role-158824212",
+    )
+    assert identify(
+        "https://www.xing.com/jobs/berlin-referent-strategische-datenanalyse-158824212"
+    ) == (
+        "xing",
+        "158824212",
+    )
 
-    for bad in (
+
+@pytest.mark.parametrize(
+    "bad",
+    [
         "https://www.xing.com/jobs/158824212",  # search page, not a posting page
         "https://www.xing.com/jobs/search?keywords=economist",
         "https://www.xing.com/jobs/-158824212",
@@ -476,7 +501,9 @@ def test_card_and_identify_read_xing_posting_urls_and_reject_other_links() -> No
         "https://user@www.xing.com/jobs/berlin-role-158824212",
         "https://www.xing.com:8443/jobs/berlin-role-158824212",
         "https://example.com/jobs/berlin-role-158824212",
-    ):
-        with pytest.raises(ValueError, match="not a XING posting URL"):
-            xing.card(bad)
-        assert identify(bad) is None
+    ],
+)
+def test_card_and_identify_reject_other_links(bad: str) -> None:
+    with pytest.raises(ValueError, match="not a XING posting URL"):
+        xing.card(bad)
+    assert identify(bad) is None

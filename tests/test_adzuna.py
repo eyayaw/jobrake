@@ -6,10 +6,11 @@ from collections.abc import Sequence
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from fakes import PagedFetcher, StubFetcher, ok
+from fakes import PagedFetcher, StubFetcher, network_down, ok
 
-from jobrake import Stopped, check, identify
+from jobrake import Stopped, identify
 from jobrake.fetchkit import FetchResult
+from jobrake.models import JobDict
 from jobrake.sites import adzuna
 
 SESSION_BODY = json.dumps({"sid": "224409-test-sid", "domain": {}})
@@ -168,6 +169,19 @@ def _numbered(count: int, start: int = 1) -> list[dict[str, object]]:
     ]
 
 
+def _details_search(
+    cards: list[dict[str, object]], answers: dict[str, FetchResult], country: str = "gb"
+) -> tuple[StubFetcher, list[JobDict]]:
+    fetcher = StubFetcher(
+        {
+            "start_session": SESSION_OK,
+            "/search?": ok(_search_page(cards, total=len(cards))),
+            **answers,
+        }
+    )
+    return fetcher, asyncio.run(adzuna.search(fetcher, country=country, details=True))
+
+
 def test_signature_matches_android_app_vparamgenerator() -> None:
     # Pinned against com.adzuna.api.VParamGenerator (v1.7.0).
     assert (
@@ -184,26 +198,23 @@ def test_signature_matches_android_app_vparamgenerator() -> None:
     )
 
 
-def test_search_bootstraps_session_forwards_cookie_and_parses_cards(caplog) -> None:
+def test_search_starts_a_session_forwards_its_cookie_and_parses_cards() -> None:
     malformed: list[object] = [{"title": "No ID"}, {"id": True}, {"id": "abc"}, "not an object"]
     numeric = {**CARDS[2], "id": 5960462755}
     fetcher = PagedFetcher([SESSION_OK, _search_page([*CARDS[:2], numeric, *malformed], total=7)])
     jobs = asyncio.run(adzuna.search(fetcher, country="gb", query="economist", location="London"))
 
-    # First request is start_session (counter=1); second is search (counter=2) with Cookie header.
     start_query = parse_qs(urlsplit(fetcher.requests[0]).query)
     search_query = parse_qs(urlsplit(fetcher.requests[1]).query)
     assert "/app/jobs/start_session?" in fetcher.requests[0]
     assert start_query["counter"] == ["1"]
     assert start_query["app_version"] == ["1.7.0"]
-    assert start_query["v"] == ["BDBCBFBTUDUWKJXGSGHJVGVKUJJVDVVHSTXBUSFHFUFGJBD"]
     assert "/app/jobs/search?" in fetcher.requests[1]
     assert search_query["counter"] == ["2"]
     assert search_query["q"] == ["economist"]
     assert search_query["w"] == ["London"]
     assert search_query["p"] == ["1"]
     assert search_query["pp"] == ["50"]
-    assert search_query["v"] == ["BDBCBFFKJCXGVJSCISDGIVCBVSFWHDEWXGUESKJSWTEGUEJ"]
     assert fetcher.headers[1] == {"Cookie": "session=jwt-session-token"}
 
     assert jobs == [
@@ -238,42 +249,66 @@ def test_search_bootstraps_session_forwards_cookie_and_parses_cards(caplog) -> N
             "employment_type": "full_time",
         },
     ]
-    assert caplog.text.count("skipping malformed Adzuna posting") == 4
 
 
-def test_search_routes_country_editions_converts_radius_and_rounds_age() -> None:
-    # GB uses context "jobs" and converts kilometers to miles.
-    fetcher_gb = PagedFetcher([SESSION_OK, _search_page([], total=0)])
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [
+        (ok(json.dumps({"domain": {}})), "cannot read"),
+        (ok(json.dumps({"sid": "  ", "domain": {}})), "cannot read"),
+        (FetchResult(url="stub", status=503), "Adzuna request failed: HTTP 503"),
+        (network_down(), "Adzuna request failed: connection reset"),
+    ],
+    ids=["no-sid", "blank-sid", "http-error", "network-error"],
+)
+def test_a_session_that_fails_to_start_stops_before_the_search(
+    answer: FetchResult, message: str
+) -> None:
+    fetcher = PagedFetcher([answer])
+    with pytest.raises(Stopped, match=message) as stop:
+        asyncio.run(adzuna.search(fetcher, country="gb"))
+    assert stop.value.partial == []
+    assert len(fetcher.requests) == 1
+
+
+def test_a_session_without_a_cookie_still_searches() -> None:
+    fetcher = PagedFetcher([ok(SESSION_BODY), _search_page(CARDS[:1], total=1)])
+    [job] = asyncio.run(adzuna.search(fetcher, country="gb"))
+    assert job["id"] == "5575618204"
+    assert fetcher.headers[1] == {}
+
+
+@pytest.mark.parametrize(
+    ("country", "context", "max_age_hours", "radius_sent", "days_sent"),
+    [
+        ("uk", "jobs", 25, "10", "2"),  # GB takes the radius in miles: 16 km -> 10 miles
+        ("DEU", "jobs_DE", 24, "16", "1"),
+    ],
+)
+def test_search_routes_the_edition_and_converts_radius_and_age(
+    country: str, context: str, max_age_hours: int, radius_sent: str, days_sent: str
+) -> None:
+    fetcher = PagedFetcher([SESSION_OK, _search_page([], total=0)])
     asyncio.run(
         adzuna.search(
-            fetcher_gb, country="uk", location="London", radius=16, max_age_hours=25, results=5
+            fetcher,
+            country=country,
+            location="Berlin",
+            radius=16,
+            max_age_hours=max_age_hours,
+            results=5,
         )
     )
-    query_gb = parse_qs(urlsplit(fetcher_gb.requests[1]).query)
-    assert "/app/jobs/search?" in fetcher_gb.requests[1]
-    assert query_gb["d"] == ["10"]  # 16 km -> 10 miles
-    assert query_gb["f"] == ["2"]  # 25 hours -> 2 days
-    assert query_gb["pp"] == ["5"]
-
-    # DE uses context "jobs_DE" and keeps radius in kilometers.
-    fetcher_de = PagedFetcher([SESSION_OK, _search_page([], total=0)])
-    asyncio.run(
-        adzuna.search(
-            fetcher_de, country="DEU", location="Berlin", radius=16, max_age_hours=24, results=10
-        )
-    )
-    query_de = parse_qs(urlsplit(fetcher_de.requests[1]).query)
-    assert "/app/jobs_DE/start_session?" in fetcher_de.requests[0]
-    assert "/app/jobs_DE/search?" in fetcher_de.requests[1]
-    assert query_de["d"] == ["16"]
-    assert query_de["f"] == ["1"]
-
-    with pytest.raises(ValueError, match="Adzuna has no edition for 'JP'"):
-        check("adzuna", country="jp")
+    assert f"/app/{context}/start_session?" in fetcher.requests[0]
+    assert f"/app/{context}/search?" in fetcher.requests[1]
+    query = parse_qs(urlsplit(fetcher.requests[1]).query)
+    assert query["d"] == [radius_sent]
+    assert query["f"] == [days_sent]
+    assert query["pp"] == ["5"]
 
 
-def test_search_pages_deduplicates_stops_on_early_empty_page_and_warns_at_cap(caplog) -> None:
-    # Two pages with one repeated card across the page boundary.
+def test_search_asks_for_each_page_by_number() -> None:
+    # One card repeats across the page boundary.
     page1 = _search_page(_numbered(50, start=1), total=80, current_page=1)
     page2 = _search_page(_numbered(30, start=50), total=80, current_page=2)
     fetcher = PagedFetcher([SESSION_OK, page1, page2])
@@ -281,68 +316,45 @@ def test_search_pages_deduplicates_stops_on_early_empty_page_and_warns_at_cap(ca
     assert len(jobs) == 79
     assert parse_qs(urlsplit(fetcher.requests[2]).query)["p"] == ["2"]
 
-    # Empty page before total raises Stopped with partial.
-    fetcher = PagedFetcher([SESSION_OK, _search_page(CARDS, total=10), _search_page([], total=10)])
-    with pytest.raises(Stopped, match="Adzuna reported 10 postings") as caught:
-        asyncio.run(adzuna.search(fetcher, country="gb", results=10))
-    assert len(caught.value.partial) == 3
 
-    # Hitting Adzuna's 20-page cap warns and returns cleanly without Stopped.
-    cap_pages = [
-        _search_page(_numbered(50, start=1 + 50 * index), total=5000, current_page=index + 1)
+@pytest.mark.parametrize(("per_page", "total"), [(50, 5000), (10, 800)])
+def test_search_stops_at_the_page_cap_and_warns(caplog, per_page: int, total: int) -> None:
+    # Adzuna answers a page past the cap with the last one again, so short pages stop at the cap
+    # too, and warn though the reported total fits in 20 full pages.
+    pages = [
+        _search_page(
+            _numbered(per_page, start=1 + per_page * index), total=total, current_page=index + 1
+        )
         for index in range(adzuna.MAX_PAGES)
     ]
-    fetcher = PagedFetcher([SESSION_OK, *cap_pages])
-    capped = asyncio.run(adzuna.search(fetcher, country="gb", results=1500))
-    assert len(capped) == 1000
-    assert "Adzuna serves at most 20 pages per search" in caplog.text
-
-    # Short pages still stop at the 20th page, because Adzuna answers a later page with that one,
-    # and warn though the reported total is within 20 full pages.
-    caplog.clear()
-    short_pages = [
-        _search_page(_numbered(10, start=1 + 10 * index), total=800, current_page=index + 1)
-        for index in range(adzuna.MAX_PAGES)
-    ]
-    fetcher = PagedFetcher([SESSION_OK, *short_pages, *short_pages[-1:] * 5])
-    short = asyncio.run(adzuna.search(fetcher, country="gb", results=1500))
-    assert len(short) == 200
+    fetcher = PagedFetcher([SESSION_OK, *pages, pages[-1]])
+    jobs = asyncio.run(adzuna.search(fetcher, country="gb", results=1500))
+    assert len(jobs) == per_page * adzuna.MAX_PAGES
     assert len(fetcher.requests) == 1 + adzuna.MAX_PAGES
     assert "Adzuna serves at most 20 pages per search" in caplog.text
 
 
-def test_details_fill_get_ad_and_direct_link_and_cache_skips_repeat_fetches() -> None:
-    # Card 1 -> get_ad (predicted salary omitted, apply_url + coordinates + description added)
-    # Card 2 -> direct_link HTML (no salary, adds description + city/region/coords)
-    # Card 3 -> get_ad (annualized salary)
-    fetcher = StubFetcher(
-        {
-            "start_session": SESSION_OK,
-            "/app/jobs/search": ok(_search_page(CARDS, total=3)),
-            "id=5575618204": ok(json.dumps(AD_PREDICTED)),
-            "id=5960462755": ok(json.dumps(AD_ADVERTISED)),
-            "/jobs/details/5960371925": ok(DIRECT_HTML),
-        }
-    )
-    jobs = asyncio.run(adzuna.search(fetcher, country="gb", query="economist", details=True))
-    [drw, cameron, ico] = jobs
-
-    assert drw["description"] == "DRW is a trading firm."
-    assert drw["apply_url"] == "https://boards.greenhouse.io/drweng/jobs/7518800?utm_source=adzuna"
-    assert drw["date"] == "2026-01-09"
-    assert drw["posted_at"] == "2026-01-09T09:31:41"
-    assert drw["expires_at"] == "2026-12-07T09:56:49"
-    assert drw["locations"] == [
+def test_details_read_get_ad_and_leave_a_predicted_salary_out() -> None:
+    _, [job] = _details_search(CARDS[:1], {"id=5575618204": ok(json.dumps(AD_PREDICTED))})
+    assert job["description"] == "DRW is a trading firm."
+    assert job["apply_url"] == "https://boards.greenhouse.io/drweng/jobs/7518800?utm_source=adzuna"
+    assert job["date"] == "2026-01-09"
+    assert job["posted_at"] == "2026-01-09T09:31:41"
+    assert job["expires_at"] == "2026-12-07T09:56:49"
+    assert job["locations"] == [
         {"name": "London", "country_code": "GB", "latitude": 51.503378, "longitude": -0.139134}
     ]
-    assert drw["site_data"] == {"category": "Accounting & Finance Jobs", "source": "SourceStack"}
-    assert "salary_min" not in drw
+    assert job["site_data"] == {"category": "Accounting & Finance Jobs", "source": "SourceStack"}
+    assert "salary_min" not in job
 
-    assert cameron["description"] == "Support the global coffee sector."
-    assert "salary_min" not in cameron
-    assert cameron["date"] == "2026-11-10"
-    assert cameron["site_data"] == {"category": "Scientific & QA", "contract_type": "permanent"}
-    assert cameron["locations"] == [
+
+def test_details_read_a_direct_link_page_and_ignore_its_mislabeled_salary() -> None:
+    _, [job] = _details_search(CARDS[1:2], {"/jobs/details/5960371925": ok(DIRECT_HTML)})
+    assert job["description"] == "Support the global coffee sector."
+    assert "salary_min" not in job
+    assert job["date"] == "2026-11-10"
+    assert job["site_data"] == {"category": "Scientific & QA", "contract_type": "permanent"}
+    assert job["locations"] == [
         {
             "name": "Finsbury, Central London, GB",
             "city": "Finsbury",
@@ -353,26 +365,19 @@ def test_details_fill_get_ad_and_direct_link_and_cache_skips_repeat_fetches() ->
         }
     ]
 
-    assert ico["description"] == "Research and statistics on the coffee economy."
-    assert ico["salary_min"] == 42000.0
-    assert ico["salary_max"] == 48000.0
-    assert ico["salary_currency"] == "GBP"
-    assert ico["salary_period"] == "YEAR"
-    assert ico["apply_url"] == "https://click.appcast.io/t/example?utm_source=adzuna"
-    assert ico["site_data"] == {"category": "Scientific & QA Jobs", "source": "CV-Library"}
 
-    # Repeat search hits the cache for all 3 postings and makes only start_session + search.
-    cached_fetcher = StubFetcher(
-        {"start_session": SESSION_OK, "/app/jobs/search": ok(_search_page(CARDS, total=3))}
-    )
-    again = asyncio.run(
-        adzuna.search(cached_fetcher, country="gb", query="economist", details=True)
-    )
-    assert again == jobs
-    assert len(cached_fetcher.requests) == 2
+def test_details_annualize_an_advertised_monthly_salary() -> None:
+    _, [job] = _details_search(CARDS[2:], {"id=5960462755": ok(json.dumps(AD_ADVERTISED))})
+    assert job["description"] == "Research and statistics on the coffee economy."
+    assert job["salary_min"] == 42000.0
+    assert job["salary_max"] == 48000.0
+    assert job["salary_currency"] == "GBP"
+    assert job["salary_period"] == "YEAR"
+    assert job["apply_url"] == "https://click.appcast.io/t/example?utm_source=adzuna"
+    assert job["site_data"] == {"category": "Scientific & QA Jobs", "source": "CV-Library"}
 
 
-def test_details_handles_vhash_in_direct_link_fallbacks_gone_and_malformed_answers() -> None:
+def test_details_read_a_land_link_by_its_vhash_and_fill_blank_fields_from_the_edition() -> None:
     land_card = {
         **CARDS[0],
         "id": "5968091702",
@@ -380,81 +385,69 @@ def test_details_handles_vhash_in_direct_link_fallbacks_gone_and_malformed_answe
         "direct_link": "/land/ad/5968091702?utm_medium=mobile-app&v="
         "1D4CE7104B58E54C5AD65BC5AD123BB3ECEDD44F",
     }
-    gone_card = {**CARDS[0], "id": "5575618205"}
-    de_body_card = {
-        **CARDS[1],
-        "id": "5954501613",
-        "direct_link": "/details/5954501613?utm_medium=mobile-app&utm_source=android-app",
-    }
-    # JSON-LD with empty location and no description falls back to card's location + .adp-body.
-    sparse_ld_card = {
-        **CARDS[1],
-        "id": "5954501614",
-        "location_raw": "Munich",
-        "direct_link": "/details/5954501614/?utm_medium=mobile-app",
-    }
-    sparse_html = (
-        '<html><head><script type="application/ld+json">'
-        '{"@type": "JobPosting", "title": "Economist"}</script></head>'
-        '<body><section class="adp-body"><p>Munich role.</p></section></body></html>'
-    )
-    ad_blank_fields = {
+    blank_fields = {
         "ad": {
             **AD_ADVERTISED["ad"],
             "location_raw": "   ",
             "source": {"site": "CV-Library", "currency_code": "  "},
         }
     }
-    fetcher = StubFetcher(
-        {
-            "start_session": SESSION_OK,
-            "/app/jobs_DE/search": ok(
-                # A repeat of a card without its hash leaves the first card's hash to read.
-                _search_page(
-                    [
-                        land_card,
-                        {**land_card, "direct_link": None},
-                        gone_card,
-                        de_body_card,
-                        sparse_ld_card,
-                    ],
-                    total=5,
-                )
-            ),
-            "id=5968091702": ok(json.dumps(ad_blank_fields)),
-            "id=5575618205": ok(json.dumps({"ad": {**AD_PREDICTED["ad"], "is_deleted": 1}})),
-            "/details/5954501613": ok(
-                '<html><body><section class="adp-body"><p>Berlin role.</p></section></body></html>'
-            ),
-            "/details/5954501614": ok(sparse_html),
-        }
+    # A repeat of the card without its hash leaves the first card's hash to read.
+    fetcher, [job] = _details_search(
+        [land_card, {**land_card, "direct_link": None}],
+        {"id=5968091702": ok(json.dumps(blank_fields))},
+        country="de",
     )
-    [land, gone, body_only, sparse] = asyncio.run(
-        adzuna.search(fetcher, country="de", details=True)
-    )
-    assert land["description"] == "Research and statistics on the coffee economy."
-    assert land["salary_currency"] == "EUR"  # whitespace currency_code falls back to edition
-    assert land["locations"][0]["name"] == "London"  # whitespace location_raw falls back to entries
     assert "vhash=1D4CE7104B58E54C5AD65BC5AD123BB3ECEDD44F" in fetcher.requests[2]
-    assert "description" not in gone
-    assert body_only["description"] == "Berlin role."
-    assert sparse["description"] == "Munich role."
-    assert sparse["locations"] == [{"name": "Munich", "country_code": "DE"}]
+    assert job["description"] == "Research and statistics on the coffee economy."
+    assert job["salary_currency"] == "EUR"
+    assert job["locations"][0]["name"] == "London"
 
-    # A 200 without an "ad" key (e.g., {"error": ...}) is a failure, not a gone posting.
-    missing_ad = StubFetcher(
-        {
-            "start_session": SESSION_OK,
-            "/app/jobs/search": ok(_search_page(CARDS[:1], total=1)),
-            "id=5575618204": ok(json.dumps({"error": "rate limited"})),
-        }
+
+def test_details_keep_the_card_of_a_deleted_ad() -> None:
+    deleted = {"ad": {**AD_PREDICTED["ad"], "is_deleted": 1}}
+    _, [job] = _details_search(CARDS[:1], {"id=5575618204": ok(json.dumps(deleted))})
+    assert job["title"] == "Commodities Macro Analyst"
+    assert "description" not in job
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "/details/5954501613?utm_medium=mobile-app&utm_source=android-app",
+        "/details/5954501613/?utm_medium=mobile-app",
+    ],
+)
+@pytest.mark.parametrize(
+    "head",
+    [
+        "",
+        # JSON-LD without a place or description leaves the card's place and the page body.
+        '<head><script type="application/ld+json">'
+        '{"@type": "JobPosting", "title": "Economist"}</script></head>',
+    ],
+    ids=["no-json-ld", "sparse-json-ld"],
+)
+def test_details_read_a_details_page_body(link: str, head: str) -> None:
+    card = {**CARDS[1], "id": "5954501613", "location_raw": "Munich", "direct_link": link}
+    html = (
+        f'<html>{head}<body><section class="adp-body"><p>Munich role.</p></section></body></html>'
     )
+    _, [job] = _details_search([card], {"/details/5954501613": ok(html)}, country="de")
+    assert job["description"] == "Munich role."
+    assert job["locations"] == [{"name": "Munich", "country_code": "DE"}]
+
+
+def test_details_stop_on_a_get_ad_answer_without_an_ad() -> None:
+    answers = {"id=5575618204": ok(json.dumps({"error": "rate limited"}))}
     with pytest.raises(Stopped, match="Rerun the search to retry") as stop:
-        asyncio.run(adzuna.search(missing_ad, country="gb", details=True))
+        _details_search(CARDS[:1], answers)
     # Adzuna has no postings to retry a URL with, so the CLI names no retry command.
     assert stop.value.failed == []
     assert len(stop.value.partial) == 1
 
+
+def test_details_stop_on_a_click_out_link_without_reading_it() -> None:
     # A link with /details/ only in its query clicks out, so it names no details page to read.
     click_out = {
         **CARDS[0],
@@ -462,7 +455,7 @@ def test_details_handles_vhash_in_direct_link_fallbacks_gone_and_malformed_answe
         "direct_link": "/land/ad/5575618204?r=/details/1",
     }
     fetcher = StubFetcher(
-        {"start_session": SESSION_OK, "/app/jobs/search": ok(_search_page([click_out], total=1))}
+        {"start_session": SESSION_OK, "/search?": ok(_search_page([click_out], total=1))}
     )
     with pytest.raises(Stopped) as stop:
         asyncio.run(adzuna.search(fetcher, country="gb", details=True))

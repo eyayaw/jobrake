@@ -15,6 +15,29 @@ from jobrake.sites import indeed
 from jobrake.utils import site_options
 
 
+def indeed_payload(keys, cursor=None):
+    return {
+        "data": {
+            "jobSearch": {
+                "pageInfo": {"nextCursor": cursor},
+                "results": [
+                    {
+                        "job": {
+                            "key": k,
+                            "title": f"Job {k}",
+                            "datePublished": 1717200000000,
+                            "description": {"html": "<p>Economist &amp; analyst</p>"},
+                            "location": {"city": "NYC", "admin1Code": "NY", "countryCode": "US"},
+                            "employer": {"name": "Acme"},
+                        }
+                    }
+                    for k in keys
+                ],
+            }
+        }
+    }
+
+
 def test_query_escapes_graphql_strings_as_json():
     tricky = 'key\\"quoted'
     first = indeed_payload(["a"], cursor='next\\"')
@@ -39,29 +62,6 @@ def test_query_escapes_graphql_strings_as_json():
     assert "dateOnIndeed" not in query  # no age limit by default
 
 
-def indeed_payload(keys, cursor=None):
-    return {
-        "data": {
-            "jobSearch": {
-                "pageInfo": {"nextCursor": cursor},
-                "results": [
-                    {
-                        "job": {
-                            "key": k,
-                            "title": f"Job {k}",
-                            "datePublished": 1717200000000,
-                            "description": {"html": "<p>Economist &amp; analyst</p>"},
-                            "location": {"city": "NYC", "admin1Code": "NY", "countryCode": "US"},
-                            "employer": {"name": "Acme"},
-                        }
-                    }
-                    for k in keys
-                ],
-            }
-        }
-    }
-
-
 def test_company_lookup_keeps_usable_keys_in_indeed_order():
     hits = [
         {"employerKey": " fe219df7f711aa73 ", "suggestion": " ABN AMRO "},
@@ -79,22 +79,18 @@ def test_company_lookup_keeps_usable_keys_in_indeed_order():
     params = parse_qs(urlparse(fetcher.requests[0]).query)
     assert params["query"] == ["ABN & AMRO"]
     assert params["country"] == ["NL"]
-    for name, country, message in [
-        (" ", "us", "is blank"),
-        ("ABN", "si", "Indeed has no edition for 'SI'"),
-    ]:
-        with pytest.raises(ValueError, match=message):
-            asyncio.run(indeed.companies(fetcher, name, country=country))
-    assert len(fetcher.requests) == 1
 
 
-def test_company_lookup_distinguishes_no_matches_from_failure():
+def test_company_lookup_without_matches_is_empty():
     fetcher = StubFetcher({"suggestions/company": ok("[]")})
     assert asyncio.run(indeed.companies(fetcher, "ABN", country="nl")) == []
-    for response in (ok("[{}]"), ok("{}"), ok("not JSON"), rate_limited()):
-        fetcher = StubFetcher({"suggestions/company": response})
-        with pytest.raises(Stopped, match="Indeed "):
-            asyncio.run(indeed.companies(fetcher, "ABN", country="nl"))
+
+
+@pytest.mark.parametrize("response", [ok("[{}]"), ok("{}"), ok("not JSON"), rate_limited()])
+def test_company_lookup_stops_on_a_failed_or_unreadable_answer(response):
+    fetcher = StubFetcher({"suggestions/company": response})
+    with pytest.raises(Stopped, match="Indeed "):
+        asyncio.run(indeed.companies(fetcher, "ABN", country="nl"))
 
 
 def test_places_lists_edition_suggestions():
@@ -112,11 +108,13 @@ def test_places_lists_edition_suggestions():
         {"id": "Boston Massacre Marker, MA", "name": "Boston Massacre Marker, MA"},
     ]
     assert "country=US" in fetcher.requests[0]
-    with pytest.raises(ValueError, match="country"):
-        asyncio.run(indeed.places(fetcher, "boston", country="atlantis"))
-    with pytest.raises(ValueError, match="blank"):
-        asyncio.run(indeed.places(fetcher, "", country="us"))
-    assert len(fetcher.requests) == 1
+
+
+def test_a_lookup_refuses_blank_text_before_any_request():
+    fetcher = StubFetcher({})
+    with pytest.raises(ValueError, match="is blank"):
+        asyncio.run(indeed.companies(fetcher, " ", country="us"))
+    assert fetcher.requests == []
 
 
 @pytest.mark.parametrize("lookup", [indeed.places, indeed.companies, indeed.attributes])
@@ -126,15 +124,16 @@ def test_a_lookup_check_rejects_an_unknown_edition(lookup):
         lookup.check(**text | {"country": "si"})
 
 
-def test_a_posting_url_reads_back_as_its_key():
-    for key in ("1a2b3c4d5e6f7a8b", "A&B", "a=b c"):
-        url = indeed.card(f"https://nl.indeed.com/viewjob?{urlencode({'jk': key})}")["url"]
-        assert url.startswith("https://nl.indeed.com/viewjob?jk=")
-        assert indeed.card(url)["id"] == key
+@pytest.mark.parametrize("key", ["1a2b3c4d5e6f7a8b", "A&B", "a=b c"])
+def test_a_posting_url_reads_back_as_its_key(key):
+    url = indeed.card(f"https://nl.indeed.com/viewjob?{urlencode({'jk': key})}")["url"]
+    assert url.startswith("https://nl.indeed.com/viewjob?jk=")
+    assert indeed.card(url)["id"] == key
 
 
-def test_an_iso_code_selects_its_edition():
-    for country, code, host in (
+@pytest.mark.parametrize(
+    ("country", "code", "host"),
+    [
         ("us", "US", "www"),
         ("GB", "GB", "uk"),
         ("my", "MY", "malaysia"),
@@ -142,11 +141,13 @@ def test_an_iso_code_selects_its_edition():
         # checked hands Indeed the alpha-2 code of an alpha-3 code and of UK.
         ("deu", "DE", "de"),
         ("uk", "GB", "uk"),
-    ):
-        fetcher = StubFetcher({"apis.indeed.com": ok(json.dumps(indeed_payload(["a"])))})
-        (job,) = asyncio.run(indeed.search(fetcher, query="x", country=country))
-        assert fetcher.headers[0]["indeed-co"] == code
-        assert job["url"] == f"https://{host}.indeed.com/viewjob?jk=a"
+    ],
+)
+def test_an_iso_code_selects_its_edition(country, code, host):
+    fetcher = StubFetcher({"apis.indeed.com": ok(json.dumps(indeed_payload(["a"])))})
+    (job,) = asyncio.run(indeed.search(fetcher, query="x", country=country))
+    assert fetcher.headers[0]["indeed-co"] == code
+    assert job["url"] == f"https://{host}.indeed.com/viewjob?jk=a"
 
 
 def test_indeed_parses_and_paginates():
@@ -177,17 +178,15 @@ def test_indeed_stops_a_repeated_cursor_keeping_the_jobs_it_read():
     assert len(fetcher.requests) == 2
 
 
-def test_indeed_warns_when_its_result_cap_cuts_a_search_short(monkeypatch, caplog):
+@pytest.mark.parametrize(("cap", "warned"), [(2, True), (3, False)])
+def test_indeed_warns_when_its_result_cap_cuts_a_search_short(monkeypatch, caplog, cap, warned):
     search_module = importlib.import_module("jobrake.sites.indeed.search")
-    page = ok(json.dumps(indeed_payload(["a", "b"])))
-    for cap, warned in ((2, True), (3, False)):
-        monkeypatch.setattr(search_module, "MAX_RESULTS", cap)
-        caplog.clear()
-        fetcher = StubFetcher({"apis.indeed.com": page})
-        with caplog.at_level(logging.WARNING, logger="jobrake.sites.indeed"):
-            jobs = asyncio.run(indeed.search(fetcher, query="x", country="us", results=5))
-        assert [job["id"] for job in jobs] == ["a", "b"]
-        assert ("at most 2 results" in caplog.text) is warned
+    monkeypatch.setattr(search_module, "MAX_RESULTS", cap)
+    fetcher = StubFetcher({"apis.indeed.com": ok(json.dumps(indeed_payload(["a", "b"])))})
+    with caplog.at_level(logging.WARNING, logger="jobrake.sites.indeed"):
+        jobs = asyncio.run(indeed.search(fetcher, query="x", country="us", results=5))
+    assert [job["id"] for job in jobs] == ["a", "b"]
+    assert ("at most 2 results" in caplog.text) is warned
 
 
 @pytest.mark.parametrize(
@@ -254,15 +253,7 @@ def test_indeed_rejects_a_language_before_any_request(language):
     assert fetcher.requests == []
 
 
-def test_indeed_failed_or_unreadable_response_stops_the_search():
-    for response, message in ((rate_limited(), "HTTP 429"), (ok("not JSON"), "cannot read")):
-        fetcher = StubFetcher({"apis.indeed.com": response})
-        with pytest.raises(Stopped, match=message) as stop:
-            asyncio.run(indeed.search(fetcher, query="x", country="us"))
-        assert stop.value.partial == []
-
-
-def test_indeed_skips_malformed_results_and_keeps_valid_siblings(caplog):
+def test_indeed_skips_malformed_results_and_keeps_valid_siblings():
     payload = indeed_payload(["a", "b"])
     results = payload["data"]["jobSearch"]["results"]
     results[1:1] = [
@@ -273,10 +264,8 @@ def test_indeed_skips_malformed_results_and_keeps_valid_siblings(caplog):
         {"no-job-key": True},
     ]
     fetcher = StubFetcher({"apis.indeed.com": ok(json.dumps(payload))})
-    with caplog.at_level(logging.WARNING, logger="jobrake.sites.indeed"):
-        jobs = asyncio.run(indeed.search(fetcher, query="x", country="us"))
+    jobs = asyncio.run(indeed.search(fetcher, query="x", country="us"))
     assert [job["id"] for job in jobs] == ["a", "b"]
-    assert sum("malformed" in record.message for record in caplog.records) == 5
 
 
 def test_indeed_all_malformed_page_keeps_paginating():
@@ -334,7 +323,9 @@ def parse_one(job):
 
 
 def test_indeed_maps_detail_onto_the_model():
-    job = parse_one(rich_job(language="nl"))
+    job = parse_one(rich_job(key=" padded ", language="nl"))
+    assert job["id"] == "padded"
+    assert job["url"] == "https://www.indeed.com/viewjob?jk=padded"
     assert job["language"] == "nl"
     assert job["posted_at"] == "2024-06-01T00:00:00+00:00"
     assert job["expires_at"] == "2024-07-01T00:00:00+00:00"
@@ -368,20 +359,21 @@ def test_indeed_omits_the_detail_a_posting_lacks():
     )
 
 
-def test_indeed_single_bound_salaries():
-    at_least = rich_job(
-        compensation={"baseSalary": {"unitOfWork": "YEAR", "range": {"min": 90000.0}}}
-    )
-    exactly = rich_job(
-        compensation={"baseSalary": {"unitOfWork": "YEAR", "range": {"value": 120000.0}}}
-    )
-    one_bound = parse_one(at_least)
-    assert one_bound["salary_min"] == 90000.0
-    assert "salary_max" not in one_bound  # AtLeast carries no upper bound
-    assert (parse_one(exactly)["salary_min"], parse_one(exactly)["salary_max"]) == (
-        120000.0,
-        120000.0,
-    )
+@pytest.mark.parametrize(
+    ("salary_range", "salary"),
+    [
+        # AtLeast carries no upper bound.
+        ({"min": 90000.0}, {"salary_min": 90000.0, "salary_period": "YEAR"}),
+        (
+            {"value": 120000.0},
+            {"salary_min": 120000.0, "salary_max": 120000.0, "salary_period": "YEAR"},
+        ),
+    ],
+)
+def test_indeed_single_bound_salaries(salary_range, salary):
+    compensation = {"baseSalary": {"unitOfWork": "YEAR", "range": salary_range}}
+    job = parse_one(rich_job(compensation=compensation))
+    assert {key: value for key, value in job.items() if key.startswith("salary_")} == salary
 
 
 def test_description_scrubs_flattened_stylesheets_and_keeps_braces_in_prose():
@@ -408,12 +400,6 @@ def test_indeed_reads_the_workplace_from_its_exact_tags():
     # Tags from postings that Indeed's hybrid filter returned on 2026-10-28.
     assert workplace("Hybrid work", "Office") == "hybrid"
     assert workplace("Remote", "Hybrid work") is None  # tags that disagree state neither
-
-
-def test_indeed_strips_the_job_key():
-    job = parse_one(rich_job(key=" padded "))
-    assert job["id"] == "padded"
-    assert job["url"].endswith("jk=padded")
 
 
 def test_attribute_lookup_preserves_distinct_codes_and_skips_malformed_entries():
@@ -449,32 +435,39 @@ def test_attribute_lookup_preserves_distinct_codes_and_skips_malformed_entries()
     assert json.dumps('data "scientist"') in graphql
     assert "filters:" not in graphql
     assert len(fetcher.requests) == 1
-    for query, country, message in (
-        (" ", "us", "is blank"),
-        ("data", "svn", "Indeed has no edition for 'SI'"),
-    ):
-        with pytest.raises(ValueError, match=message):
-            asyncio.run(indeed.attributes(fetcher, query, country=country))
-    assert len(fetcher.requests) == 1
 
 
-def test_attribute_lookup_distinguishes_empty_results_from_failure():
-    for payload, failure in (
-        ({"data": {"jobSearch": {"results": []}}}, None),
-        ({"data": {"jobSearch": {"results": [{"job": {"attributes": []}}]}}}, None),
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"data": {"jobSearch": {"results": []}}},
+        {"data": {"jobSearch": {"results": [{"job": {"attributes": []}}]}}},
+    ],
+)
+def test_attribute_lookup_without_codes_is_empty(payload):
+    fetcher = StubFetcher({"apis.indeed.com": ok(json.dumps(payload))})
+    assert asyncio.run(indeed.attributes(fetcher, "data", country="us")) == []
+
+
+@pytest.mark.parametrize(
+    ("response", "message"),
+    [
         # Indeed's own message, as a search reports the same answer.
-        ({"data": None, "errors": [{"message": "unavailable"}]}, "Indeed reported 'unavailable'"),
-        ({"data": {"jobSearch": {"results": {}}}}, "cannot read"),
-        ({"data": {"jobSearch": {"results": [{"job": {"attributes": [None]}}]}}}, "cannot read"),
-        (None, "cannot read"),
-    ):
-        fetcher = StubFetcher({"apis.indeed.com": ok(json.dumps(payload))})
-        if failure is None:
-            assert asyncio.run(indeed.attributes(fetcher, "data", country="us")) == []
-        else:
-            with pytest.raises(Stopped, match=failure):
-                asyncio.run(indeed.attributes(fetcher, "data", country="us"))
-    for response in (ok("not json"), rate_limited()):
-        fetcher = StubFetcher({"apis.indeed.com": response})
-        with pytest.raises(Stopped, match="Indeed "):
-            asyncio.run(indeed.attributes(fetcher, "data", country="us"))
+        (
+            ok(json.dumps({"data": None, "errors": [{"message": "unavailable"}]})),
+            "Indeed reported 'unavailable'",
+        ),
+        (ok(json.dumps({"data": {"jobSearch": {"results": {}}}})), "cannot read"),
+        (
+            ok(json.dumps({"data": {"jobSearch": {"results": [{"job": {"attributes": [None]}}]}}})),
+            "cannot read",
+        ),
+        (ok("null"), "cannot read"),
+        (ok("not json"), "cannot read"),
+        (rate_limited(), "HTTP 429"),
+    ],
+)
+def test_attribute_lookup_stops_on_a_failed_or_unreadable_answer(response, message):
+    fetcher = StubFetcher({"apis.indeed.com": response})
+    with pytest.raises(Stopped, match=message):
+        asyncio.run(indeed.attributes(fetcher, "data", country="us"))

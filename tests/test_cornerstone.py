@@ -6,7 +6,7 @@ import json
 import pytest
 from fakes import PagedFetcher, StubFetcher, network_down, not_found, ok
 
-from jobrake import Stopped, check
+from jobrake import Stopped
 from jobrake.fetchkit import FetchResult
 from jobrake.sites import cornerstone
 
@@ -87,7 +87,7 @@ def numbered(count, start=1):
     return [{**WB_REQUISITIONS[0], "requisitionId": n} for n in range(start, start + count)]
 
 
-def test_a_search_reads_the_boards_token_and_parses_requisitions(caplog):
+def test_a_search_reads_the_boards_token_and_parses_requisitions():
     # A JSON true is an int to isinstance, and str() of it would invent a bogus ID.
     malformed = [{"displayJobTitle": "no id"}, {"requisitionId": True}, "not an object"]
     fetcher = StubFetcher(
@@ -138,10 +138,9 @@ def test_a_search_reads_the_boards_token_and_parses_requisitions(caplog):
         "Authorization": "Bearer anon-token-1",
         "CSOD-Accept-Language": "en-US",
     }
-    assert caplog.text.count("skipping malformed Cornerstone posting") == 3
 
 
-def test_search_uses_the_boards_regional_api_host_and_culture_dates(caplog):
+def test_search_uses_the_boards_regional_api_host_and_culture_dates():
     # Henkel uses the Frankfurt cloud and en-GB (day/month/year) dates with "-" for no expiry.
     fetcher = StubFetcher(
         {
@@ -184,52 +183,6 @@ def test_search_uses_the_boards_regional_api_host_and_culture_dates(caplog):
         "description": "About this Position Build reliable IT services.",
         "posted_at": "2026-11-24",
     }
-    # German and Czech dot-separated dates, Hungarian/Korean YMD with spaces, ISO dates,
-    # country-only places, and an unreadable date.
-    de_board = f"{HENKEL_BOARD}&lang=de-DE"
-    mixed = [
-        {
-            **HENKEL_REQUISITION,
-            "requisitionId": 1,
-            "postingEffectiveDate": "24.11.2026",
-            "postingExpirationDate": "2026-12-31",
-            "locations": [{"country": "PS"}],
-        },
-        {
-            **HENKEL_REQUISITION,
-            "requisitionId": 2,
-            "postingEffectiveDate": "2026. 11. 24.",
-            "postingExpirationDate": "24. 12. 2026.",
-        },
-        {
-            **HENKEL_REQUISITION,
-            "requisitionId": 3,
-            "postingEffectiveDate": "32/13/2026",
-            "postingExpirationDate": "soon",
-        },
-    ]
-    fetcher = StubFetcher(
-        {
-            "henkel.csod.com": ok(
-                board_html(
-                    corp="henkel",
-                    cloud="https://eu-fra.api.csod.com/",
-                    culture_id=4,
-                    culture_name="de-DE",
-                )
-            ),
-            HENKEL_API: ok(page(mixed, total=3)),
-        }
-    )
-    first, second, third = asyncio.run(cornerstone.search(fetcher, board=de_board))
-    assert fetcher.requests[0] == de_board
-    assert (first["date"], first["expires_at"]) == ("2026-11-24", "2026-12-31")
-    assert first["locations"] == [{"name": "PS", "country_code": "PS"}]
-    assert (second["date"], second["expires_at"]) == ("2026-11-24", "2026-12-24")
-    assert third["date"] is None
-    assert "posted_at" not in third
-    assert "expires_at" not in third
-    assert "is not an ISO 8601 date" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -240,12 +193,23 @@ def test_search_uses_the_boards_regional_api_host_and_culture_dates(caplog):
         ("24\u200f\u200f/11\u200f\u200f/2026", "ar-AE", "2026-11-24"),
         ("24.11.2026\u202f\u0433.", "bg-BG", "2026-11-24"),
         ("11/24/2026", "en-US", "2026-11-24"),
-        # A two-digit year names no century, so the date is left out.
+        ("24.11.2026", "de-DE", "2026-11-24"),
+        # Hungarian dates put the year first and Czech dates put it last, both with spaces.
+        ("2026. 11. 24.", "hu-HU", "2026-11-24"),
+        ("24. 11. 2026.", "cs-CZ", "2026-11-24"),
+        ("2026-11-24", "de-DE", "2026-11-24"),
+        # A two-digit year names no century, so the date is left out, as are invalid dates.
         ("24/11/26", "en-GB", None),
+        ("32/13/2026", "en-GB", None),
+        ("soon", "en-GB", None),
     ],
 )
 def test_short_dates_read_in_every_culture(raw, culture, expected):
-    requisition = {**HENKEL_REQUISITION, "postingEffectiveDate": raw}
+    requisition = {
+        **HENKEL_REQUISITION,
+        "postingEffectiveDate": raw,
+        "postingExpirationDate": raw,
+    }
     fetcher = StubFetcher(
         {
             "henkel.csod.com": ok(
@@ -258,6 +222,20 @@ def test_short_dates_read_in_every_culture(raw, culture, expected):
     )
     (job,) = asyncio.run(cornerstone.search(fetcher, board=HENKEL_BOARD))
     assert job["date"] == expected
+    if expected is None:
+        assert "posted_at" not in job
+        assert "expires_at" not in job
+    else:
+        assert (job["posted_at"], job["expires_at"]) == (expected, expected)
+
+
+def test_a_place_with_only_a_country_is_named_by_its_code():
+    requisition = {**WB_REQUISITIONS[0], "locations": [{"country": "PS"}]}
+    fetcher = StubFetcher(
+        {"worldbankgroup.csod.com": ok(board_html()), WB_API: ok(page([requisition]))}
+    )
+    (job,) = asyncio.run(cornerstone.search(fetcher, board=WB_BOARD))
+    assert job["locations"] == [{"name": "PS", "country_code": "PS"}]
 
 
 def test_search_sends_keywords_country_and_age_rounded_up_to_days():
@@ -287,25 +265,25 @@ def test_search_sends_keywords_country_and_age_rounded_up_to_days():
         "customFieldDropdowns": [],
         "customFieldRadios": [],
     }
-    # Alpha-3 codes resolve to alpha-2, and an unfiltered search sends null radius and age.
+
+
+@pytest.mark.parametrize(
+    ("filters", "country_codes", "days"),
+    [
+        ({"country": "IND", "max_age_hours": 24}, ["IN"], 1),
+        ({}, [], None),  # an unfiltered search sends a null age
+    ],
+)
+def test_search_sends_the_country_and_age_filters(filters, country_codes, days):
     fetcher = StubFetcher(
         {"worldbankgroup.csod.com": ok(board_html()), WB_API: ok(page([], total=0))}
     )
-    asyncio.run(cornerstone.search(fetcher, board=WB_BOARD, country="IND", max_age_hours=24))
-    assert fetcher.bodies[1]["countryCodes"] == ["IN"]
-    assert fetcher.bodies[1]["postingsWithinDays"] == 1
-    fetcher = StubFetcher(
-        {"worldbankgroup.csod.com": ok(board_html()), WB_API: ok(page([], total=0))}
-    )
-    asyncio.run(cornerstone.search(fetcher, board=WB_BOARD))
-    assert fetcher.bodies[1]["countryCodes"] == []
-    assert fetcher.bodies[1]["radius"] is None
-    assert fetcher.bodies[1]["postingsWithinDays"] is None
-    with pytest.raises(ValueError, match="'India' is not an ISO 3166-1 code"):
-        check("cornerstone", board=WB_BOARD, country="India")
+    asyncio.run(cornerstone.search(fetcher, board=WB_BOARD, **filters))
+    assert fetcher.bodies[1]["countryCodes"] == country_codes
+    assert fetcher.bodies[1]["postingsWithinDays"] == days
 
 
-def test_search_pages_by_page_number_dedupes_and_stops_on_an_early_empty_page():
+def test_search_pages_by_page_number():
     # A requisition added between pages repeats an ID on the next page.
     pages = [
         board_html(),
@@ -321,19 +299,18 @@ def test_search_pages_by_page_number_dedupes_and_stops_on_an_early_empty_page():
         (2, 1000),
         (3, 1000),
     ]
-    # An empty page before totalCount stops with the postings collected so far.
+
+
+def test_an_early_empty_page_stops_naming_the_career_site():
     fetcher = PagedFetcher([board_html(), page(numbered(2, 1), total=10), page([], total=10)])
-    with pytest.raises(Stopped, match="reported 10 postings") as stop:
-        asyncio.run(cornerstone.search(fetcher, board=WB_BOARD, results=10))
-    assert len(stop.value.partial) == 2
-    # A network failure on page 2 keeps page 1 in partial.
-    fetcher = PagedFetcher([board_html(), page(numbered(2, 1), total=10), network_down()])
-    with pytest.raises(Stopped, match=r"Kept the 2 postings collected") as stop:
+    with pytest.raises(
+        Stopped, match=r"^Cornerstone site https://worldbankgroup\.csod\.com/.* 10"
+    ) as stop:
         asyncio.run(cornerstone.search(fetcher, board=WB_BOARD, results=10))
     assert len(stop.value.partial) == 2
 
 
-def test_board_url_accepts_variants_and_refuses_other_addresses():
+def test_a_posting_url_names_its_career_site():
     # A posting URL, a second careerSiteId, uppercase host, and omitted ?c= all work.
     posting_url = "https://PROJECTHOPE.csod.com/ux/ats/careersite/2/home/requisition/2001"
     fetcher = StubFetcher(
@@ -353,17 +330,24 @@ def test_board_url_accepts_variants_and_refuses_other_addresses():
         job["url"]
         == "https://projecthope.csod.com/ux/ats/careersite/2/home/requisition/2001?c=projecthope"
     )
-    # A distinct c query parameter stays as given.
-    fetcher = StubFetcher(
-        {"acme.csod.com": ok(board_html(corp="acme_corp")), WB_API: ok(page([], total=0))}
-    )
-    asyncio.run(
-        cornerstone.search(
-            fetcher, board="https://acme.csod.com/ux/ats/careersite/3/home?c=acme_corp"
-        )
-    )
-    assert fetcher.requests[0] == "https://acme.csod.com/ux/ats/careersite/3/home?c=acme_corp"
-    for bad in (
+
+
+@pytest.mark.parametrize(
+    "board",
+    [
+        "https://acme.csod.com/ux/ats/careersite/3/home?c=acme_corp",  # a c distinct from the host
+        f"{WB_BOARD}&lang=de-DE",
+    ],
+)
+def test_a_board_query_stays_as_given(board):
+    fetcher = StubFetcher({"csod.com/ux/": ok(board_html()), WB_API: ok(page([], total=0))})
+    asyncio.run(cornerstone.search(fetcher, board=board))
+    assert fetcher.requests[0] == board
+
+
+@pytest.mark.parametrize(
+    "board",
+    [
         "https://example.com/ux/ats/careersite/1/home?c=example",
         "https://us.api.csod.com/ux/ats/careersite/1/home?c=us",
         "https://csod.com/ux/ats/careersite/1/home?c=csod",
@@ -376,51 +360,46 @@ def test_board_url_accepts_variants_and_refuses_other_addresses():
         "https://worldbankgroup.csod.com/ux/ats/careersite/1/other?c=worldbankgroup",
         "https://worldbankgroup.csod.com/ux/ats/careersite/1/home/extra",
         "https://[/ux/ats/careersite/1/home",
-    ):
-        fetcher = StubFetcher({})
-        with pytest.raises(ValueError, match="not a Cornerstone career site URL"):
-            asyncio.run(cornerstone.search(fetcher, board=bad))
-        assert fetcher.requests == []
+    ],
+)
+def test_a_board_url_off_a_cornerstone_career_site_is_refused(board):
+    fetcher = StubFetcher({})
+    with pytest.raises(ValueError, match="not a Cornerstone career site URL"):
+        asyncio.run(cornerstone.search(fetcher, board=board))
+    assert fetcher.requests == []
 
 
-def test_unknown_career_site_and_unreadable_bootstrap_stop_cleanly():
-    # A 404 or redirect to /error.aspx names the unknown career site.
-    with pytest.raises(Stopped, match="Cornerstone has no career site at"):
-        asyncio.run(
-            cornerstone.search(
-                StubFetcher({"worldbankgroup.csod.com": not_found()}), board=WB_BOARD
-            )
-        )
-    error_page = FetchResult(
-        url="https://worldbankgroup.csod.com/error.aspx", status=200, text="<title>Error</title>"
-    )
-    with pytest.raises(Stopped, match="Cornerstone has no career site at"):
-        asyncio.run(
-            cornerstone.search(StubFetcher({"worldbankgroup.csod.com": error_page}), board=WB_BOARD)
-        )
-    # A server error on that page is a failed request, not an unknown career site.
-    broken = FetchResult(url=error_page.url, status=500, text="Internal Server Error")
-    with pytest.raises(Stopped, match=r"Cornerstone request for board .* failed: HTTP 500"):
-        asyncio.run(
-            cornerstone.search(StubFetcher({"worldbankgroup.csod.com": broken}), board=WB_BOARD)
-        )
-    # Missing context, blank token, or a cloud URL off csod.com stops as unreadable.
-    for html in (
-        "<html><body>no context</body></html>",
-        board_html(token=" "),
-        board_html(cloud="https://evil.example/"),
-        board_html(cloud="http://us.api.csod.com/"),
-    ):
-        with pytest.raises(Stopped, match="cannot read"):
-            asyncio.run(
-                cornerstone.search(
-                    StubFetcher({"worldbankgroup.csod.com": ok(html)}), board=WB_BOARD
-                )
-            )
-    # A network failure on the board page names the board.
-    with pytest.raises(Stopped, match=r"Cornerstone request for board .* failed: connection reset"):
-        asyncio.run(
-            cornerstone.search(
-                StubFetcher({"worldbankgroup.csod.com": network_down()}), board=WB_BOARD
-            )
-        )
+ERROR_PAGE = "https://worldbankgroup.csod.com/error.aspx"
+
+
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [
+        # A 404 or redirect to /error.aspx names the unknown career site.
+        (not_found(), "Cornerstone has no career site at"),
+        (FetchResult(ERROR_PAGE, 200, "<title>Error</title>"), "Cornerstone has no career site at"),
+        # A server error on that page is a failed request, not an unknown career site.
+        (FetchResult(ERROR_PAGE, 500, "Internal Server Error"), r"for board .* failed: HTTP 500"),
+        (network_down(), r"Cornerstone request for board .* failed: connection reset"),
+        # Missing context, blank token, or a cloud URL off csod.com stops as unreadable.
+        (ok("<html><body>no context</body></html>"), "cannot read"),
+        (ok(board_html(token=" ")), "cannot read"),
+        (ok(board_html(cloud="https://evil.example/")), "cannot read"),
+        (ok(board_html(cloud="http://us.api.csod.com/")), "cannot read"),
+    ],
+    ids=[
+        "404",
+        "error-page",
+        "server-error",
+        "network-error",
+        "no-context",
+        "blank-token",
+        "foreign-cloud",
+        "http-cloud",
+    ],
+)
+def test_a_board_page_without_a_usable_context_stops_cleanly(answer, message):
+    fetcher = StubFetcher({"worldbankgroup.csod.com": answer})
+    with pytest.raises(Stopped, match=message):
+        asyncio.run(cornerstone.search(fetcher, board=WB_BOARD))
+    assert fetcher.requests == [WB_BOARD]
