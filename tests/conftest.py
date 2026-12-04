@@ -1,4 +1,6 @@
-"""Fixtures for an isolated cache, a fresh fabric pool, a ReliefWeb appname, and a fake site."""
+"""Shared pytest fixtures for test isolation, LinkedIn pacing, and a fake site."""
+
+import itertools
 
 import fakesite
 import pytest
@@ -34,6 +36,13 @@ def clear_cache(isolated_cache):
 def fresh_fabrics(monkeypatch):
     """Start every test with a new fabric pool, as a new process does."""
     monkeypatch.setattr(client, "POOL", client.Fabrics())
+
+
+@pytest.fixture
+def unlimited(monkeypatch):
+    """Expire every fabric's window, so no request waits, and retry a 429 at once."""
+    monkeypatch.setattr(client, "monotonic", itertools.count(0.0, client.WINDOW).__next__)
+    monkeypatch.setattr(client, "RETRY_DELAY", 0)
 
 
 @pytest.fixture(autouse=True)

@@ -25,9 +25,7 @@ class StubFetcher:
         self.requests.append(url)
         self.headers.append(headers or {})
         self.bodies.append(json)
-        # A subclass that records the flag itself before delegating keeps its own entry.
-        if len(self.followed) < len(self.requests):
-            self.followed.append(follow_redirects)
+        self.followed.append(follow_redirects)
         result = self.respond(url)
         landed = url if result.url == "stub" else result.url
         # A copy, so a test that edits one answer leaves the canned result intact.
