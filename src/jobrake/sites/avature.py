@@ -209,7 +209,8 @@ def _parse_posting(page: "BeautifulSoup") -> dict[str, Any]:
     gives the date, the employment type, and the place.
 
     Raises:
-        TypeError: The page is not a portal's posting page, or holds no description.
+        TypeError: The page is not a portal's posting page.
+        Stopped: The page has no description.
     """
     kind = page.select_one('meta[name="avature.portal.page"]')
     if kind is None or kind.get("content") not in _POSTING_PAGES:
@@ -224,7 +225,13 @@ def _parse_posting(page: "BeautifulSoup") -> dict[str, Any]:
     posting = next(iter(json_ld(page, {"JobPosting"})), {})
     description = _description(page) or html_text(as_str(posting.get("description")) or "")
     if not description:
-        raise TypeError("the posting page holds no description")
+        # Bloomberg's portal answered a posting its search no longer listed with the page's
+        # frame: the title and the apply button, without a detail section (measured 2026-12-07 on
+        # one posting). A renamed section would look the same, so the read fails either way.
+        raise Stopped(
+            "its page has no description, which can happen when the posting has closed. "
+            "Open the URL in a browser to check"
+        )
     address = as_dict(as_dict(posting.get("jobLocation")).get("address"))
     organization = as_dict(posting.get("hiringOrganization"))
     return {
