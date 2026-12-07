@@ -206,6 +206,14 @@ def _check(options: dict[str, Option], given: dict[str, object]) -> None:
         minimum = _MINIMUMS.get(name)
         if minimum is not None and isinstance(value, int) and value < minimum:
             raise ValueError(f"{name} ({value}) must be at least {minimum}")
+        if name == "max_age_hours" and isinstance(value, int):
+            try:
+                cutoff(value)
+            except OverflowError:
+                raise ValueError(
+                    f"{name} ({value}) reaches back before the year 1. Pass fewer hours, or "
+                    "leave it out for postings of any age"
+                ) from None
         # Required strings and list entries must identify something to look up.
         required = option.default is inspect.Parameter.empty
         if required and isinstance(value, str) and not value.strip():
@@ -252,8 +260,9 @@ class Checked[**P, R]:
         Raises:
             TypeError: An option is unknown, missing, or of the wrong type.
             ValueError: ``results``, ``radius``, or ``max_age_hours`` is below its minimum,
-                a required string or a list entry is blank, ``board`` is ``.`` or ``..``,
-                ``country`` is not an ISO 3166-1 code, or the site's rules refuse a value.
+                ``max_age_hours`` reaches back before the year 1, a required string or a list
+                entry is blank, ``board`` is ``.`` or ``..``, ``country`` is not an ISO 3166-1
+                code, or the site's rules refuse a value.
         """
         self._verify(None, **options)
 

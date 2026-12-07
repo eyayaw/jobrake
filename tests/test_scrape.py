@@ -88,6 +88,8 @@ def test_a_site_function_the_cli_cannot_build_fails_when_decorated(function, mat
         ("linkedin", {"location": "Seattle", "results": 0}, ValueError, r"results \(0\) must be"),
         ("indeed", {"country": "us", "radius": -1}, ValueError, "radius"),
         ("indeed", {"country": "us", "max_age_hours": 0}, ValueError, "max_age_hours"),
+        # A cutoff that many hours back would fall before the first date Python can hold.
+        ("aea", {"max_age_hours": 10**9}, ValueError, "before the year 1"),
         ("smartrecruiters", {"board": ".."}, ValueError, "is not a board"),
         (
             "indeed",
