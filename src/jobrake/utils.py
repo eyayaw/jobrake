@@ -252,8 +252,8 @@ class Checked[**P, R]:
         Raises:
             TypeError: An option is unknown, missing, or of the wrong type.
             ValueError: ``results``, ``radius``, or ``max_age_hours`` is below its minimum,
-                a required string or a list entry is blank, ``country`` is not an ISO 3166-1 code,
-                or the site's rules refuse a value.
+                a required string or a list entry is blank, ``board`` is ``.`` or ``..``,
+                ``country`` is not an ISO 3166-1 code, or the site's rules refuse a value.
         """
         self._verify(None, **options)
 
@@ -281,6 +281,13 @@ class Checked[**P, R]:
             bound.arguments["country"] = values["country"] = code
         if self._validator is not None:
             self._validator(**values)
+        # A board token becomes a path segment of the request, where a dot-segment resolves away.
+        # A site that takes a URL or a subdomain has refused one above, in its own words.
+        board = values.get("board")
+        if isinstance(board, str) and board.strip() in {".", ".."}:
+            raise ValueError(
+                f"board {board!r} is not a board. Pass the {self._options['board'].help}"
+            )
         return bound
 
 

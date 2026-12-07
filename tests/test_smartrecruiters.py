@@ -354,6 +354,7 @@ def test_card_reads_a_posting_url_with_a_slug_or_an_upper_case_host(reference):
         "https://jobs.smartrecruiters.com/BoschGroup/product-expert",  # no posting ID
         "https://jobs.smartrecruiters.com:8443/BoschGroup/744000158197889",
         "https://user@jobs.smartrecruiters.com/BoschGroup/744000158197889",
+        "https://jobs.smartrecruiters.com/../744000158197889",  # a client resolves the segment away
     ],
 )
 def test_postings_reject_a_reference_that_is_not_a_smartrecruiters_posting(reference):

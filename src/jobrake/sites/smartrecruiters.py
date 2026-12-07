@@ -11,7 +11,16 @@ from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, employment_type, make_job
 from jobrake.sites.postings import fill_details, postings_of, readable_url
 from jobrake.sites.responses import collect, json_page, offset_pages, read_json
-from jobrake.utils import as_dict, as_str, checked, cutoff, finite, html_text, split_url
+from jobrake.utils import (
+    as_dict,
+    as_str,
+    checked,
+    cutoff,
+    finite,
+    has_dot_segment,
+    html_text,
+    split_url,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -197,7 +206,7 @@ def card(reference: str) -> JobDict:
     hosted = (
         parts.scheme in ("http", "https") and parts.netloc.lower() == "jobs.smartrecruiters.com"
     )
-    match = _POSTING_PATH.fullmatch(parts.path)
+    match = None if has_dot_segment(parts.path) else _POSTING_PATH.fullmatch(parts.path)
     if not (hosted and match and match[1].strip()):
         raise ValueError(
             f"{reference!r} is not a SmartRecruiters posting URL. Pass a record's url, such "
