@@ -77,6 +77,7 @@ _POSTING_TYPES = {"JobPosting", "EducationalOccupationalProgram"}
 _JOB_PATH = re.compile(r"/job/(?:[^/]*-)?([0-9]+)/?")
 _DAY = re.compile(r"^\d\d-\d\d-\d{4}$")  # a card's posted day, such as 16-11-2026
 _HOSTS = {"inomics.com", "www.inomics.com"}
+_TOP_JOBS_PATH = "/top/jobs"
 # INOMICS answers an unknown value with no results, so a search refuses one before its request.
 # JEL_FIELDS maps each letter to the site's slug, so its keys alone are the spellings to match.
 _codes = functools.partial(menu_codes, "INOMICS")
@@ -95,6 +96,10 @@ def _cards(commands: list[dict[str, Any]]) -> tuple[list["Tag"], int]:
         TypeError: The answer lacks the count.
         KeyError: A command lacks its data.
     """
+    # A search that matches nothing answers with no commands at all (measured 2026-12-07 on a
+    # nonsense keyword and on textsearch=labor with country=DE).
+    if commands == []:
+        return [], 0
     count = next((c["data"] for c in commands if c.get("selector") == "#filter-count-number"), None)
     total = parse_html(count or "").get_text(strip=True)
     if not total.isdigit():
@@ -217,10 +222,12 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     """
     Fetch the posting page at a URL and read it, or None when INOMICS reports the posting gone.
 
-    An unknown ID answers 404 and a removed posting 410.
+    An unknown ID answers 404 and a removed posting 410. A posting INOMICS no longer lists can
+    redirect to its page of top jobs instead.
     """
     result = await fetcher.fetch(url)
-    if result.status in (404, 410):
+    # The redirect to the top jobs was measured 2026-12-07 on one posting.
+    if result.status in (404, 410) or split_url(result.url).path == _TOP_JOBS_PATH:
         return None
     return read_html(result, _parse_page, site="inomics")
 

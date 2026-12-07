@@ -10,6 +10,8 @@
 - `workday`: `postings` accepts the `/details/` address a browser shows after you open a posting
   from the site's list, and an address with the wrong tenant or data center now reports that
   Workday has no career site there instead of failing with HTTP 422.
+- `inomics`: a search with no matches returns an empty result instead of failing as an unreadable
+  response, and a removed posting that redirects to the top jobs page is reported as gone.
 - Option checks: a `.` or `..` board, and a LinkedIn, SmartRecruiters, or Workday URL with such a
   path segment, are refused before any request. A `max_age_hours` too large to convert to a date
   is reported as a bad argument instead of a traceback.
