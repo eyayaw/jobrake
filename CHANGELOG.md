@@ -17,6 +17,8 @@
   `--location` are stripped.
 - `linkedin`: a search stops with an error when the first results page cannot be read, instead of
   paging to the result cap and returning nothing.
+- `indeed`: a braced list in a description, such as `{Python: 3+ years; SQL: 2+ years}`, is no
+  longer removed as a stylesheet rule.
 - Option checks: a `.` or `..` board, and a LinkedIn, SmartRecruiters, or Workday URL with such a
   path segment, are refused before any request. A `max_age_hours` too large to convert to a date
   is reported as a bad argument instead of a traceback.
