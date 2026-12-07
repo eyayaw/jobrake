@@ -15,6 +15,8 @@
 - `avature`: a posting page without a description is reported as possibly closed, not as an API change.
 - `stepstone`: `company_url` is a full URL instead of a path, and spaces around `--query` and
   `--location` are stripped.
+- `linkedin`: a search stops with an error when the first results page cannot be read, instead of
+  paging to the result cap and returning nothing.
 - Option checks: a `.` or `..` board, and a LinkedIn, SmartRecruiters, or Workday URL with such a
   path segment, are refused before any request. A `max_age_hours` too large to convert to a date
   is reported as a bad argument instead of a traceback.

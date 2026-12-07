@@ -63,8 +63,8 @@ async def _pages(
     Yield each page's cards until an empty page, or until ``MAX_START``, which warns.
 
     Raises:
-        Stopped: A page request failed after its retries, or its answer was not the search
-            endpoint's HTTP 200.
+        Stopped: A page request failed after its retries, its answer was not the search
+            endpoint's HTTP 200, or none of the first page's cards could be read.
     """
     start = 0
     while start < MAX_START:
@@ -94,6 +94,13 @@ async def _pages(
             )
         if not raw:
             return
+        if not cards and start == 0:
+            # A card here and there names no posting and is skipped, but a first page without one
+            # readable card is a page this parser no longer fits.
+            raise Stopped(
+                f"LinkedIn sent a results page this version cannot read (none of its {raw} "
+                "results links to a posting), likely a change to its markup"
+            )
         yield cards, MAX_START
         # Offsets can overlap, and some cards cannot be parsed. Only a page without cards marks the
         # end. Advance by the server's own card count.

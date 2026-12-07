@@ -78,6 +78,15 @@ def test_pagination_advances_by_every_served_card_until_an_empty_page(caplog):
     assert progress == [(2, 10), (2, 10), (3, 10)]
 
 
+def test_a_first_page_without_one_readable_card_stops_the_search():
+    # As after a change to the card's markup: the cards arrive, and none links a posting.
+    unparsable = '<div class="base-search-card"><span>no link</span></div>'
+    fetcher = PagedFetcher([unparsable * 10])
+    with pytest.raises(Stopped, match="none of its 10 results links to a posting"):
+        asyncio.run(linkedin.search(fetcher, query="x", location="Seattle", results=30))
+    assert len(fetcher.requests) == 1
+
+
 def test_a_failed_page_stops_the_search_keeping_the_earlier_pages():
     refusals = [rate_limited() for _ in range(1 + client.RETRIES)]
     fetcher = PagedFetcher([ok(linkedin_card("111") + linkedin_card("222")), *refusals])
