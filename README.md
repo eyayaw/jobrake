@@ -80,20 +80,23 @@ Every key is in the [reference](https://github.com/eyayaw/jobrake/blob/main/docs
 
 ## Installation
 
-jobrake is not on PyPI, so install it from GitHub with [`uv`](https://github.com/astral-sh/uv):
+Install from [PyPI](https://pypi.org/project/jobrake/) with [`uv`](https://github.com/astral-sh/uv)
+or `pip`:
 
 ```sh
 # Try it without installing
-uvx --from git+https://github.com/eyayaw/jobrake jobrake -h
+uvx jobrake -h
 # Install as a CLI tool
-uv tool install git+https://github.com/eyayaw/jobrake
+uv tool install jobrake
 # Add it to a project as a library
-uv add git+https://github.com/eyayaw/jobrake
+uv add jobrake  # or: pip install jobrake
 ```
 
-Releases before 1.0 can break the API, so please pin a tag in a project:
-`uv add git+https://github.com/eyayaw/jobrake --tag <tag>`.
-The [changelog](https://github.com/eyayaw/jobrake/blob/main/CHANGELOG.md) marks each breaking change.
+To install unreleased changes from `main`, use `git+https://github.com/eyayaw/jobrake` instead (for
+example, `uv tool install git+https://github.com/eyayaw/jobrake`). Releases before 1.0 can break the
+API, so please pin a version in a project (`uv add "jobrake==<version>"`).
+
+The [changelog](https://github.com/eyayaw/jobrake/blob/main/CHANGELOG.md) records breaking changes.
 
 ## Usage
 
