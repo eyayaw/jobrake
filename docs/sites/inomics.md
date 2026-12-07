@@ -70,10 +70,10 @@ provided; see the [reference](../reference.md#fields-by-site) for the full field
   `--details` can shift `date` earlier.
 - `company` uses the first listed employer in search results (a few listings show none or multiple);
   with `--details`, it uses the hiring organization from the posting page.
-- Search results give `locations` as a plain label like `Saarbrücken, Germany` (or just a country).
-  With `--details`, the posting page's structured location replaces it when present: if a page omits
-  the city, the city is dropped; if it omits the country code, the label uses city and region
-  (e.g., `Umeå, Västerbotten` replacing `Umeå, Sweden`).
+- Search results give `locations` as a label like `Saarbrücken, Germany` with its `city`, or as
+  just a country. With `--details`, the posting page's structured location replaces it when
+  present: if a page omits the city, the city is dropped; if it omits the country code, the label
+  uses city and region (e.g., `Umeå, Västerbotten` replacing `Umeå, Sweden`).
 - `expires_at` is the application deadline when listed.
 - `site_data.types` lists the INOMICS posting types (such as `Assistant Professor / Lecturer Job`
   or `PhD Program`).
