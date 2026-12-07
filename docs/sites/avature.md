@@ -7,7 +7,7 @@ posting pages. We tested it against pages from those five portals and Avature's 
 ```sh
 jobrake avature search -b https://bloomberg.avature.net/careers -q analyst
 jobrake avature search -b https://ecb.avature.net/careers -d -o ecb.jsonl
-jobrake avature postings https://bloomberg.avature.net/careers/JobDetail/Product-Analyst-Data-Quality-Analytics/46293
+jobrake avature postings https://bloomberg.avature.net/careers/JobDetail/Senior-Quant-Analyst-Trading-Decision-Tools/46409
 ```
 
 ```python
@@ -50,7 +50,7 @@ A search returns each posting's title and, on some portals, its location. Pass
 [Fields by site](../reference.md#fields-by-site) for the summary. Each employer designs its own
 search results and posting pages, so what else you get depends on the portal.
 
-- `id` combines the tenant and the posting's number, like `bloomberg:46293`.
+- `id` combines the tenant and the posting's number, like `bloomberg:46409`.
 - `url` is on the tenant's `avature.net` host. Where the employer has a domain of its own, the
   link redirects to the posting there.
 - `locations` is the location as the search result writes it, such as

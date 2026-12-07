@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 EXAMPLE_BOARD = "https://bloomberg.avature.net/careers"
-EXAMPLE_POSTING = f"{EXAMPLE_BOARD}/JobDetail/Product-Analyst-Data-Quality-Analytics/46293"
+EXAMPLE_POSTING = f"{EXAMPLE_BOARD}/JobDetail/Senior-Quant-Analyst-Trading-Decision-Tools/46409"
 
 # A portal lives at https://<tenant>.avature.net/<portal>, with a locale before the portal's name
 # on some tenants, as in /en_US/careers (measured 2026-11-23 on six portals). An employer's own
@@ -313,7 +313,7 @@ def card(reference: str) -> JobDict:
     """
     Read an Avature posting URL as the card it names, for ``postings`` and ``identify``.
 
-    The ID joins the tenant and the posting's number, as in ``bloomberg:46293``, because a number
+    The ID joins the tenant and the posting's number, as in ``bloomberg:46409``, because a number
     is unique only within a tenant. The URL keeps its form and drops any other query.
 
     Raises:

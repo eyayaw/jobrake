@@ -43,7 +43,7 @@ def _validate(*, board: str, **_: object) -> None:
     if _BOARD.fullmatch(board.strip()) is None:
         raise ValueError(
             f"board {board!r} is not a Personio subdomain. Pass the name before .jobs.personio.de "
-            "in the employer's career site URL, such as tado"
+            "in the employer's career site URL, such as 1komma5grad"
         )
 
 
@@ -132,17 +132,17 @@ async def _feed(fetcher: Fetcher, board: str, language: str | None = None) -> li
 async def search(
     fetcher: Fetcher,
     *,
-    board: Annotated[str, "subdomain of the employer's career site, e.g., tado"],
+    board: Annotated[str, "subdomain of the employer's career site, e.g., 1komma5grad"],
 ) -> list[JobDict]:
     """
     List every published posting on one employer's Personio career site.
 
-    ``board`` is the subdomain of the career site, as in ``tado.jobs.personio.de``. The feed in the
-    board's default language is read first and sets the order. A posting without a description
-    there is replaced whole, title included, by its entry in the first feed of ``LANGUAGES`` that
-    describes it. Each language costs one request, and the feeds are read in order until every
-    posting has a description or every language has been tried. If a fallback-language request
-    fails, ``Stopped.partial`` keeps the postings already read.
+    ``board`` is the subdomain of the career site, as in ``1komma5grad.jobs.personio.de``. The
+    feed in the board's default language is read first and sets the order. A posting without a
+    description there is replaced whole, title included, by its entry in the first feed of
+    ``LANGUAGES`` that describes it. Each language costs one request, and the feeds are read in
+    order until every posting has a description or every language has been tried. If a
+    fallback-language request fails, ``Stopped.partial`` keeps the postings already read.
 
     Raises:
         ValueError: ``board`` is not a subdomain.

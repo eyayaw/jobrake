@@ -6,9 +6,9 @@ default):
 
 ```sh
 jobrake inomics search -n 500 -o inomics.jsonl
-jobrake inomics search -q labor -c de
+jobrake inomics search -q economics -c de
 jobrake inomics search --category postdoc --category professor --jel J --jel E -d
-jobrake inomics postings https://inomics.com/job/1555749
+jobrake inomics postings https://inomics.com/job/1554582
 ```
 
 ```python
@@ -80,7 +80,7 @@ provided; see the [reference](../reference.md#fields-by-site) for the full field
 
 ### Reading individual postings
 
-`jobrake inomics postings` accepts either a short URL like `https://inomics.com/job/1555749` or a
+`jobrake inomics postings` accepts either a short URL like `https://inomics.com/job/1554582` or a
 full slugged posting URL. Because it skips search results and reads only the posting page,
 `workplace_type` and `site_data` won't be populated.
 
