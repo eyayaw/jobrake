@@ -5,9 +5,9 @@ listings API used by its mobile app.
 
 ```sh
 jobrake stepstone search -q "data scientist" -l Mannheim -n 20
-jobrake stepstone search -q volkswirt -l 68159 -r 50 -a 168 -o stepstone.jsonl
+jobrake stepstone search -q "data analyst" -l 68159 -r 50 -a 168 -o stepstone.jsonl
 jobrake stepstone search -q "data engineer" --remote --details
-jobrake stepstone postings https://www.stepstone.de/job/14569042
+jobrake stepstone postings https://www.stepstone.de/job/14816324
 ```
 
 ```python
@@ -63,6 +63,6 @@ description, `employment_type`, and `company_url`. Every supported key is listed
 
 ### Looking up known URLs
 
-`jobrake stepstone postings` accepts short URLs (`https://www.stepstone.de/job/14569042`) or the
+`jobrake stepstone postings` accepts short URLs (`https://www.stepstone.de/job/14816324`) or the
 longer `--<id>-inline.html` form. Because it reads only the posting page, `site_data` (which only
 comes from search results) is absent.

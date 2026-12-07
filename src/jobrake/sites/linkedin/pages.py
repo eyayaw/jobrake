@@ -443,7 +443,7 @@ def _reference(reference: str) -> JobDict:
     if not (posting_id and _posting_url(ref, posting_id, _REFERENCE_PATHS)):
         raise ValueError(
             f"{reference!r} is neither a numeric posting ID nor a LinkedIn posting URL. "
-            "Try 4449382178 or the posting's https://www.linkedin.com/jobs/view/... address"
+            "Try 4498176248 or the posting's https://www.linkedin.com/jobs/view/... address"
         )
     parts = urlsplit(ref)
     # The canonical address carries a title slug ahead of the ID.

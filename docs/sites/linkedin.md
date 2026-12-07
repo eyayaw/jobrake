@@ -7,7 +7,7 @@ LinkedIn does not document that endpoint, so what we say here about its behavior
 ```sh
 jobrake linkedin search -q "data scientist" -l "Amsterdam, North Holland, Netherlands" -n 2
 jobrake linkedin search -q "research economist" -l "London, England" -n 5 -a 24 -d -o jobs.csv
-jobrake linkedin postings 4449382178
+jobrake linkedin postings 4498176248
 ```
 
 ```python
@@ -188,8 +188,8 @@ Some of these fields hold less than their names promise:
 LinkedIn job alert email, or a search page address with `currentJobId=`:
 
 ```sh
-jobrake linkedin postings 4449382178
-jobrake linkedin postings "https://nl.linkedin.com/jobs/view/data-scientist-at-acme-4449382178"
+jobrake linkedin postings 4498176248
+jobrake linkedin postings "https://uk.linkedin.com/jobs/view/senior-data-scientist-at-trust-payments-4498176248"
 ```
 
 Since it reads only the posting page, you get what the page shows: a field the page lacks stays

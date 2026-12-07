@@ -17,7 +17,7 @@ Searches return postings newest first with full descriptions:
 ```sh
 jobrake reliefweb search -n 500 -o reliefweb.jsonl
 jobrake reliefweb search -q "monitoring evaluation" -c ke
-jobrake reliefweb search -q economist --max-age-hours 72
+jobrake reliefweb search -q coordinator --max-age-hours 72
 ```
 
 ```python

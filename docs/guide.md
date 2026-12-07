@@ -205,8 +205,8 @@ refetching.
 Fetch postings you already know without repeating a search:
 
 ```sh
-jobrake linkedin postings 4449382178
-jobrake stepstone postings https://www.stepstone.de/job/14569042
+jobrake linkedin postings 4498176248
+jobrake stepstone postings https://www.stepstone.de/job/14816324
 ```
 
 Sites take postings down over time, so the examples above may be gone.
@@ -314,5 +314,5 @@ To force a fresh fetch for everything, delete or move `jobrake.sqlite3` from you
 To bypass the cache for a single run, point `JOBRAKE_CACHE_PATH` at a temporary file:
 
 ```sh
-JOBRAKE_CACHE_PATH="$(mktemp -d)/jobrake.sqlite3" jobrake linkedin postings 4449382178
+JOBRAKE_CACHE_PATH="$(mktemp -d)/jobrake.sqlite3" jobrake linkedin postings 4498176248
 ```

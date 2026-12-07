@@ -117,8 +117,8 @@ jobrake linkedin search \
 ## Fetch details
 # You can pass several urls/ids
 jobrake linkedin postings \
-        "https://uk.linkedin.com/jobs/view/senior-data-scientist-at-hm-treasury-4461975556"
-        # or just 4461975556
+        "https://uk.linkedin.com/jobs/view/senior-data-scientist-at-trust-payments-4498176248"
+        # or just 4498176248
 ## Resolve place names
 jobrake linkedin places "amsterdam" # then use the display name in search
                                     # -l "Amsterdam, North Holland, Netherlands"

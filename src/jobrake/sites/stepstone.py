@@ -269,7 +269,7 @@ def card(reference: str) -> JobDict:
     if not (hosted and (match := _JOB_PATH.fullmatch(path) or _SLUG_PATH.fullmatch(path))):
         raise ValueError(
             f"{reference!r} is not a StepStone posting URL. Pass a record's url, such as "
-            "https://www.stepstone.de/job/14569042"
+            "https://www.stepstone.de/job/14816324"
         )
     posting_id = match.group(1)
     return make_job(site="stepstone", id=posting_id, url=POSTING_URL.format(id=posting_id))

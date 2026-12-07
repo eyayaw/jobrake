@@ -120,7 +120,7 @@ def _parse_card(listing: dict[str, Any], site_url: str, tenant: str) -> JobDict:
     Build a record from one entry of a search page's ``jobPostings`` list.
 
     The ID joins the tenant and the requisition ID that ends ``externalPath``,
-    as in ``zillow:P751481-1``, because requisition IDs are unique only within a tenant.
+    as in ``zillow:P751978-1``, because requisition IDs are unique only within a tenant.
 
     Raises:
         TypeError: The card lacks an ``externalPath`` ending in a requisition ID, or its URL does
@@ -299,7 +299,7 @@ def card(reference: str) -> JobDict:
     if match is None:
         raise ValueError(
             f"{reference!r} is not a Workday posting URL. Pass a record's url, such as "
-            f"{EXAMPLE_BOARD}/job/Remote-USA/Applied-Scientist_P751481-1"
+            f"{EXAMPLE_BOARD}/job/Remote-USA/Paralegal--People-Legal_P751978-1"
         )
     return make_job(site="workday", id=f"{tenant}:{match.group(1)}", url=site_url + path)
 
