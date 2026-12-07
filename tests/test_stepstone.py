@@ -50,14 +50,15 @@ CARDS: list[dict[str, object]] = [
 
 # A posting page: an unrelated JSON-LD block, then the JobPosting block the site serves, and the
 # JobAdContent literal that names the offer language and the card's location label. jobLocation
-# carries a street and one city.
+# carries a street and one city, and hiringOrganization's url is a path, as a page gave it on
+# 2026-12-07.
 POSTING = (
     '<html><head><script type="application/ld+json">'
     '{"@type": "WebSite", "name": "StepStone"}</script>'
     '<script type="application/ld+json">{"@type": "JobPosting", "title": "Data Scientist",'
     ' "employmentType": "FULL_TIME", "datePosted": "2026-11-14T14:03:07.607Z",'
     ' "validThrough": "2026-11-29T13:50:48.89Z",'
-    ' "hiringOrganization": {"name": "KBV", "url": "https://www.stepstone.de/cmp/kbv"},'
+    ' "hiringOrganization": {"name": "KBV", "url": "/cmp/en/TUEV-SUED-AG-54474/work.html"},'
     ' "jobLocation": {"address": {"streetAddress": "Leipziger Stra\\u00dfe 35",'
     ' "addressLocality": "Wiesbaden", "addressCountry": "DE"},'
     ' "geo": {"latitude": 50.09116, "longitude": 8.28064}},'
@@ -130,6 +131,14 @@ def test_search_pages_until_the_reported_total_with_its_filters_on_every_page() 
     assert "workFromHome=1" in fetcher.requests[1]
 
 
+def test_blank_search_terms_are_left_out_of_the_request() -> None:
+    fetcher = PagedFetcher([_page([], 0)])
+    asyncio.run(stepstone.search(fetcher, query="  ", location=" Köln "))
+
+    assert "what=" not in fetcher.requests[0]
+    assert "where=K%C3%B6ln&" in fetcher.requests[0]
+
+
 def test_a_card_without_a_posting_number_is_skipped() -> None:
     # Each of these ids gives a posting URL that card rejects.
     malformed: list[dict[str, object]] = [{"title": "No ID"}, {"id": True}, {"id": "abc"}]
@@ -155,7 +164,8 @@ def test_postings_builds_a_whole_record_from_a_url_with_no_card() -> None:
 
     assert job is not None
     assert job["company"] == "KBV"
-    assert job["company_url"] == "https://www.stepstone.de/cmp/kbv"
+    # The page names the employer's page by its path.
+    assert job["company_url"] == "https://www.stepstone.de/cmp/en/TUEV-SUED-AG-54474/work.html"
     assert job["locations"] == [
         {
             "name": "Wiesbaden",
@@ -168,6 +178,15 @@ def test_postings_builds_a_whole_record_from_a_url_with_no_card() -> None:
     assert job["language"] == "de"
     assert job["date"] == "2026-11-14"
     assert job["description"] == "Join us today"
+
+
+def test_a_blank_employer_address_leaves_company_url_out() -> None:
+    url = "https://www.stepstone.de/job/14569042"
+    page = POSTING.replace("/cmp/en/TUEV-SUED-AG-54474/work.html", " ")
+    job = asyncio.run(stepstone.postings(StubFetcher({"/job/14569042": ok(page)}), [url]))[url]
+
+    assert job is not None
+    assert "company_url" not in job
 
 
 @pytest.mark.parametrize(

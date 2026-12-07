@@ -6,7 +6,7 @@ import re
 import uuid
 from collections.abc import AsyncGenerator
 from typing import Annotated, Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urljoin
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job
@@ -142,10 +142,13 @@ def _parse_posting(posting: dict[str, Any], html: str) -> dict[str, Any]:
     """
     organization = as_dict(posting.get("hiringOrganization"))
     language = _OFFER_LANGUAGE.search(html)
+    # The block names the employer's page by its path, such as /cmp/en/TUEV-SUED-AG-54474/work.html
+    # (23 of 23 pages, 2026-12-07).
+    company_path = (as_str(organization.get("url")) or "").strip()
     return {
         "title": as_str(posting.get("title")),
         "company": as_str(organization.get("name")),
-        "company_url": as_str(organization.get("url")),
+        "company_url": urljoin("https://www.stepstone.de", company_path) if company_path else None,
         "company_logo": as_str(organization.get("logo")),
         "locations": [_block_place(posting, _card_label(html))],
         "description": html_text(as_str(posting.get("description")) or ""),
@@ -246,8 +249,9 @@ async def search(
     A card lacks the description, the employment type, and the company URL, so ``details`` fetches
     each posting's page with one more request.
     """
-    logger.info("searching StepStone for %r in %r", query, location or "Germany")
-    shared = _params(query, location, radius, max_age_hours, str(uuid.uuid4()), remote=remote)
+    query, where = query.strip(), location.strip() if location else None
+    logger.info("searching StepStone for %r in %r", query, where or "Germany")
+    shared = _params(query, where, radius, max_age_hours, str(uuid.uuid4()), remote=remote)
     jobs = await collect("stepstone", _pages(fetcher, shared, min(PAGE_SIZE, results)), results)
     return await fill_details(fetcher, jobs, _posting_fields) if details else jobs
 
