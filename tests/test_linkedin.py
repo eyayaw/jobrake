@@ -120,7 +120,7 @@ def test_warns_on_empty_first_page(caplog):
         jobs = asyncio.run(linkedin.search(fetcher, query="x", location="Amsterdam"))
     assert jobs == []
     assert (
-        "returned no postings for location='Amsterdam'. A location without its region and country"
+        "returned no postings for location='Amsterdam'. Either nothing matches, or the location"
         in caplog.text
     )
 
