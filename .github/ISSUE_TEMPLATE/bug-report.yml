@@ -8,7 +8,7 @@ body:
     attributes:
       label: Versions
       description: Output of `jobrake --version` and `python --version`.
-      placeholder: "jobrake 0.38.0, Python 3.13"
+      placeholder: "jobrake x.y.z, Python 3.13"
     validations:
       required: true
   - type: dropdown
