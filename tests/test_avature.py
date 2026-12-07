@@ -442,6 +442,14 @@ def test_a_page_without_a_posting_is_a_failed_read(page, caplog):
     assert "skipping posting" in caplog.text
 
 
+def test_a_posting_page_without_a_description_suggests_the_posting_closed(caplog):
+    # Bloomberg's portal answered a posting its search no longer listed with the title and no
+    # detail section on 2026-12-07.
+    frame = DETAIL.partition("<body>")[0] + "<body></body></html>"
+    assert asyncio.run(avature.postings(StubFetcher({"/46293": ok(frame)}), [POSTING])) == {}
+    assert "has no description" in caplog.text
+
+
 @pytest.mark.parametrize(
     ("reference", "posting_id", "url"),
     [
