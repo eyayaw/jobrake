@@ -152,6 +152,21 @@ def test_an_answer_without_its_count_stops_the_search():
     assert caught.value.partial == []
 
 
+def test_a_search_that_matches_nothing_returns_no_postings():
+    # GET {SEARCH_URL}?job=job&textsearch=<a nonsense keyword> answered [] on 2026-12-07.
+    fetcher = StubFetcher({"ajax/filter": ok("[]")})
+    assert asyncio.run(inomics.search(fetcher, query="zzqqx")) == []
+
+
+def test_a_posting_that_redirects_to_the_top_jobs_is_gone():
+    # https://inomics.com/job/1555749 answered 302 to /top/jobs on 2026-12-07.
+    landed = FetchResult(url="https://inomics.com/top/jobs", status=200, text="<html></html>")
+    url = "https://inomics.com/job/1555749"
+    assert asyncio.run(inomics.postings(StubFetcher({"/job/1555749": landed}), [url])) == {
+        url: None
+    }
+
+
 def test_details_date_a_posting_by_its_slash_dated_block_and_fill_the_card_from_the_page():
     card = _card(
         "/job/assistant-professor-w1-financial-economics-1555182",
