@@ -9,10 +9,18 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any
 
 from jobrake.fetchkit import Fetcher
-from jobrake.models import JobDict, employment_type, make_job
-from jobrake.sites.postings import fill_details, postings_of, readable_url
+from jobrake.models import JobDict, Stopped, employment_type, make_job
+from jobrake.sites.postings import RateLimited, fill_details, postings_of, readable_url
 from jobrake.sites.responses import collect, json_page, offset_pages, read_json
-from jobrake.utils import as_dict, as_list, as_str, checked, html_text, split_url
+from jobrake.utils import (
+    as_dict,
+    as_list,
+    as_str,
+    checked,
+    has_dot_segment,
+    html_text,
+    split_url,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +35,13 @@ EXAMPLE_BOARD = "https://zillow.wd5.myworkdayjobs.com/Zillow_Group_External"
 # or a path on a shared one, wd<n>.myworkdaysite.com/recruiting/<tenant>/<site>.
 # Both serve the API at /wday/cxs/<tenant>/<site> on the same host, and a posting's path below the
 # site is the same on both (measured 2026-11-14 on one career site of each kind).
-_OWN_HOST = re.compile(r"([a-z0-9-]+)\.wd[0-9]+\.myworkdayjobs\.com")
+# The shared host of a data center serves the API of a site with a host of its own too, and names
+# each posting by the address the site's own host names it by, which is on the own host for all
+# but one (measured 2026-12-07 on 63 career sites in 14 data centers). Every request goes there,
+# because Cloudflare answered 30 of those sites' own hosts with its challenge page under HTTP 429,
+# some on their first request, while the shared host read 100 postings back to back on two of
+# them.
+_OWN_HOST = re.compile(r"([a-z0-9-]+)\.(wd[0-9]+)\.myworkdayjobs\.com")
 _SHARED_HOST = re.compile(r"wd[0-9]+\.myworkdaysite\.com")
 _LOCALE = re.compile(r"[a-z]{2}-[A-Z]{2}")
 _POSTED = re.compile(r"Posted (?:Today|(Yesterday)|(\d{1,4}) Days Ago)")
@@ -36,6 +50,14 @@ _POSTED = re.compile(r"Posted (?:Today|(Yesterday)|(\d{1,4}) Days Ago)")
 # An ID holds a digit, and a title word such as Scientist in /job/Remote/Data_Scientist does not.
 _REQUISITION = re.compile(r"/(?:[^/]+/)*[^/_]*_([^/]*[0-9][^/]*)")
 _LOCATION_COUNT = re.compile(r"\d+ Locations")
+# Cloudflare fronts both kinds of host and answers with its challenge page under HTTP 429, without
+# a Retry-After. On a site's own host, a details search of 20 postings lost 11 or 12 of them this
+# way, and the next search was refused on its first request (measured 2026-12-07 on three career
+# sites in one data center).
+_CHALLENGED = (
+    "Workday's bot check refused the request (HTTP 429), as it does after a burst of requests "
+    "from one IP. Wait a while, then try again"
+)
 
 
 def _career_site(board: str) -> tuple[str, str, str, str]:
@@ -43,26 +65,27 @@ def _career_site(board: str) -> tuple[str, str, str, str]:
     Split a career site URL into its tenant, site URL, API URL, and the path after the site name.
 
     A leading locale segment such as ``en-US`` is skipped. The API serves a site and its postings
-    under their public paths.
+    under their public paths, and its URL is on the shared host of the site's data center.
 
     Raises:
-        ValueError: ``board`` is not a Workday career site URL, names a port,
-            or is an API address under ``/wday/``.
+        ValueError: ``board`` is not a Workday career site URL, names a port, has a dot-segment
+            in its path, or is an API address under ``/wday/``.
     """
     parts = split_url(board)
     host = parts.hostname or ""
     names = [name for name in parts.path.split("/") if name]
     if names and _LOCALE.fullmatch(names[0]):
         names = names[1:]
-    tenant, prefix = "", ""
+    tenant, prefix, api_host = "", "", host
     if own := _OWN_HOST.fullmatch(host):
-        tenant = own[1]
+        tenant, api_host = own[1], f"{own[2]}.myworkdaysite.com"
     elif _SHARED_HOST.fullmatch(host) and names[:1] == ["recruiting"] and len(names) > 1:
         # The API answers a tenant in lowercase only (measured 2026-11-14).
         tenant = names[1].lower()
         prefix, names = f"/recruiting/{tenant}", names[2:]
-    # The requests go to the host alone, so an authority with more, such as a port, is refused.
-    bare = parts.netloc.lower() == host and tenant
+    # The requests go to the host alone, so an authority with more, such as a port, is refused,
+    # and so is a path a client would resolve to another site.
+    bare = parts.netloc.lower() == host and tenant and not has_dot_segment(parts.path)
     if parts.scheme not in {"http", "https"} or not bare or not names or names[0] == "wday":
         raise ValueError(
             f"board {board!r} is not a Workday career site URL. Pass the address a visitor "
@@ -73,7 +96,7 @@ def _career_site(board: str) -> tuple[str, str, str, str]:
     return (
         tenant,
         f"https://{host}{prefix}/{career_site}",
-        f"https://{host}/wday/cxs/{tenant}/{career_site}",
+        f"https://{api_host}/wday/cxs/{tenant}/{career_site}",
         f"/{rest}" if rest else "",
     )
 
@@ -142,6 +165,12 @@ async def _pages(
         nonlocal total
         body = {"appliedFacets": {}, "limit": limit, "offset": offset, "searchText": query}
         result = await fetcher.fetch(f"{api_url}/jobs", json=body)
+        if result.status == 429:
+            raise Stopped(_CHALLENGED)
+        # A data center answers a tenant it does not have with HTTP 422, and an unknown site of
+        # one it has with 404 (measured 2026-12-07 on two data centers).
+        if result.status == 422 and offset == 0:
+            raise Stopped(unknown)
         cards, page_total = read_json(
             result,
             lambda page: json_page(page, "jobPostings", "total"),
@@ -210,6 +239,8 @@ async def _detail_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     """Fetch a posting's detail fields by URL, or None when Workday reports it gone or withdrawn."""
     _, _, api_url, path = _career_site(url)
     result = await fetcher.fetch(api_url + path)
+    if result.status == 429:
+        raise RateLimited(_CHALLENGED)
     if result.status == 404 or (result.status == 403 and _withdrawn(result.text)):
         return None
     return read_json(result, _parse_details, site="workday")
@@ -259,6 +290,11 @@ def card(reference: str) -> JobDict:
         match = None
     else:
         path = path.rstrip("/")
+        # A browser shows a posting opened from the site's list at /details/<slug>, and the API
+        # serves that slug at /job/<slug>, naming the posting's own address (measured 2026-12-07 on
+        # one career site).
+        if path.startswith("/details/"):
+            path = "/job/" + path.removeprefix("/details/")
         match = _REQUISITION.fullmatch(path) if path.startswith("/job/") else None
     if match is None:
         raise ValueError(

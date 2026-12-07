@@ -349,6 +349,12 @@ def split_url(text: str) -> SplitResult:
         return SplitResult("", "", "", "", "")
 
 
+def has_dot_segment(path: str) -> bool:
+    """Return whether a URL path has a ``.`` or ``..`` segment, which a client resolves away."""
+    # httpx requests /boards/../jobs as /jobs, another address than the one that was checked.
+    return not {".", ".."}.isdisjoint(path.split("/"))
+
+
 # Hostname label per RFC 1035 / RFC 1123 (digits allowed at the start).
 HOST_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 

@@ -253,7 +253,8 @@ In a `--details` search, jobrake still tries to fetch all remaining postings bef
 Adzuna and SuccessFactors have no `postings` command and leave `stop.failed` empty; rerun the
 search instead.
 On LinkedIn, fetching stops early once three postings in a row stay rate limited through their
-retries, and all remaining unread URLs go in `stop.failed`.
+retries, and all remaining unread URLs go in `stop.failed`. Workday does the same after three
+postings in a row that its bot check refuses.
 
 Hitting a site's own result cap is not an error; jobrake logs a warning and returns what the site
 served. Across all sites, unreadable individual postings are skipped and unreadable fields are

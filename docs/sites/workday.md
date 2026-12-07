@@ -1,14 +1,13 @@
 # Workday (`workday`)
 
 jobrake searches employer career sites hosted on [Workday](https://www.workday.com) through the
-undocumented JSON API behind their job pages. We tested against three Workday career sites
-(including Zillow and NVIDIA) across different data centers; individual employer setups can still
-vary.
+undocumented JSON API behind their job pages. We tested against more than 60 Workday career sites
+(including Zillow and NVIDIA) across 14 data centers; individual employer setups can still vary.
 
 ```sh
 jobrake workday search -b https://zillow.wd5.myworkdayjobs.com/Zillow_Group_External -q analyst
 jobrake workday search -b https://zillow.wd5.myworkdayjobs.com/Zillow_Group_External -n 100 -d -o zillow.jsonl
-jobrake workday postings https://zillow.wd5.myworkdayjobs.com/Zillow_Group_External/job/Remote-USA/Applied-Scientist_P751481-1
+jobrake workday postings https://zillow.wd5.myworkdayjobs.com/Zillow_Group_External/job/Remote-USA/Paralegal--People-Legal_P751978-1
 ```
 
 ```python
@@ -49,14 +48,25 @@ the full summary.
 - Without `--details`, `date` is computed backwards from Workday's relative label
   (`"Posted 3 Days Ago"`) in UTC, so it can be off by a day, and `"Posted 30+ Days Ago"` yields
   `None`. With `--details`, `date` uses Workday's exact `startDate`.
-- `id` combines the tenant and requisition ID, e.g., `zillow:P751481-1`.
+- `id` combines the tenant and requisition ID, e.g., `zillow:P751978-1`.
 
 ### Fetching by posting URL
 
-`jobrake workday postings` takes any Workday posting URL copied from search output or a browser and
-returns the same fields as a `--details` search.
+`jobrake workday postings` takes a posting URL copied from search output or a browser and returns
+the same fields as a `--details` search. That includes the `/details/` address a browser shows
+after you click a posting in the site's list.
 
 ## Requests
 
 Workday caps search results at 2,000 postings per query. Add `--query` terms to break larger boards
 into smaller slices.
+
+Pass the career site's address as your browser shows it. For a site on its own host
+(`<tenant>.wd<n>.myworkdayjobs.com`), jobrake sends its requests to the data center's shared host
+(`wd<n>.myworkdaysite.com`), because a bot check on the site's own host answers a burst of
+requests with HTTP 429. Search results keep the site's own address in `url`.
+
+If the bot check does refuse a request, jobrake does not retry it. A refused search stops with
+the postings it collected. `--details` and `postings` stop reading after three refused postings
+in a row and exit 1, and `--details` keeps the rest as search results. Wait a while, then rerun:
+postings already read come from the [cache](../reference.md#configuration).

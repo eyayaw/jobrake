@@ -2,6 +2,15 @@
 
 ## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.39.0...HEAD)
 
+### Fixed
+
+- `workday`: searches and `--details` could fail with HTTP 429 after a few requests. jobrake now
+  reads each career site through a second Workday address that the bot check did not block, and
+  says so in the error if a request is blocked anyway.
+- `workday`: `postings` accepts the `/details/` address a browser shows after you open a posting
+  from the site's list, and an address with the wrong tenant or data center now reports that
+  Workday has no career site there instead of failing with HTTP 422.
+
 ## [0.39.0](https://github.com/eyayaw/jobrake/releases/tag/v0.39.0) - 2026-12-04
 
 ### Added
