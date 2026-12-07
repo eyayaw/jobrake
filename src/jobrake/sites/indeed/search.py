@@ -141,8 +141,11 @@ def _build_query(
 # keeps them as text. A rule is a selector followed by a {block} of `property: value;` declarations.
 # Only the last declaration may drop its semicolon, so prose such as {"id": 1} or {negotiable: yes}
 # is not a rule. Neither is an empty block, or a value that holds a semicolon, such as a data URI:
-# those stay in the text. The selector stops at a line break or a sentence period.
-_CSS_BLOCK = r"\{(?:\s*[-\w]+\s*:[^{};]+;)+(?:\s*[-\w]+\s*:[^{};]+)?\s*\}"
+# those stay in the text. A property is written in lower case, so a list such as
+# {Python: 3+ years; SQL: 2+ years} stays too. The selector stops at a line break or a sentence
+# period.
+_CSS_PROPERTY = r"\s*-{0,2}[a-z][-a-z0-9]*\s*:"
+_CSS_BLOCK = rf"\{{(?:{_CSS_PROPERTY}[^{{}};]+;)+(?:{_CSS_PROPERTY}[^{{}};]+)?\s*\}}"
 _CSS_RULE = re.compile(r"(?:[^{}\n.]|\.(?!\s)){0,200}?" + _CSS_BLOCK)
 # An at-rule such as @media, once the rules inside it are gone.
 _CSS_EMPTY_AT_RULE = re.compile(r"@[^{};\n]{0,200}\{\s*\}")

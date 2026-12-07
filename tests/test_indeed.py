@@ -388,6 +388,7 @@ def test_description_scrubs_flattened_stylesheets_and_keeps_braces_in_prose():
     commented = ".a { /* pad */ padding: 0; }<p>Great role.</p>"
     assert parse_one(rich_job(description={"html": commented}))["description"] == "Great role."
     prose = 'Return payloads such as {"id": 1}. Pay is {negotiable: yes}. Match src/**/*.py files.'
+    prose += " Skills {Python: 3+ years; SQL: 2+ years} and a degree."
     assert parse_one(rich_job(description={"html": f"<p>{prose}</p>"}))["description"] == prose
 
 
