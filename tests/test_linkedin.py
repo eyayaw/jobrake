@@ -807,6 +807,8 @@ def test_a_posting_read_by_id_answers_its_other_addresses_from_the_cache(referen
         "http://nl.linkedin.com/jobs/view/economist-at-acme-111",  # a cleartext request
         "https://notlinkedin.com/jobs/view/economist-at-acme-111",  # a host that ends alike
         "https://nl.linkedin.com:8443/jobs/view/economist-at-acme-111",  # another port
+        "https://nl.linkedin.com/jobs/view/../../feed/economist-at-acme-111",  # resolves elsewhere
+        "https://www.linkedin.com/jobs/search/../?currentJobId=111",  # a dot-segment before the ID
         "https://user:secret@nl.linkedin.com/jobs/view/economist-at-acme-111",  # credentials
         "https://nl.linkedin.com/jobs/view/economist-at-acme-\uff11\uff11\uff11",  # fullwidth digits
         "   ",  # a blank argument, which names nothing at all

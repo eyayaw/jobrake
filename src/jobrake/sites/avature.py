@@ -11,7 +11,15 @@ from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job
 from jobrake.sites.postings import fill_details, postings_of
 from jobrake.sites.responses import collect, failure, json_ld, offset_pages, read_html
-from jobrake.utils import HOST_LABEL, as_dict, as_str, checked, html_text, split_url
+from jobrake.utils import (
+    HOST_LABEL,
+    as_dict,
+    as_str,
+    checked,
+    has_dot_segment,
+    html_text,
+    split_url,
+)
 
 if TYPE_CHECKING:
     from bs4 import BeautifulSoup, Tag
@@ -62,7 +70,7 @@ def _address(url: str) -> _Address:
     # The requests go to the host alone, so an authority with more, such as a port, is refused.
     bare = parts.scheme in {"http", "https"} and parts.netloc.lower() == host
     # A client resolves /careers/../jobs to /jobs, another portal than the path's first segment.
-    dotted = not {".", ".."}.isdisjoint(parts.path.split("/"))
+    dotted = has_dot_segment(parts.path)
     path = _PORTAL_PATH.fullmatch(parts.path)
     if not (bare and path and not dotted and (tenant := _HOST.fullmatch(host))):
         raise ValueError(f"{url!r} is not on an Avature portal")

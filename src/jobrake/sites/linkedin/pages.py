@@ -12,7 +12,15 @@ from jobrake.fetchkit import Fetcher, FetchResult
 from jobrake.models import JobDict, Place, Stopped, employment_type, make_job, make_places
 from jobrake.sites.postings import RateLimited, postings_of
 from jobrake.sites.responses import failure, json_ld
-from jobrake.utils import as_dict, as_int, finite, html_text, parse_html, split_url
+from jobrake.utils import (
+    as_dict,
+    as_int,
+    finite,
+    has_dot_segment,
+    html_text,
+    parse_html,
+    split_url,
+)
 
 from .client import (
     EN_US_QUERY,
@@ -242,7 +250,13 @@ _REFERENCE_PATHS = (_PAGE_PATH, f"{urlsplit(FRAGMENT_URL).path}/")
 
 def _posting_url(url: str, posting_id: str, paths: tuple[str, ...]) -> bool:
     """Check that a URL is one of LinkedIn's addresses for one posting."""
-    return on_linkedin(url) and urlsplit(url).path.startswith(paths) and job_id(url) == posting_id
+    path = split_url(url).path
+    return (
+        on_linkedin(url)
+        and path.startswith(paths)
+        and not has_dot_segment(path)
+        and job_id(url) == posting_id
+    )
 
 
 def _fragment_url(html: str, posting_id: str) -> str:
@@ -423,7 +437,7 @@ def _reference(reference: str) -> JobDict:
     # any currentJobId.
     if parts.path.startswith(f"/comm{_PAGE_PATH}"):
         ref = urlunsplit(parts._replace(path=parts.path.removeprefix("/comm")))
-    elif numeric(shown) and not job_id(ref):
+    elif numeric(shown) and not job_id(ref) and not has_dot_segment(parts.path):
         ref = urlunsplit(parts._replace(path=f"{_PAGE_PATH}{shown}"))
     posting_id = job_id(ref)
     if not (posting_id and _posting_url(ref, posting_id, _REFERENCE_PATHS)):

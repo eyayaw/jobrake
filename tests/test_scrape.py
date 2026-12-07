@@ -88,6 +88,7 @@ def test_a_site_function_the_cli_cannot_build_fails_when_decorated(function, mat
         ("linkedin", {"location": "Seattle", "results": 0}, ValueError, r"results \(0\) must be"),
         ("indeed", {"country": "us", "radius": -1}, ValueError, "radius"),
         ("indeed", {"country": "us", "max_age_hours": 0}, ValueError, "max_age_hours"),
+        ("smartrecruiters", {"board": ".."}, ValueError, "is not a board"),
         (
             "indeed",
             {"country": " "},

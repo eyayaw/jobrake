@@ -10,6 +10,8 @@
 - `workday`: `postings` accepts the `/details/` address a browser shows after you open a posting
   from the site's list, and an address with the wrong tenant or data center now reports that
   Workday has no career site there instead of failing with HTTP 422.
+- Option checks: a `.` or `..` board, and a LinkedIn, SmartRecruiters, or Workday URL with such a
+  path segment, are refused before any request.
 
 ## [0.39.0](https://github.com/eyayaw/jobrake/releases/tag/v0.39.0) - 2026-12-04
 
