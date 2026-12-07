@@ -44,6 +44,12 @@ def test_every_site_has_one_page():
     assert {page.stem for page in PAGES.glob("*.md")} == set(SITES)
 
 
+def test_the_broken_site_issue_form_lists_every_site():
+    form = (ROOT / ".github" / "ISSUE_TEMPLATE" / "broken-site.yml").read_text(encoding="utf-8")
+    options = form.partition("options:\n")[2].partition("validations:")[0]
+    assert re.findall(r"- (\S+)", options) == sorted(SITES)
+
+
 @pytest.mark.parametrize("site", SITES)
 def test_a_site_page_keeps_the_section_order(site):
     text = (PAGES / f"{site}.md").read_text(encoding="utf-8")

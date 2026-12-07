@@ -17,9 +17,11 @@ body:
         - adzuna
         - aea
         - ashby
+        - avature
         - cornerstone
         - econjobmarket
         - greenhouse
+        - icims
         - indeed
         - inomics
         - lever
@@ -28,6 +30,7 @@ body:
         - reliefweb
         - smartrecruiters
         - stepstone
+        - successfactors
         - uncareers
         - workable
         - workday
@@ -39,7 +42,7 @@ body:
     attributes:
       label: jobrake version
       description: Run `jobrake --version`.
-      placeholder: "jobrake 0.38.0"
+      placeholder: "jobrake x.y.z"
     validations:
       required: true
   - type: textarea
