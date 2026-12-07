@@ -2,7 +2,7 @@
 
 import pytest
 
-from jobrake.utils import epoch_ms_to_iso, html_text
+from jobrake.utils import epoch_ms_to_iso, has_dot_segment, html_text
 
 URL = "https://acme.test/1"
 
@@ -87,3 +87,17 @@ def test_epoch_ms_to_iso_drops_with_a_warning_what_cannot_be_milliseconds(caplog
         caplog.clear()
         assert epoch_ms_to_iso(value, name="posted_at", url=URL) is None
         assert f"posted_at {value!r} of {URL} {message}" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("path", "found"),
+    [
+        ("/boards/../jobs", True),
+        ("/boards/./jobs", True),
+        ("/..", True),
+        ("/job/St.-Louis/Sr.-Engineer_R1", False),  # dots inside a segment name nothing else
+        ("/job/a..b/...", False),
+    ],
+)
+def test_has_dot_segment_finds_only_whole_dot_segments(path, found):
+    assert has_dot_segment(path) is found

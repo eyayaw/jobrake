@@ -5,16 +5,18 @@ import json
 from datetime import date
 
 import pytest
-from fakes import PagedFetcher, StubFetcher, network_down, not_found, ok
+from fakes import PagedFetcher, StubFetcher, network_down, not_found, ok, rate_limited
 
 from jobrake import Stopped
 from jobrake.fetchkit import FetchResult
 from jobrake.sites import workday
 
 BOARD = "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite"
-API = "https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite"
+# The API of a site with a host of its own is read on the shared host of its data center.
+API = "https://wd5.myworkdaysite.com/wday/cxs/nvidia/NVIDIAExternalCareerSite"
+OWN_API = "https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite"
 
-# Three cards from POST {API}/jobs on 2026-10-28.
+# Three cards from POST {OWN_API}/jobs on 2026-10-28.
 CARDS = [
     {
         "title": "Networking Architect",
@@ -99,7 +101,7 @@ def test_a_search_page_parses_into_records(today):
     ]
 
 
-# GET {API}/job/US-CA-Santa-Clara/Networking-Architect_JR1996377 on 2026-10-28, trimmed to
+# GET {OWN_API}/job/US-CA-Santa-Clara/Networking-Architect_JR1996377 on 2026-10-28, trimmed to
 # jobPostingInfo and hiringOrganization, with the description cut to two short paragraphs.
 DETAIL = {
     "jobPostingInfo": {
@@ -141,7 +143,7 @@ FILLED = {
 }
 
 
-# GET {API}/job/US-CA-Santa-Clara/Principal-Architect--System-Software---Orbital-Data-Center_JR2019010
+# GET {OWN_API}/job/US-CA-Santa-Clara/Principal-Architect--System-Software---Orbital-Data-Center_JR2019010
 # on 2026-10-28, a card that says "2 Locations", trimmed to the fields jobrake reads, with the
 # description cut to its first sentence.
 TWO_PLACES = {
@@ -264,6 +266,23 @@ def test_details_fill_each_card_and_stop_when_one_fails(today, caplog):
     assert caplog.text.count("skipping posting") == 2
 
 
+def test_challenged_postings_end_the_detail_reads(today, caplog):
+    # Cloudflare answers a posting with its challenge page under HTTP 429.
+    fetcher = StubFetcher(
+        {
+            "/jobs": ok(page(numbered(6))),
+            "Engineer_JR0": ok(json.dumps(DETAIL)),
+            "Engineer_JR": rate_limited(),
+        }
+    )
+    with pytest.raises(Stopped) as stop:
+        asyncio.run(workday.search(fetcher, board=BOARD, details=True))
+    assert stop.value.failed == [f"{BOARD}/job/Remote/Engineer_JR{n}" for n in range(1, 6)]
+    # Three refusals in a row end the reads, so the last two postings are never requested.
+    assert fetcher.requests[1:] == [f"{API}/job/Remote/Engineer_JR{n}" for n in range(4)]
+    assert caplog.text.count("bot check refused the request (HTTP 429)") == 3
+
+
 def test_postings_fetch_each_posting_once_and_key_it_by_reference(caplog):
     url = POSTING
     copied = (
@@ -299,6 +318,18 @@ def test_postings_fetch_each_posting_once_and_key_it_by_reference(caplog):
     assert "skipping posting" in caplog.text
 
 
+def test_a_posting_opened_from_the_sites_list_is_read_at_its_job_path():
+    # The address a browser showed for a posting opened from Zillow's list on 2026-12-07 had this
+    # form, without the posting's place.
+    shown = (
+        "https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite"
+        "/details/Networking-Architect_JR1996377?q=architect"
+    )
+    fetcher = StubFetcher({"Networking-Architect_JR1996377": ok(json.dumps(DETAIL))})
+    assert asyncio.run(workday.postings(fetcher, [shown])) == {shown: FILLED}
+    assert fetcher.requests == [f"{API}/job/Networking-Architect_JR1996377"]
+
+
 def test_a_posting_without_its_own_address_keeps_the_reference():
     info = {
         name: value for name, value in DETAIL["jobPostingInfo"].items() if name != "externalUrl"
@@ -314,6 +345,8 @@ def test_a_posting_without_its_own_address_keeps_the_reference():
         f"{BOARD}/job/Remote/Engineer",  # no requisition ID
         f"{BOARD}/Remote/Engineer_JR1",  # no job segment, which the API would answer 404
         f"{API}/job/Remote/Engineer_JR1",  # the API's address
+        f"{OWN_API}/job/Remote/Engineer_JR1",  # the API's address on the site's own host
+        f"{BOARD}/job/../../wday/Engineer_JR1",  # a client resolves the dot-segments away
         "https://careers.nvidia.com/NVIDIAExternalCareerSite/job/Remote/Engineer_JR1",
     ],
 )
@@ -361,7 +394,9 @@ def test_a_career_site_on_the_shared_host_names_its_tenant_in_the_path():
         "https://careers.nvidia.com/NVIDIAExternalCareerSite",
         "https://nvidia.wd5.myworkdayjobs.com:1234/NVIDIAExternalCareerSite",
         "https://nvidia.wd5.myworkdayjobs.com:garbage/NVIDIAExternalCareerSite",
+        "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/../wday",
         f"{API}/jobs",
+        f"{OWN_API}/jobs",
     ],
 )
 def test_a_board_url_off_a_workday_career_site_is_refused(board):
@@ -378,6 +413,31 @@ def test_only_a_404_on_the_first_page_means_an_unknown_site():
     assert stop.value.partial == []
     fetcher = PagedFetcher([page(numbered(20), total=40), not_found()])
     with pytest.raises(Stopped, match=r"failed: HTTP 404\. Kept the 20 postings") as stop:
+        asyncio.run(workday.search(fetcher, board=BOARD, results=40))
+    assert len(stop.value.partial) == 20
+
+
+def test_a_tenant_its_data_center_lacks_means_an_unknown_site():
+    # Fetched 2026-12-07 from wd5.myworkdaysite.com/wday/cxs/intel/External/jobs; Intel's career
+    # site is in wd1.
+    body = '{"errorCode":"HTTP_422","httpStatus":422,"message":"","messageParams":{}}'
+    board = "https://intel.wd5.myworkdayjobs.com/External"
+    fetcher = StubFetcher({"/jobs": FetchResult(url="stub", status=422, text=body)})
+    with pytest.raises(Stopped, match=f"no career site at '{board}'"):
+        asyncio.run(workday.search(fetcher, board=board))
+
+
+def test_a_422_after_the_first_page_is_a_failed_request():
+    fetcher = PagedFetcher([page(numbered(20), total=40), FetchResult(url="stub", status=422)])
+    with pytest.raises(Stopped) as stop:
+        asyncio.run(workday.search(fetcher, board=BOARD, results=40))
+    assert "no career site" not in str(stop.value)
+    assert len(stop.value.partial) == 20
+
+
+def test_a_challenged_search_stops_naming_the_bot_check():
+    fetcher = PagedFetcher([page(numbered(20), total=40), rate_limited()])
+    with pytest.raises(Stopped, match="bot check refused the request") as stop:
         asyncio.run(workday.search(fetcher, board=BOARD, results=40))
     assert len(stop.value.partial) == 20
 
