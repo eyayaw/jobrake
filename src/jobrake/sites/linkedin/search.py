@@ -87,9 +87,9 @@ async def _pages(
             # The guest geocoder often needs a region and country. "Berlin" works,
             # while bare "Amsterdam" does not.
             logger.warning(
-                "LinkedIn returned no postings for location=%r. "
-                "A location without its region and country may not resolve; try "
-                "'Amsterdam, North Holland, Netherlands'",
+                "LinkedIn returned no postings for location=%r. Either nothing matches, or the "
+                "location did not resolve: the guest search often needs the region and country, "
+                "as in 'Amsterdam, North Holland, Netherlands'",
                 params["location"],
             )
         if not raw:
