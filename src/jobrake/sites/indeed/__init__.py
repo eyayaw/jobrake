@@ -1,4 +1,4 @@
-"""Read Indeed job postings through its mobile GraphQL API."""
+"""Postings on Indeed, one country edition at a time."""
 
 from .lookups import attributes, companies, places
 from .search import card as card

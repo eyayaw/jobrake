@@ -1,4 +1,4 @@
-"""Read an employer's SmartRecruiters job board through its public Posting API."""
+"""An employer's SmartRecruiters job board."""
 
 import logging
 import re
@@ -179,7 +179,7 @@ async def search(
     details: Annotated[bool, "fetch each posting for its description and other details"] = False,
 ) -> list[JobDict]:
     """
-    List the published postings on one employer's SmartRecruiters board.
+    Find postings on one employer's board.
 
     ``board`` is the company identifier that follows ``jobs.smartrecruiters.com/`` in the board's
     URL. ``query`` searches titles and locations, and ``max_age_hours`` keeps postings released

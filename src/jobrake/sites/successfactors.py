@@ -1,4 +1,4 @@
-"""Search an employer's SAP SuccessFactors career site."""
+"""An employer's SAP SuccessFactors career site."""
 
 import functools
 import logging
@@ -259,7 +259,7 @@ async def search(
     details: Annotated[bool, "fetch each posting for its description and other details"] = False,
 ) -> list[JobDict]:
     """
-    Search one employer's SuccessFactors career site.
+    Find postings on one employer's career site.
 
     ``board`` is the address of the career site or of any page on it, such as
     ``https://careers.ey.com``. ``query=""`` lists every posting. A card has only a title and a

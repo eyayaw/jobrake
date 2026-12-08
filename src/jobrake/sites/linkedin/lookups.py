@@ -39,7 +39,7 @@ async def places(
     fetcher: Fetcher, name: Annotated[str, "place name, e.g., 'amsterdam'"]
 ) -> list[dict[str, str]]:
     """
-    List LinkedIn's places for a name, best match first.
+    Suggest places for a name, best match first.
 
     Each is an ``{"id", "name"}`` dict, and ``id`` is the geoId that ``search`` takes as ``geoid``.
     LinkedIn sends up to ten. An empty list means LinkedIn knows no such place.
@@ -52,7 +52,7 @@ async def companies(
     fetcher: Fetcher, name: Annotated[str, "company name, e.g., 'ABN AMRO'"]
 ) -> list[dict[str, str]]:
     """
-    List LinkedIn's company suggestions for a name.
+    Suggest companies for a name.
 
     Each is an ``{"id", "name"}`` dict, and ``id`` is a company ID that ``search`` takes in
     ``company_ids``. An empty list means LinkedIn returned no suggestions.

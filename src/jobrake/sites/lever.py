@@ -1,4 +1,4 @@
-"""Read an employer's Lever job board through its public Postings API."""
+"""An employer's Lever job board."""
 
 import logging
 from html import escape
@@ -69,7 +69,7 @@ async def search(
     board: Annotated[str, "board token from the employer's board URL, e.g., spotify"],
 ) -> list[JobDict]:
     """
-    List every published posting on one employer's Lever board.
+    List every published posting on one employer's board.
 
     ``board`` is the token that ends the board's address, as in ``jobs.lever.co/spotify``.
     One request returns the whole board, descriptions included, in Lever's order. A board the global

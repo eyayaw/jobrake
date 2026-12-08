@@ -1,4 +1,4 @@
-"""Read the listings on JOE, the American Economic Association's Job Openings for Economists."""
+"""The American Economic Association's Job Openings for Economists (JOE)."""
 
 import html
 import logging
@@ -159,7 +159,7 @@ async def search(
     jel: Annotated[list[str] | None, "JEL field, e.g., J or Q"] = None,
 ) -> list[JobDict]:
     """
-    List the active listings on JOE, newest first, each with its full text.
+    List active listings, newest first, with their full text.
 
     ``section`` takes a code or a name of the site's Section/Type menu, where the heading 2 or 4
     also selects its subsections, and ``jel`` a JEL field code, in any case. Each keeps the

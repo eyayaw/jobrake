@@ -1,4 +1,4 @@
-"""Search AcademicTransfer, a Dutch board for academic and research vacancies."""
+"""Academic and research vacancies in the Netherlands on AcademicTransfer."""
 
 import asyncio
 import json
@@ -151,7 +151,7 @@ async def search(
     results: Annotated[int, "maximum number of postings"] = 100,
 ) -> list[JobDict]:
     """
-    List the active vacancies on AcademicTransfer, newest first, each with its description.
+    List active vacancies, newest first, with descriptions.
 
     ``vacancy_type`` takes the jobs page's tab: ``scientific`` for academic vacancies,
     ``non_scientific`` for the others, or ``all``. A search reads the jobs page for the public token

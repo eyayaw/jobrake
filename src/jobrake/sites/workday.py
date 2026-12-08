@@ -1,4 +1,4 @@
-"""Search an employer's Workday career site."""
+"""An employer's Workday career site."""
 
 import functools
 import json
@@ -260,7 +260,7 @@ async def search(
     details: Annotated[bool, "fetch each posting for its description and other details"] = False,
 ) -> list[JobDict]:
     """
-    Search one employer's Workday career site.
+    Find postings on one employer's career site.
 
     ``board`` is the address of the site's job search page as a visitor copies it,
     such as ``https://zillow.wd5.myworkdayjobs.com/Zillow_Group_External``.

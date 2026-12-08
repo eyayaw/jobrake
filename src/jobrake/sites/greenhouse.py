@@ -1,4 +1,4 @@
-"""Read an employer's Greenhouse job board through its public Job Board API."""
+"""An employer's Greenhouse job board."""
 
 import logging
 from html import unescape
@@ -52,7 +52,7 @@ async def search(
     board: Annotated[str, "board token from the employer's board URL, e.g., airbnb"],
 ) -> list[JobDict]:
     """
-    List every published posting on one employer's Greenhouse board.
+    List every published posting on one employer's board.
 
     ``board`` is the token that ends the board's address, as in ``job-boards.greenhouse.io/airbnb``.
     One request returns the whole board, descriptions included, in Greenhouse's order.

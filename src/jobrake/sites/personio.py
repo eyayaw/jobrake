@@ -1,4 +1,4 @@
-"""Read an employer's Personio career site through its public XML feed."""
+"""An employer's Personio career site."""
 
 import logging
 import re
@@ -135,7 +135,7 @@ async def search(
     board: Annotated[str, "subdomain of the employer's career site, e.g., 1komma5grad"],
 ) -> list[JobDict]:
     """
-    List every published posting on one employer's Personio career site.
+    List every published posting on one employer's career site.
 
     ``board`` is the subdomain of the career site, as in ``1komma5grad.jobs.personio.de``. The
     feed in the board's default language is read first and sets the order. A posting without a

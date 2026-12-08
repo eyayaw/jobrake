@@ -1,4 +1,4 @@
-"""Read an employer's Ashby job board through its public Job Posting API."""
+"""An employer's Ashby job board."""
 
 import logging
 from typing import Annotated, Any
@@ -90,7 +90,7 @@ async def search(
     board: Annotated[str, "board token from the employer's board URL, e.g., openai"],
 ) -> list[JobDict]:
     """
-    List every published posting on one employer's Ashby board.
+    List every published posting on one employer's board.
 
     ``board`` is the token that ends the board's address, as in ``jobs.ashbyhq.com/openai``.
     One request returns the whole board, descriptions and compensation included, in Ashby's order.

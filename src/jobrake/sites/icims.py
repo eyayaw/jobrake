@@ -1,4 +1,4 @@
-"""Search an employer's iCIMS career portal."""
+"""An employer's iCIMS career portal."""
 
 import functools
 import logging
@@ -251,7 +251,7 @@ async def search(
     details: Annotated[bool, "fetch each posting for its description and other details"] = False,
 ) -> list[JobDict]:
     """
-    Search one employer's iCIMS portal.
+    Find postings on one employer's portal.
 
     ``board`` is the address of the portal or of any page on it, such as
     ``https://main-princeton.icims.com``. ``query=""`` lists every posting. A card has only a
