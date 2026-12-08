@@ -1,4 +1,4 @@
-"""Search Adzuna's country editions through its mobile app API."""
+"""Postings on Adzuna, one country edition at a time."""
 
 import functools
 import hashlib
@@ -520,7 +520,7 @@ async def search(
     details: Annotated[bool, "fetch each posting for its description and other details"] = False,
 ) -> list[JobDict]:
     """
-    Search one Adzuna country edition and list the postings it returns.
+    Find postings in one country edition.
 
     ``radius`` is in kilometers, which the GB and US editions receive as miles, and
     ``max_age_hours`` rounds up to whole days. Adzuna serves at most ``MAX_PAGES`` pages per

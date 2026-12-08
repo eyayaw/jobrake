@@ -1,4 +1,4 @@
-"""Search an employer's Avature career portal."""
+"""An employer's Avature career portal."""
 
 import functools
 import logging
@@ -293,7 +293,7 @@ async def search(
     details: Annotated[bool, "fetch each posting for its description and other details"] = False,
 ) -> list[JobDict]:
     """
-    Search one employer's Avature portal.
+    Find postings on one employer's portal.
 
     ``board`` is the address of the portal or of any page on it, such as
     ``https://bloomberg.avature.net/careers``. ``query=""`` lists every posting. A card has only

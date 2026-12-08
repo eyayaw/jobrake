@@ -1,4 +1,4 @@
-"""Search an employer's Cornerstone career site."""
+"""An employer's Cornerstone career site."""
 
 import functools
 import itertools
@@ -285,7 +285,7 @@ async def search(
     max_age_hours: Annotated[int | None, "maximum posting age in hours, rounded up to days"] = None,
 ) -> list[JobDict]:
     """
-    Search one employer's Cornerstone career site and list the requisitions it returns.
+    Find postings on one employer's career site.
 
     ``max_age_hours`` rounds up to whole days. The search first reads the career site's page,
     which holds the anonymous token and the regional host of its API.

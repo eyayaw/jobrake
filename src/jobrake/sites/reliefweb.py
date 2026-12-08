@@ -1,4 +1,4 @@
-"""Read humanitarian and development postings from ReliefWeb, UN OCHA's information service."""
+"""Humanitarian and development postings on ReliefWeb, UN OCHA's information service."""
 
 import logging
 import os
@@ -131,7 +131,7 @@ async def search(
     max_age_hours: Annotated[int | None, "maximum posting age in hours"] = None,
 ) -> list[JobDict]:
     """
-    List the postings on ReliefWeb, newest first, each with its description.
+    List postings, newest first, with descriptions.
 
     ``query`` runs ReliefWeb's keyword search as its site does. ``country`` keeps the postings that
     name the country, and ``max_age_hours`` those ReliefWeb published within that many hours.

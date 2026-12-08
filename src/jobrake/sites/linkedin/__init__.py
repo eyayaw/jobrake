@@ -1,4 +1,4 @@
-"""Read LinkedIn job postings through its login-free guest API."""
+"""Postings on LinkedIn."""
 
 from .lookups import companies, places
 from .pages import card as card

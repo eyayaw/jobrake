@@ -148,7 +148,7 @@ async def search(
     details: Annotated[bool, "fetch each posting for its description and other details"] = False,
 ) -> list[JobDict]:
     """
-    Search LinkedIn's login-free guest endpoint.
+    Find postings.
 
     ``geoid``, a place ID from :func:`places`, names the search area and makes ``location``
     optional. Otherwise ``location`` is required and works best with a region and country.

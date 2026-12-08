@@ -393,7 +393,7 @@ async def search(
     ] = None,
 ) -> list[JobDict]:
     """
-    Search one Indeed country edition through its GraphQL API.
+    Find postings in one country edition.
 
     ``country`` selects the edition, and ``location`` narrows it to a place within that edition.
     ``company_ids`` takes one employer key and keeps jobs at that employer, and ``attributes`` keeps

@@ -1,4 +1,4 @@
-"""Search the economics postings on INOMICS."""
+"""Economics postings on INOMICS."""
 
 import functools
 import logging
@@ -244,7 +244,7 @@ async def search(
     details: Annotated[bool, "fetch each posting for its description"] = False,
 ) -> list[JobDict]:
     """
-    Search the postings on INOMICS and list them in the site's order of relevance.
+    Find postings, most relevant first.
 
     ``category`` takes a category of the site's Job Type menu by its name or its code, and ``jel``
     the letter of a JEL field the site's Disciplines menu lists, in any case. Each keeps the

@@ -1,4 +1,4 @@
-"""Search StepStone's German job board through its mobile app's listings API."""
+"""Postings on StepStone's German job board."""
 
 import json
 import logging
@@ -240,7 +240,7 @@ async def search(
     details: Annotated[bool, "fetch each posting for its description"] = False,
 ) -> list[JobDict]:
     """
-    Search StepStone's German job board and list the postings it returns.
+    Find postings in Germany.
 
     ``query`` searches titles and keywords, ``location`` is a German city or postal code, and
     ``radius`` widens the search around it. ``max_age_hours`` keeps postings posted within that

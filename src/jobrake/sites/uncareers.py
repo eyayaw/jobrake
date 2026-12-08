@@ -1,4 +1,4 @@
-"""Read job openings from UN Careers, the United Nations Secretariat's recruitment site."""
+"""The United Nations Secretariat's openings on UN Careers."""
 
 import difflib
 import itertools
@@ -202,7 +202,7 @@ async def search(
     recruitment_type: Annotated[list[str] | None, "recruitment type, e.g., Consultant"] = None,
 ) -> list[JobDict]:
     """
-    List the openings on UN Careers, highest job ID first, each with its description.
+    List openings, highest job ID first, with descriptions.
 
     ``query`` keeps openings that UN Careers matches to its words. Each list filter keeps openings
     that match any of its values, given by the name or the code the site's search page uses,
@@ -262,7 +262,7 @@ async def filters(
     fetcher: Fetcher, option: Annotated[str, "list filter, e.g., duty-station"]
 ) -> list[dict[str, str]]:
     """
-    List the values a UN Careers list filter takes, in the order of the site's filter catalog.
+    List the values a search filter takes.
 
     ``option`` is a list option of ``search``, with ``-`` or ``_``. Each value is an
     ``{"id", "name"}`` dict, and ``search`` takes either one. A code can carry two names,

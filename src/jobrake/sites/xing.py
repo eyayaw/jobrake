@@ -1,4 +1,4 @@
-"""Search XING's job market through its mobile app's GraphQL API."""
+"""Postings on XING's job board for Germany, Austria, and Switzerland."""
 
 import logging
 import re
@@ -334,7 +334,7 @@ async def search(
     details: Annotated[bool, "fetch each posting for its description"] = False,
 ) -> list[JobDict]:
     """
-    Search XING's job market and list the postings it returns.
+    Find postings.
 
     ``max_age_hours`` counts from the time XING last refreshed a posting. XING serves at most
     ``MAX_RESULTS`` postings per search, and a search that reaches that cap short of ``results``

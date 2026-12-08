@@ -1,4 +1,4 @@
-"""Read an employer's Workable job board through its public widget API."""
+"""An employer's Workable job board."""
 
 import logging
 from typing import Annotated, Any
@@ -86,7 +86,7 @@ async def search(
     board: Annotated[str, "board token from the employer's board URL, e.g., huggingface"],
 ) -> list[JobDict]:
     """
-    List every published posting on one employer's Workable board.
+    List every published posting on one employer's board.
 
     ``board`` is the token that follows the host in the careers page address,
     as in ``apply.workable.com/huggingface``. One request returns the whole board,

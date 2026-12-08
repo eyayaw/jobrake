@@ -1,4 +1,4 @@
-"""Read every open ad on EconJobMarket, the job market site for economists."""
+"""Economics job ads on EconJobMarket."""
 
 import logging
 import re
@@ -70,7 +70,7 @@ def _parse_ad(ad: dict[str, Any]) -> JobDict:
 @checked
 async def search(fetcher: Fetcher) -> list[JobDict]:
     """
-    List every open ad on EconJobMarket.
+    List every open ad.
 
     One request returns the whole feed, descriptions included, in EconJobMarket's order.
     The feed applies no filter, so the search takes no options.
