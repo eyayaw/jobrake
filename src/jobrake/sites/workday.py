@@ -298,7 +298,7 @@ def card(reference: str) -> JobDict:
         match = _REQUISITION.fullmatch(path) if path.startswith("/job/") else None
     if match is None:
         raise ValueError(
-            f"{reference!r} is not a Workday posting URL. Pass a record's url, such as "
+            f"{reference!r} is not a Workday posting URL. Pass one such as "
             f"{EXAMPLE_BOARD}/job/Remote-USA/Paralegal--People-Legal_P751978-1"
         )
     return make_job(site="workday", id=f"{tenant}:{match.group(1)}", url=site_url + path)

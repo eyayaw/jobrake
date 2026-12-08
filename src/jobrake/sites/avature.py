@@ -320,8 +320,7 @@ def card(reference: str) -> JobDict:
         ValueError: The reference is not a posting URL on an Avature portal.
     """
     refused = ValueError(
-        f"{reference!r} is not an Avature posting URL. Pass a record's url, such as "
-        f"{EXAMPLE_POSTING}"
+        f"{reference!r} is not an Avature posting URL. Pass one such as {EXAMPLE_POSTING}"
     )
     try:
         at = _address(reference)

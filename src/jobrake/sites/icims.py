@@ -284,8 +284,7 @@ def card(reference: str) -> JobDict:
         match = _POSTING_PATH.fullmatch(path)
     if match is None:
         raise ValueError(
-            f"{reference!r} is not an iCIMS posting URL. Pass a record's url, such as "
-            f"{EXAMPLE_POSTING}"
+            f"{reference!r} is not an iCIMS posting URL. Pass one such as {EXAMPLE_POSTING}"
         )
     posting_id, slug = match.groups(default="")
     return make_job(

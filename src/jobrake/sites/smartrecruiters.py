@@ -209,7 +209,7 @@ def card(reference: str) -> JobDict:
     match = None if has_dot_segment(parts.path) else _POSTING_PATH.fullmatch(parts.path)
     if not (hosted and match and match[1].strip()):
         raise ValueError(
-            f"{reference!r} is not a SmartRecruiters posting URL. Pass a record's url, such "
+            f"{reference!r} is not a SmartRecruiters posting URL. Pass one such "
             "as https://jobs.smartrecruiters.com/BoschGroup/744000158197889"
         )
     company, posting_id = match.groups()
