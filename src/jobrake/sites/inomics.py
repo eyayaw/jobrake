@@ -296,7 +296,7 @@ def card(reference: str) -> JobDict:
     hosted = parts.scheme in ("http", "https") and parts.netloc.lower() in _HOSTS
     if not (hosted and (match := _JOB_PATH.fullmatch(parts.path))):
         raise ValueError(
-            f"{reference!r} is not an INOMICS posting URL. Pass a record's url, such as "
+            f"{reference!r} is not an INOMICS posting URL. Pass one such as "
             "https://inomics.com/job/1554582"
         )
     return make_job(site="inomics", id=match[1], url=POSTING_URL.format(id=match[1]))

@@ -359,7 +359,7 @@ def card(reference: str) -> JobDict:
     hosted = parts.scheme in ("http", "https") and parts.netloc.lower() in _HOSTS
     if not (hosted and (match := _JOB_PATH.fullmatch(parts.path))):
         raise ValueError(
-            f"{reference!r} is not a XING posting URL. Pass a record's url, such as "
+            f"{reference!r} is not a XING posting URL. Pass one such as "
             "https://www.xing.com/jobs/berlin-referent-strategische-datenanalyse-158824212"
         )
     slug, posting_id = match.groups()
