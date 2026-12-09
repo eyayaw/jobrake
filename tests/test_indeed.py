@@ -2,7 +2,6 @@
 
 import asyncio
 import copy
-import importlib
 import json
 import logging
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -178,15 +177,22 @@ def test_indeed_stops_a_repeated_cursor_keeping_the_jobs_it_read():
     assert len(fetcher.requests) == 2
 
 
-@pytest.mark.parametrize(("cap", "warned"), [(2, True), (3, False)])
-def test_indeed_warns_when_its_result_cap_cuts_a_search_short(monkeypatch, caplog, cap, warned):
-    search_module = importlib.import_module("jobrake.sites.indeed.search")
-    monkeypatch.setattr(search_module, "MAX_RESULTS", cap)
-    fetcher = StubFetcher({"apis.indeed.com": ok(json.dumps(indeed_payload(["a", "b"])))})
+@pytest.mark.parametrize(("served", "warned"), [(1000, True), (999, False)])
+def test_indeed_warns_when_its_result_cap_cuts_a_search_short(caplog, served, warned):
+    # Indeed serves at most 1000 results per search.
+    keys = [f"k{n}" for n in range(served)]
+    pages = [keys[start : start + 100] for start in range(0, served, 100)]
+    last = len(pages) - 1
+    fetcher = PagedFetcher(
+        [
+            json.dumps(indeed_payload(page, cursor=None if n == last else f"c{n}"))
+            for n, page in enumerate(pages)
+        ]
+    )
     with caplog.at_level(logging.WARNING, logger="jobrake.sites.indeed"):
-        jobs = asyncio.run(indeed.search(fetcher, query="x", country="us", results=5))
-    assert [job["id"] for job in jobs] == ["a", "b"]
-    assert ("at most 2 results" in caplog.text) is warned
+        jobs = asyncio.run(indeed.search(fetcher, query="x", country="us", results=5000))
+    assert len(jobs) == served
+    assert ("at most 1000 results" in caplog.text) is warned
 
 
 @pytest.mark.parametrize(
