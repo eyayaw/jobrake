@@ -249,11 +249,14 @@ _REFERENCE_PATHS = (_PAGE_PATH, f"{urlsplit(FRAGMENT_URL).path}/")
 
 
 def _posting_url(url: str, posting_id: str, paths: tuple[str, ...]) -> bool:
-    """Check that a URL is one of LinkedIn's addresses for one posting."""
+    """Check that a URL is one of LinkedIn's addresses for one posting, its ID the one segment."""
     path = split_url(url).path
+    # /jobs/view/123/slug-456 would read as posting 456 under another posting's page.
+    rest = next((path.removeprefix(prefix) for prefix in paths if path.startswith(prefix)), None)
     return (
         on_linkedin(url)
-        and path.startswith(paths)
+        and rest is not None
+        and "/" not in rest.rstrip("/")
         and not has_dot_segment(path)
         and job_id(url) == posting_id
     )

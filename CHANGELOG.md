@@ -17,7 +17,9 @@
   `--location` are stripped. A posting page whose employer address does not parse is skipped
   with a warning instead of crashing `postings` or a `--details` search.
 - `linkedin`: a search stops with an error when the first results page cannot be read, instead of
-  paging to the result cap and returning nothing.
+  paging to the result cap and returning nothing. A posting URL with more than one path segment
+  after `/jobs/view/`, such as `/jobs/view/222/title-111`, is refused instead of being read as
+  posting 111.
 - `indeed`: a braced list in a description, such as `{Python: 3+ years; SQL: 2+ years}`, is no
   longer removed as a stylesheet rule.
 - Option checks: a `.` or `..` board, and a LinkedIn, SmartRecruiters, or Workday URL with such a
