@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, quote, urljoin
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job
 from jobrake.sites.postings import fill_details, postings_of
-from jobrake.sites.responses import collect, failure, json_ld, offset_pages, read_html
+from jobrake.sites.responses import collect, json_ld, offset_pages, read_html
 from jobrake.utils import (
     HOST_LABEL,
     as_dict,
@@ -257,8 +257,6 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     # existed both answered 302 to {portal}/Error, and that page 403.
     if result.status == 403 and split_url(result.url).path.endswith("/Error"):
         return None
-    if reason := failure(result):
-        raise Stopped(f"Avature request for {url} failed: {reason}")
     return read_html(result, _parse_posting, site="avature")
 
 
