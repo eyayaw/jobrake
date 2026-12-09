@@ -5,13 +5,20 @@ import logging
 import re
 import uuid
 from collections.abc import AsyncGenerator
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 from urllib.parse import urlencode, urljoin
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job
 from jobrake.sites.postings import fill_details, postings_of, readable_url
-from jobrake.sites.responses import collect, failure, json_ld, json_page, offset_pages, read_json
+from jobrake.sites.responses import (
+    collect,
+    json_ld,
+    json_page,
+    offset_pages,
+    read_html,
+    read_json,
+)
 from jobrake.utils import (
     as_dict,
     as_int,
@@ -21,10 +28,12 @@ from jobrake.utils import (
     epoch_ms_to_iso,
     finite,
     html_text,
-    parse_html,
     split_url,
     unrake,
 )
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
@@ -169,16 +178,17 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     result = await fetcher.fetch(url)
     if result.status in (404, 410):
         return None
-    if reason := failure(result):
-        raise Stopped(f"StepStone request for {url} failed: {reason}")
-    page = parse_html(result.text)
-    posting = next(iter(json_ld(page, {"JobPosting"})), None)
-    if posting is None:
-        raise Stopped(
-            f"StepStone served {url} without its posting data, so the site may be under "
-            "maintenance or its markup changed. Try again later"
-        )
-    return _parse_posting(posting, result.text)
+
+    def parse(page: "BeautifulSoup") -> dict[str, Any]:
+        posting = next(iter(json_ld(page, {"JobPosting"})), None)
+        if posting is None:
+            raise Stopped(
+                f"StepStone served {url} without its posting data, so the site may be under "
+                "maintenance or its markup changed. Try again later"
+            )
+        return _parse_posting(posting, result.text)
+
+    return read_html(result, parse, site="stepstone")
 
 
 def _params(

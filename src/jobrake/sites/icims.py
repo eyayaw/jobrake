@@ -10,14 +10,13 @@ from urllib.parse import urlencode, urljoin
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job
 from jobrake.sites.postings import fill_details, postings_of
-from jobrake.sites.responses import collect, failure, json_ld, parse_postings, read_html
+from jobrake.sites.responses import collect, json_ld, parse_postings, read_html
 from jobrake.utils import (
     HOST_LABEL,
     as_dict,
     as_str,
     checked,
     html_text,
-    parse_html,
     split_url,
 )
 
@@ -220,15 +219,17 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     result = await fetcher.fetch(f"{url}?{urlencode(_IN_IFRAME)}")
     if result.status == 410:
         return None
-    if reason := failure(result):
-        raise Stopped(f"iCIMS request for {url} failed: {reason}")
-    posting = next(iter(json_ld(parse_html(result.text), {"JobPosting"})), None)
-    if posting is None:
-        raise Stopped(
-            f"iCIMS served {url} without its posting data, so the portal may be under "
-            "maintenance or its markup changed. Try again later"
-        )
-    return _parse_posting(posting)
+
+    def parse(page: "BeautifulSoup") -> dict[str, Any]:
+        posting = next(iter(json_ld(page, {"JobPosting"})), None)
+        if posting is None:
+            raise Stopped(
+                f"iCIMS served {url} without its posting data, so the portal may be under "
+                "maintenance or its markup changed. Try again later"
+            )
+        return _parse_posting(posting)
+
+    return read_html(result, parse, site="icims")
 
 
 def _validate(*, board: str, **_: object) -> None:

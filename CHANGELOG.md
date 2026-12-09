@@ -14,7 +14,8 @@
   response, and a removed posting that redirects to the top jobs page is reported as gone.
 - `avature`: a posting page without a description is reported as possibly closed, not as an API change.
 - `stepstone`: `company_url` is a full URL instead of a path, and spaces around `--query` and
-  `--location` are stripped.
+  `--location` are stripped. A posting page whose employer address does not parse is skipped
+  with a warning instead of crashing `postings` or a `--details` search.
 - `linkedin`: a search stops with an error when the first results page cannot be read, instead of
   paging to the result cap and returning nothing.
 - `indeed`: a braced list in a description, such as `{Python: 3+ years; SQL: 2+ years}`, is no
