@@ -15,10 +15,12 @@ from jobrake.utils import (
     HOST_LABEL,
     as_dict,
     as_str,
+    bare_host,
     checked,
     has_dot_segment,
     html_text,
     split_url,
+    tag_text,
 )
 
 if TYPE_CHECKING:
@@ -66,19 +68,13 @@ def _address(url: str) -> _Address:
             has no portal in its path, or has a dot-segment there.
     """
     parts = split_url(url)
-    host = (parts.hostname or "").lower()
-    # The requests go to the host alone, so an authority with more, such as a port, is refused.
-    bare = parts.scheme in {"http", "https"} and parts.netloc.lower() == host
+    host = bare_host(parts)
     # A client resolves /careers/../jobs to /jobs, another portal than the path's first segment.
     dotted = has_dot_segment(parts.path)
     path = _PORTAL_PATH.fullmatch(parts.path)
-    if not (bare and path and not dotted and (tenant := _HOST.fullmatch(host))):
+    if not (host and path and not dotted and (tenant := _HOST.fullmatch(host))):
         raise ValueError(f"{url!r} is not on an Avature portal")
     return _Address(tenant[1], f"https://{host}", path[1], path[2] or "", parts.query)
-
-
-def _text(tag: "Tag") -> str:
-    return " ".join(tag.get_text().split())
 
 
 def _parse_card(found: tuple["Tag", str], origin: str) -> JobDict:
@@ -102,10 +98,10 @@ def _parse_card(found: tuple["Tag", str], origin: str) -> JobDict:
     place = item.select_one(".list-item-location")
     # Siemens' portal splits a place into parts with separators of their own, which read as
     # "Phoenix , Arizona , United States of America".
-    places = [{"name": _text(place).replace(" ,", ",")}] if place else []
+    places = [{"name": tag_text(place).replace(" ,", ",")}] if place else []
     query = f"?{href.query}" if href.query else ""
     named = card(f"{origin}{href.path}{query}")
-    return make_job(**named | {"title": _text(link), "locations": places})
+    return make_job(**named | {"title": tag_text(link), "locations": places})
 
 
 def _parse_page(page: "BeautifulSoup") -> tuple[list["Tag"], int, bool, str]:
@@ -132,7 +128,7 @@ def _parse_page(page: "BeautifulSoup") -> tuple[list["Tag"], int, bool, str]:
         if item.select_one("h3 a[href]")
     ]
     legend = page.select_one(".list-controls__legend, .list-controls__text__legend")
-    if legend and (count := _COUNT.fullmatch(_text(legend))):
+    if legend and (count := _COUNT.fullmatch(tag_text(legend))):
         return cards, int(count[1]), bool(count[2]), kind[1]
     if cards:
         raise TypeError("the search page does not count its results")
