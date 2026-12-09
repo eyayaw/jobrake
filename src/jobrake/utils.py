@@ -129,6 +129,11 @@ def html_text(html: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def tag_text(tag: "Tag") -> str:
+    """Return a tag's text with each run of whitespace collapsed to one space."""
+    return " ".join(tag.get_text().split())
+
+
 class Option(NamedTuple):
     """One argument a site function declares after the fetcher, as ``Annotated[kind, help]``."""
 
@@ -391,6 +396,18 @@ def on_domain(parts: SplitResult, domain: str) -> bool:
         and port in (None, 443)
         and bool(host.fullmatch(parts.hostname or ""))
     )
+
+
+def bare_host(parts: SplitResult) -> str | None:
+    """
+    Return the host of an HTTP or HTTPS URL whose authority is that host alone, or None.
+
+    A site's requests go to the host alone, so a URL whose authority carries more, such as a port
+    or credentials, names another address and is refused rather than trimmed.
+    """
+    host = parts.hostname or ""
+    bare = parts.scheme in {"http", "https"} and host and parts.netloc.lower() == host
+    return host if bare else None
 
 
 def as_str(value: object) -> str | None:

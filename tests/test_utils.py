@@ -2,7 +2,7 @@
 
 import pytest
 
-from jobrake.utils import epoch_ms_to_iso, has_dot_segment, html_text
+from jobrake.utils import bare_host, epoch_ms_to_iso, has_dot_segment, html_text, split_url
 
 URL = "https://acme.test/1"
 
@@ -101,3 +101,20 @@ def test_epoch_ms_to_iso_drops_with_a_warning_what_cannot_be_milliseconds(caplog
 )
 def test_has_dot_segment_finds_only_whole_dot_segments(path, found):
     assert has_dot_segment(path) is found
+
+
+@pytest.mark.parametrize(
+    ("url", "host"),
+    [
+        ("https://Acme.Example.com/careers", "acme.example.com"),
+        ("http://acme.example.com", "acme.example.com"),
+        ("https://acme.example.com:443/", None),  # even the default port is more than the host
+        ("https://user@acme.example.com/", None),
+        ("https://user:secret@acme.example.com/", None),
+        ("ftp://acme.example.com/", None),
+        ("acme.example.com/careers", None),  # no scheme, so no host either
+        ("https://[::1]/", None),
+    ],
+)
+def test_bare_host_refuses_an_authority_with_more_than_the_host(url, host):
+    assert bare_host(split_url(url)) == host

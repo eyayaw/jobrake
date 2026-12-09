@@ -16,6 +16,7 @@ from jobrake.utils import (
     as_dict,
     as_list,
     as_str,
+    bare_host,
     checked,
     has_dot_segment,
     html_text,
@@ -72,7 +73,7 @@ def _career_site(board: str) -> tuple[str, str, str, str]:
             in its path, or is an API address under ``/wday/``.
     """
     parts = split_url(board)
-    host = parts.hostname or ""
+    host = bare_host(parts) or ""
     names = [name for name in parts.path.split("/") if name]
     if names and _LOCALE.fullmatch(names[0]):
         names = names[1:]
@@ -83,10 +84,8 @@ def _career_site(board: str) -> tuple[str, str, str, str]:
         # The API answers a tenant in lowercase only (measured 2026-11-14).
         tenant = names[1].lower()
         prefix, names = f"/recruiting/{tenant}", names[2:]
-    # The requests go to the host alone, so an authority with more, such as a port, is refused,
-    # and so is a path a client would resolve to another site.
-    bare = parts.netloc.lower() == host and tenant and not has_dot_segment(parts.path)
-    if parts.scheme not in {"http", "https"} or not bare or not names or names[0] == "wday":
+    # A path a client would resolve to another site is refused.
+    if not tenant or has_dot_segment(parts.path) or not names or names[0] == "wday":
         raise ValueError(
             f"board {board!r} is not a Workday career site URL. Pass the address a visitor "
             f"sees, https://<tenant>.wd<n>.myworkdayjobs.com/<site> or "

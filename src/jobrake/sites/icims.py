@@ -15,9 +15,11 @@ from jobrake.utils import (
     HOST_LABEL,
     as_dict,
     as_str,
+    bare_host,
     checked,
     html_text,
     split_url,
+    tag_text,
 )
 
 if TYPE_CHECKING:
@@ -55,16 +57,10 @@ def _portal(url: str) -> tuple[str, str, str]:
         ValueError: ``url`` is not on a host of ``icims.com``, or names a port or credentials.
     """
     parts = split_url(url)
-    host = (parts.hostname or "").lower()
-    # The requests go to the host alone, so an authority with more, such as a port, is refused.
-    bare = parts.scheme in {"http", "https"} and parts.netloc.lower() == host
-    if not (bare and (portal := _HOST.fullmatch(host))):
+    host = bare_host(parts)
+    if not (host and (portal := _HOST.fullmatch(host))):
         raise ValueError(f"{url!r} is not on an iCIMS portal")
     return portal[1], f"https://{host}", parts.path
-
-
-def _text(tag: "Tag") -> str:
-    return " ".join(tag.get_text().split())
 
 
 def _card_places(item: "Tag") -> list[dict[str, str]]:
@@ -79,8 +75,8 @@ def _card_places(item: "Tag") -> list[dict[str, str]]:
         (label, label.find_next_sibling("span")) for label in item.select(".header .field-label")
     ]
     for label, value in fields:
-        if value is not None and _PLACES_LABEL.fullmatch(_text(label)):
-            return [{"name": name} for name in _text(value).split(" | ")]
+        if value is not None and _PLACES_LABEL.fullmatch(tag_text(label)):
+            return [{"name": name} for name in tag_text(value).split(" | ")]
     return []
 
 
@@ -96,7 +92,7 @@ def _parse_card(item: "Tag", origin: str) -> JobDict:
     if link is None:
         raise TypeError("the card has no posting link")
     title = link.select_one("h3")
-    fields = {"title": _text(title) if title else None, "locations": _card_places(item)}
+    fields = {"title": tag_text(title) if title else None, "locations": _card_places(item)}
     return make_job(**card(urljoin(origin, str(link["href"]))) | fields)
 
 
@@ -116,7 +112,7 @@ def _parse_page(page: "BeautifulSoup") -> tuple[list["Tag"], int, int]:
         raise TypeError("the page is not an iCIMS search page")
     cards = page.select("li.iCIMS_JobCardItem")
     header = page.select_one(".iCIMS_SearchResultsHeader")
-    if header and (count := _PAGE_OF.search(_text(header))):
+    if header and (count := _PAGE_OF.search(tag_text(header))):
         return cards, int(count[1]), int(count[2])
     if cards:
         raise TypeError("the search page does not say which page of how many it is")

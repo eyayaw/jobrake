@@ -11,7 +11,7 @@ from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, make_job
 from jobrake.sites.postings import fill_details
 from jobrake.sites.responses import collect, offset_pages, read_html
-from jobrake.utils import HOST_LABEL, checked, html_text, split_url
+from jobrake.utils import HOST_LABEL, bare_host, checked, html_text, split_url, tag_text
 
 if TYPE_CHECKING:
     from bs4 import BeautifulSoup, Tag
@@ -55,20 +55,13 @@ def _origin(board: str) -> str:
     Raises:
         ValueError: ``board`` is not an HTTP or HTTPS URL, or names a port or credentials.
     """
-    parts = split_url(board)
-    host = (parts.hostname or "").lower()
-    # The requests go to the host alone, so an authority with more, such as a port, is refused.
-    bare = parts.scheme in {"http", "https"} and parts.netloc.lower() == host
-    if not (bare and _HOST.fullmatch(host)):
+    host = bare_host(split_url(board))
+    if not (host and _HOST.fullmatch(host)):
         raise ValueError(
             f"board {board!r} is not a career site URL. Pass the address of the employer's "
             f"SuccessFactors career site, such as {EXAMPLE_BOARD}"
         )
     return f"https://{host}"
-
-
-def _text(tag: "Tag") -> str:
-    return " ".join(tag.get_text().split())
 
 
 def _parse_card(item: "Tag", origin: str) -> JobDict:
@@ -99,7 +92,7 @@ def _parse_card(item: "Tag", origin: str) -> JobDict:
         site="successfactors",
         id=f"{parts.hostname}:{posting[1]}",
         url=url,
-        title=_text(link),
+        title=tag_text(link),
         locations=[{"name": name}],
     )
 
@@ -138,7 +131,7 @@ def _parse_page(page: "BeautifulSoup", origin: str) -> tuple[list["Tag"], int]:
     if page.select_one("#noresults"):
         return [], 0
     label = page.select_one(".paginationLabel, #tile-search-results-label")
-    count = _COUNT.fullmatch(_text(label)) if label else None
+    count = _COUNT.fullmatch(tag_text(label)) if label else None
     if count is None:
         raise TypeError("the search page does not count its results")
     return page.select("tr.data-row, li.job-tile"), int(count[1])
@@ -215,7 +208,7 @@ def _parse_posting(page: "BeautifulSoup") -> dict[str, Any] | None:
     if not description:
         raise TypeError("the posting page holds no description")
     return {
-        "title": _text(title) if title else None,
+        "title": tag_text(title) if title else None,
         "company": meta(shell, "hiringOrganization"),
         # One address per place. A place with a region comes as parts, and one without as a
         # label in streetAddress alone, such as "Diegem, BE, 1831" on EY's site and "Valby, DK"

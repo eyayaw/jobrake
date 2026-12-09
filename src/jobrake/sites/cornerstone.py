@@ -27,6 +27,7 @@ from jobrake.utils import (
     as_int,
     as_list,
     as_str,
+    bare_host,
     checked,
     on_domain,
     split_url,
@@ -85,14 +86,8 @@ def _career_site(board: str) -> _CareerSite:
         ValueError: ``board`` is not a Cornerstone career site URL or carries a port or credentials.
     """
     parts = split_url(board)
-    host = (parts.hostname or "").lower()
-    # Requests go to the bare host, so an authority with credentials or a port is refused.
-    if not (
-        parts.scheme in {"http", "https"}
-        and parts.netloc.lower() == host
-        and (tenant := _HOST.fullmatch(host))
-        and (path := _PATH.fullmatch(parts.path))
-    ):
+    host = bare_host(parts)
+    if not (host and (tenant := _HOST.fullmatch(host)) and (path := _PATH.fullmatch(parts.path))):
         raise ValueError(
             f"board {board!r} is not a Cornerstone career site URL. Pass the address a visitor "
             f"sees, https://<tenant>.csod.com/ux/ats/careersite/<id>/home?c=<corp>, "
