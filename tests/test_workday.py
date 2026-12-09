@@ -483,13 +483,13 @@ def test_an_early_empty_page_stops_naming_the_career_site():
     assert len(stop.value.partial) == 20
 
 
-def test_the_first_pages_total_stands_and_warns_at_the_cap(caplog, monkeypatch):
-    # A career site can report total 0 on later pages.
-    monkeypatch.setattr(workday, "MAX_TOTAL", 43)
-    pages = [page(numbered(20), total=43), page(numbered(20, 20), total=0)]
-    fetcher = PagedFetcher([*pages, page(numbered(3, 40), total=0)])
-    assert len(asyncio.run(workday.search(fetcher, board=BOARD, results=100))) == 43
-    assert "Workday reports at most 43 postings per search" in caplog.text
+def test_the_first_pages_total_stands_and_warns_at_the_cap(caplog):
+    # Workday reports at most 2000 postings per search, and a career site can report total 0 on
+    # later pages.
+    starts = range(0, 2000, 20)
+    fetcher = PagedFetcher([page(numbered(20, n), total=0 if n else 2000) for n in starts])
+    assert len(asyncio.run(workday.search(fetcher, board=BOARD, results=5000))) == 2000
+    assert "Workday reports at most 2000 postings per search" in caplog.text
 
 
 def test_a_total_below_the_cap_does_not_warn(caplog):
