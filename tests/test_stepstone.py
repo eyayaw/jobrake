@@ -189,6 +189,14 @@ def test_a_blank_employer_address_leaves_company_url_out() -> None:
     assert "company_url" not in job
 
 
+def test_a_page_whose_employer_address_does_not_parse_is_left_out() -> None:
+    url = "https://www.stepstone.de/job/14569042"
+    page = POSTING.replace("/cmp/en/TUEV-SUED-AG-54474/work.html", "http://[bad")
+    found = asyncio.run(stepstone.postings(StubFetcher({"/job/14569042": ok(page)}), [url]))
+
+    assert found == {}
+
+
 @pytest.mark.parametrize(
     ("label", "street", "locality", "name"),
     [
