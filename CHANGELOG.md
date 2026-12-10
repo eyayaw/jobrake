@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.39.0...HEAD)
+## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.40.0...HEAD)
+
+## [0.40.0](https://github.com/eyayaw/jobrake/releases/tag/v0.40.0) - 2026-12-10
 
 ### Fixed
 
