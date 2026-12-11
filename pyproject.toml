@@ -57,7 +57,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/eyayaw/jobrake"
-Documentation = "https://github.com/eyayaw/jobrake/tree/main/docs"
+Documentation = "https://github.com/eyayaw/jobrake/blob/main/docs/README.md"
 Repository = "https://github.com/eyayaw/jobrake"
 Issues = "https://github.com/eyayaw/jobrake/issues"
 Changelog = "https://github.com/eyayaw/jobrake/blob/main/CHANGELOG.md"
