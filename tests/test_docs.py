@@ -44,6 +44,13 @@ def test_every_site_has_one_page():
     assert {page.stem for page in PAGES.glob("*.md")} == set(SITES)
 
 
+def test_the_docs_index_lists_every_site():
+    index = (ROOT / "docs" / "README.md").read_text(encoding="utf-8")
+    listed = re.findall(r"\(sites/([^)/]+)\.md\)", index)
+    assert len(listed) == len(set(listed))
+    assert set(listed) == set(SITES)
+
+
 def test_the_broken_site_issue_form_lists_every_site():
     form = (ROOT / ".github" / "ISSUE_TEMPLATE" / "broken-site.yml").read_text(encoding="utf-8")
     options = form.partition("options:\n")[2].partition("validations:")[0]

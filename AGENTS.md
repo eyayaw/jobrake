@@ -35,8 +35,9 @@ minimal: `httpx` and `beautifulsoup4`.
 - `tests/`: fully offline suite using `tests/fakes.py` and `tests/fakesite.py`.
 
 **Adding a new site:** add `src/jobrake/sites/<site>.py`, register it in `SITES`
-(`sites/__init__.py`) and `SITE_NAMES` (`utils.py`), and add `docs/sites/<site>.md`.
-`scrape`, the CLI, and the contract tests in `tests/test_scrape.py` pick it up automatically.
+(`sites/__init__.py`) and `SITE_NAMES` (`utils.py`), and add `docs/sites/<site>.md` (listed in
+`docs/README.md`). `scrape`, the CLI, and the contract tests in `tests/test_scrape.py` pick it up
+automatically.
 
 ## Non-goals
 
@@ -128,6 +129,7 @@ minimal: `httpx` and `beautifulsoup4`.
 - Doc layout:
   - `README.md`: install, real runnable example + output, shared options, formats, sites table,
     pacing/caching overview.
+  - `docs/README.md`: docs index linking to the guide, reference, and every site page.
   - `docs/guide.md`: cross-site workflows.
   - `docs/reference.md`: record schema, field matrix, CLI, Python API, configuration.
   - `docs/sites/<site>.md`: standalone guide per site. Standard `##` sections (`Options`, `Lookups`,
