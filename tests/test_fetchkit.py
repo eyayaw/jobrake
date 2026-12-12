@@ -32,6 +32,18 @@ def test_an_http_error_status_fails_the_result_and_keeps_the_body():
     ]
 
 
+def test_a_response_that_cannot_be_decoded_is_a_failed_fetch():
+    def respond(request):
+        return httpx.Response(
+            200,
+            headers={"Content-Type": "application/json; charset=utf-16"},
+            content=b'{"jobs":[]}',
+        )
+
+    result = run_with(respond, "https://example.test")
+    assert result.error and "Unicode" in result.error
+
+
 def test_httpx_fetcher_gets_and_posts_json():
     def respond(request):
         assert request.headers["x-test"] == "yes"

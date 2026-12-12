@@ -116,12 +116,12 @@ class HttpxFetcher:
                 headers=headers,
                 follow_redirects=follow_redirects,
             )
+            return FetchResult(
+                str(response.url), response.status_code, response.text, dict(response.headers)
+            )
         except Exception as error:  # noqa: BLE001  the Fetcher contract reports failures in the result
             logger.debug("fetch error for %s: %r", url, error)
             return FetchResult(url, error=f"{type(error).__name__}: {error}")
-        return FetchResult(
-            str(response.url), response.status_code, response.text, dict(response.headers)
-        )
 
     async def close(self) -> None:
         await self._client.aclose()
