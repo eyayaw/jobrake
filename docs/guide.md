@@ -113,7 +113,7 @@ An Ashby, Greenhouse, Lever, Personio, or Workable search returns every posting 
 ```sh
 jobrake greenhouse search -b airbnb
 jobrake ashby search -b openai -o openai.csv
-jobrake lever search -b spotify
+jobrake lever search -b tomtom
 ```
 
 ```python

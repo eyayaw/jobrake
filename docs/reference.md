@@ -54,7 +54,7 @@ The keys from `description` down are detail keys. They are omitted when the site
 value, or on `--details` sites when the posting page wasn't fetched.
 `employment_type` slugifies the site's label, normalizing `contractor` to `contract` and `intern`
 to `internship`. Indeed uses a fixed set of six labels, while other boards are free-form (for
-example, Spotify's Lever board labels roles `permanent`).
+example, TomTom's Lever board labels roles `employee_full_time`).
 Ashby and LinkedIn's page markup report `salary_period` as `HOUR`, `DAY`, `WEEK`, `MONTH`, or
 `YEAR`; Indeed and LinkedIn's structured data pass through as sent.
 `workplace_type` is only set when explicitly stated by the site, so omitting it means unknown rather

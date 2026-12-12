@@ -66,12 +66,12 @@ def _parse_posting(posting: dict[str, Any]) -> JobDict:
 async def search(
     fetcher: Fetcher,
     *,
-    board: Annotated[str, "board token from the employer's board URL, e.g., spotify"],
+    board: Annotated[str, "board token from the employer's board URL, e.g., tomtom"],
 ) -> list[JobDict]:
     """
     List every published posting on one employer's board.
 
-    ``board`` is the token that ends the board's address, as in ``jobs.lever.co/spotify``.
+    ``board`` is the token that ends the board's address, as in ``jobs.eu.lever.co/tomtom``.
     One request returns the whole board, descriptions included, in Lever's order. A board the global
     host does not know is requested once more from the EU host.
     """
