@@ -7,6 +7,7 @@
 - jobrake now uses a 50 ms timeout for cache locks. Previously, a lock could stall other
   requests for five seconds.
 - A response that fails to decode now counts as a failed request, preserving earlier results.
+- The CLI starts when Python runs with `-OO`.
 
 ## [0.40.0](https://github.com/eyayaw/jobrake/releases/tag/v0.40.0) - 2026-12-10
 
