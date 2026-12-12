@@ -1,6 +1,8 @@
 """An employer's Workable job board."""
 
+import functools
 import logging
+from collections.abc import Callable
 from typing import Annotated, Any
 from urllib.parse import quote
 
@@ -21,7 +23,9 @@ def _texts(source: dict[str, Any], keys: tuple[str, ...]) -> tuple[str, ...]:
     return tuple((as_str(source.get(key)) or "").strip() for key in keys)
 
 
-def _parse_posting(posting: dict[str, Any], company: str | None) -> JobDict:
+def _parse_posting(
+    posting: dict[str, Any], company: str | None, describe: Callable[[str], str]
+) -> JobDict:
     """
     Build a record from one entry of a board's ``jobs`` list.
 
@@ -56,7 +60,7 @@ def _parse_posting(posting: dict[str, Any], company: str | None) -> JobDict:
         title=posting.get("title"),
         company=company,
         locations=locations,
-        description=html_text(as_str(posting.get("description")) or ""),
+        description=describe(as_str(posting.get("description")) or ""),
         employment_type=employment_type(as_str(posting.get("employment_type"))),
         department=as_str(posting.get("department")),
         # The widget flags remote alone, so a posting without the flag has no workplace type.
@@ -71,11 +75,15 @@ def _parse_posting(posting: dict[str, Any], company: str | None) -> JobDict:
 def _one_per_shortcode(jobs: list[JobDict]) -> list[JobDict]:
     """Merge the entries of one posting, which Workable repeats once per place, into its first."""
     first: dict[str, JobDict] = {}
+    repeated: set[str] = set()
     for job in jobs:
         kept = first.setdefault(job["id"], job)
         if job is not kept:
-            # make_places drops a place equal to one the posting already has.
-            kept["locations"] = make_places(kept["locations"] + job["locations"])
+            kept["locations"].extend(job["locations"])
+            repeated.add(job["id"])
+    for shortcode in repeated:
+        kept = first[shortcode]
+        kept["locations"] = make_places(kept["locations"])
     return list(first.values())
 
 
@@ -105,9 +113,10 @@ async def search(
         unknown=f"Workable has no board {token!r}. Pass the token that follows the host in the "
         "employer's board URL, apply.workable.com/<token>",
     )
-    return _one_per_shortcode(
-        parse_postings(postings, lambda posting: _parse_posting(posting, company), site="workable")
-    )
+    # Workable repeats the same HTML for every location. Keep it only for this search.
+    describe = functools.cache(html_text)
+    parse = functools.partial(_parse_posting, company=company, describe=describe)
+    return _one_per_shortcode(parse_postings(postings, parse, site="workable"))
 
 
 __all__ = ["search"]
