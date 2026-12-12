@@ -112,7 +112,7 @@ def _add_parser(
     target: Callable[..., object] | ModuleType,
 ) -> argparse.ArgumentParser:
     """Add a subcommand described by the first line of ``target``'s docstring."""
-    line = (inspect.getdoc(target) or "").splitlines()[0]
+    line = (inspect.getdoc(target) or "").partition("\n")[0]
     help_text = line[:1].lower() + line[1:].removesuffix(".")
     return add_parser(name, allow_abbrev=False, help=help_text, description=line)
 
