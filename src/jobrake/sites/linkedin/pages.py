@@ -195,7 +195,8 @@ def _parse_posting(soup: "BeautifulSoup") -> dict[str, Any]:
     from_block = {
         "title": _text_value(posting.get("title")),
         "company": _text_value(org.get("name")),
-        "description": html_text(_text_value(posting.get("description")) or ""),
+        "description": html_text(_text_value(posting.get("description")) or "")
+        or _description(soup),
         "employment_type": employment_type(_text_value(posting.get("employmentType"))),
         "posted_at": _text_value(posting.get("datePosted")),
         "expires_at": _text_value(posting.get("validThrough")),
@@ -216,7 +217,6 @@ def _parse_posting(soup: "BeautifulSoup") -> dict[str, Any]:
     from_markup = {
         "title": _tag_text(soup, ".topcard__title"),
         "company": _tag_text(soup, "a.topcard__org-name-link"),
-        "description": _description(soup),
         "employment_type": employment_type(_criteria(soup).get("Employment type")),
         **_company(soup),
         **_salary(soup),

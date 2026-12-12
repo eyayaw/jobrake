@@ -12,110 +12,106 @@ from jobrake.sites import lever
 GLOBAL = "https://api.lever.co/v0/postings"
 EU = "https://api.eu.lever.co/v0/postings"
 
-# Two postings from api.lever.co/v0/postings/palantir?mode=json, fetched 2026-10-28,
-# trimmed to the fields jobrake reads plus opening, with each HTML field and list cut to a block or
-# two of one short sentence. The second posting's workplaceType is changed from hybrid to remote to
-# cover a second workplace type, New York is added to its allLocations to cover a second place,
-# and the first posting gains categories.department, which Lever documents and palantir leaves out.
+# api.eu.lever.co/v0/postings/tomtom?mode=json, fetched 2026-12-12. Shortened the HTML and
+# repeated the first heading in opening to check it is ignored. The second posting omits the
+# department and uses remote instead of hybrid to cover a second workplace type.
 POSTINGS = [
     {
-        "id": "6ed76ce8-4156-4b60-b120-403538bd66cd",
-        "text": "Administrative Business Partner",
-        "hostedUrl": "https://jobs.lever.co/palantir/6ed76ce8-4156-4b60-b120-403538bd66cd",
-        "applyUrl": "https://jobs.lever.co/palantir/6ed76ce8-4156-4b60-b120-403538bd66cd/apply",
-        "createdAt": 1786469891368,
-        "country": "SG",
+        "id": "b210eab0-bb70-4a4c-a4a3-1d3f32367bf9",
+        "text": "Senior Data Scientist",
+        "hostedUrl": "https://jobs.eu.lever.co/tomtom/b210eab0-bb70-4a4c-a4a3-1d3f32367bf9",
+        "applyUrl": "https://jobs.eu.lever.co/tomtom/b210eab0-bb70-4a4c-a4a3-1d3f32367bf9/apply",
+        "createdAt": 1796051351509,
+        "country": "ES",
         "workplaceType": "hybrid",
         "categories": {
-            "commitment": "Full-time",
-            "department": "Operations",
-            "location": "Singapore, Singapore",
-            "team": "Administrative",
-            "allLocations": ["Singapore, Singapore"],
+            "commitment": "Employee, Full Time",
+            "department": "LOCATION INTELLIGENCE",
+            "location": "Madrid, Spain",
+            "team": "LI Signals and Intelligence",
+            "allLocations": ["Madrid, Spain"],
         },
-        "opening": '<div><strong><span style="font-size: 18px;">A World-Changing Company'
-        "</span></strong></div>",
-        "description": '<div><strong><span style="font-size: 18px;">A World-Changing Company'
-        "</span></strong></div>\n<div>&nbsp;</div>\n"
-        "<div>Palantir builds software.</div>",
+        "opening": "<p><strong>Meet the team</strong></p>",
+        "description": "<p><strong>Meet the team</strong></p>\n"
+        "<p>Join Signals &amp; Intelligence.</p>",
         "lists": [
             {
-                "text": "What We Value",
-                "content": "\n<li>Adjust quickly.</li>\n<li>Keep confidences.</li>\n",
+                "text": "What you will do: ",
+                "content": "<div>\n<li>Analyze traffic flows.</li>\n"
+                "<li>Build data pipelines.</li>\n</div>",
             }
         ],
-        "additional": "<div>Singapore citizens are encouraged to apply.</div><div><br></div>",
+        "additional": "<div><strong>What we offer</strong></div>"
+        "<div>&nbsp;</div><div>Paid learning days.</div>",
     },
     {
-        "id": "a237973c-cb29-41fe-9c80-416e6f42e087",
-        "text": "Administrative Business Partner - ShipOS",
-        "hostedUrl": "https://jobs.lever.co/palantir/a237973c-cb29-41fe-9c80-416e6f42e087",
-        "applyUrl": "https://jobs.lever.co/palantir/a237973c-cb29-41fe-9c80-416e6f42e087/apply",
-        "createdAt": 1781771660468,
-        "country": "US",
+        "id": "677cc96e-6772-4b73-9140-08fbb7412bad",
+        "text": "Customer Solution Manager",
+        "hostedUrl": "https://jobs.eu.lever.co/tomtom/677cc96e-6772-4b73-9140-08fbb7412bad",
+        "applyUrl": "https://jobs.eu.lever.co/tomtom/677cc96e-6772-4b73-9140-08fbb7412bad/apply",
+        "createdAt": 1760340796687,
+        "country": "JP",
         "workplaceType": "remote",
         "categories": {
-            "commitment": "Full-time",
-            "location": "Washington, D.C.",
-            "team": "Administrative",
-            "allLocations": ["Washington, D.C.", "New York, NY"],
+            "commitment": "Employee, Full Time",
+            "location": "Tokyo, Japan",
+            "team": "CRO Sales Automotive",
+            "allLocations": ["Tokyo, Japan", "Nagoya, Japan"],
         },
-        "opening": '<div><strong><span style="font-size: 18px;">A World-Changing Company'
-        "</span></strong></div>",
-        "description": '<div><strong><span style="font-size: 18px;">A World-Changing Company'
-        "</span></strong></div>",
+        "description": "",
         "lists": [
             {
-                "text": "What We Value",
-                "content": "\n<li>You close loops.</li>\n",
+                "text": "The impact you'll make",
+                "content": "<div>\n<li>Lead the account.</li>\n</div>",
             }
         ],
-        "additional": "<h3><strong>Salary</strong></h3>\n<div>The salary is $60,000 - $97,000/year.</div>",
+        "additional": "<div>Personal development budget.</div>",
     },
 ]
 
 
-def test_a_board_parses_into_records():
-    fetcher = StubFetcher({"api.lever.co": ok(json.dumps(POSTINGS))})
-    assert asyncio.run(lever.search(fetcher, board="palantir")) == [
+def test_a_board_on_the_eu_host_parses_into_records_after_a_global_404():
+    fetcher = StubFetcher(
+        {"api.lever.co": not_found(), "api.eu.lever.co": ok(json.dumps(POSTINGS))}
+    )
+    assert asyncio.run(lever.search(fetcher, board="tomtom")) == [
         {
             "site": "lever",
-            "id": "6ed76ce8-4156-4b60-b120-403538bd66cd",
-            "url": "https://jobs.lever.co/palantir/6ed76ce8-4156-4b60-b120-403538bd66cd",
-            "title": "Administrative Business Partner",
+            "id": "b210eab0-bb70-4a4c-a4a3-1d3f32367bf9",
+            "url": "https://jobs.eu.lever.co/tomtom/b210eab0-bb70-4a4c-a4a3-1d3f32367bf9",
+            "title": "Senior Data Scientist",
             "company": None,
-            "locations": [{"name": "Singapore, Singapore", "country_code": "SG"}],
-            "date": "2026-08-11",
-            "description": "A World-Changing Company\nPalantir builds software.\nWhat We Value\n"
-            "Adjust quickly.\nKeep confidences.\nSingapore citizens are encouraged to apply.",
-            "employment_type": "full_time",
-            "department": "Operations",
+            "locations": [{"name": "Madrid, Spain", "country_code": "ES"}],
+            "date": "2026-11-30",
+            "description": "Meet the team\nJoin Signals & Intelligence.\nWhat you will do:\n"
+            "Analyze traffic flows.\nBuild data pipelines.\nWhat we offer\nPaid learning days.",
+            "employment_type": "employee_full_time",
+            "department": "LOCATION INTELLIGENCE",
             "workplace_type": "hybrid",
-            "posted_at": "2026-08-11T17:38:11.368000+00:00",
-            "apply_url": "https://jobs.lever.co/palantir/6ed76ce8-4156-4b60-b120-403538bd66cd/apply",
-            "team": "Administrative",
+            "posted_at": "2026-11-30T15:09:11.509000+00:00",
+            "apply_url": "https://jobs.eu.lever.co/tomtom/b210eab0-bb70-4a4c-a4a3-1d3f32367bf9/apply",
+            "team": "LI Signals and Intelligence",
         },
         {
             "site": "lever",
-            "id": "a237973c-cb29-41fe-9c80-416e6f42e087",
-            "url": "https://jobs.lever.co/palantir/a237973c-cb29-41fe-9c80-416e6f42e087",
-            "title": "Administrative Business Partner - ShipOS",
+            "id": "677cc96e-6772-4b73-9140-08fbb7412bad",
+            "url": "https://jobs.eu.lever.co/tomtom/677cc96e-6772-4b73-9140-08fbb7412bad",
+            "title": "Customer Solution Manager",
             "company": None,
             "locations": [
-                {"name": "Washington, D.C.", "country_code": "US"},
-                {"name": "New York, NY"},
+                {"name": "Tokyo, Japan", "country_code": "JP"},
+                {"name": "Nagoya, Japan"},
             ],
-            "date": "2026-06-18",
-            "description": "A World-Changing Company\nWhat We Value\nYou close loops.\nSalary\n"
-            "The salary is $60,000 - $97,000/year.",
-            "employment_type": "full_time",
+            "date": "2025-10-13",
+            "description": "The impact you'll make\nLead the account.\nPersonal development budget.",
+            "employment_type": "employee_full_time",
             "workplace_type": "remote",
-            "posted_at": "2026-06-18T08:34:20.468000+00:00",
-            "apply_url": "https://jobs.lever.co/palantir/a237973c-cb29-41fe-9c80-416e6f42e087/apply",
-            "team": "Administrative",
+            "posted_at": "2025-10-13T07:33:16.687000+00:00",
+            "apply_url": "https://jobs.eu.lever.co/tomtom/677cc96e-6772-4b73-9140-08fbb7412bad/apply",
+            "team": "CRO Sales Automotive",
         },
     ]
-    assert fetcher.requests == [f"{GLOBAL}/palantir?mode=json"]
+    assert fetcher.requests == [f"{GLOBAL}/tomtom?mode=json", f"{EU}/tomtom?mode=json"]
 
 
 def test_the_description_keeps_every_section_on_its_own_line():
@@ -127,25 +123,24 @@ def test_the_description_keeps_every_section_on_its_own_line():
         "additional": "Benefits included",
     }
     fetcher = StubFetcher({"api.lever.co": ok(json.dumps([posting]))})
-    (job,) = asyncio.run(lever.search(fetcher, board="palantir"))
+    (job,) = asyncio.run(lever.search(fetcher, board="tomtom"))
     assert job["description"] == (
         "Build software\nRequirements\nPython\nPlus commission\nBenefits included"
     )
     # An unreadable lists field drops only its own sections from the description.
     fetcher = StubFetcher({"api.lever.co": ok(json.dumps([{**posting, "lists": 1}]))})
-    (job,) = asyncio.run(lever.search(fetcher, board="palantir"))
+    (job,) = asyncio.run(lever.search(fetcher, board="tomtom"))
     assert job["description"] == "Build software\nPlus commission\nBenefits included"
 
 
-def test_only_a_404_from_the_global_host_sends_the_board_to_the_eu_host():
-    fetcher = StubFetcher(
-        {"api.lever.co": not_found(), "api.eu.lever.co": ok(json.dumps(POSTINGS[1:]))}
-    )
-    jobs = asyncio.run(lever.search(fetcher, board="palantir"))
-    assert [job["id"] for job in jobs] == ["a237973c-cb29-41fe-9c80-416e6f42e087"]
-    assert fetcher.requests == [f"{GLOBAL}/palantir?mode=json", f"{EU}/palantir?mode=json"]
-    # A failure other than a 404 says nothing about the EU host, so it is not asked.
+def test_an_empty_global_board_skips_the_eu_host():
+    fetcher = StubFetcher({"api.lever.co": ok("[]")})
+    assert asyncio.run(lever.search(fetcher, board="example")) == []
+    assert fetcher.requests == [f"{GLOBAL}/example?mode=json"]
+
+
+def test_a_network_failure_skips_the_eu_host():
     fetcher = StubFetcher({"api.lever.co": network_down(), "api.eu.lever.co": ok("[]")})
     with pytest.raises(Stopped, match="connection reset"):
-        asyncio.run(lever.search(fetcher, board="palantir"))
-    assert fetcher.requests == [f"{GLOBAL}/palantir?mode=json"]
+        asyncio.run(lever.search(fetcher, board="tomtom"))
+    assert fetcher.requests == [f"{GLOBAL}/tomtom?mode=json"]

@@ -466,6 +466,16 @@ def test_a_closed_stderr_leaves_the_exit_status_of_a_run_or_a_crash(
     assert len(json.loads(output or "[]")) == written
 
 
+def test_the_cli_starts_even_when_python_strips_docstrings():
+    result = subprocess.run(
+        [sys.executable, "-OO", "-m", "jobrake.cli", "--version"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.startswith("jobrake ")
+
+
 _CLI = [sys.executable, "-m", "jobrake.cli"]
 
 
