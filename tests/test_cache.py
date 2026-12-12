@@ -1,7 +1,6 @@
 """Cache tests for stored records, expiry, rows that no longer fit, and corrupt data."""
 
 import contextlib
-import functools
 import json
 import logging
 import os
@@ -109,15 +108,16 @@ def test_a_cache_that_cannot_open_misses_and_skips_writes_with_one_warning(tmp_p
 def test_a_lock_another_connection_holds_pauses_the_cache_and_keeps_it(
     make_cache, monkeypatch, caplog
 ):
-    # No wait for the lock, which SQLite would otherwise wait out for 5 seconds.
-    monkeypatch.setattr(sqlite3, "connect", functools.partial(sqlite3.connect, timeout=0))
     clock = [0.0]
     monkeypatch.setattr(time, "monotonic", lambda: clock[0])
     cache = make_cache()
     cache.put([JOB])
     with contextlib.closing(sqlite3.connect(cache.path)) as holder:
         holder.execute("BEGIN EXCLUSIVE")
+        start = time.perf_counter()
         cache.put([{**JOB, "id": "222"}])
+        # Allow short commits, but stay well below SQLite's five-second default.
+        assert 0.01 <= time.perf_counter() - start < 2
     # The pause skips the cache without waiting on SQLite, even once the lock has gone.
     assert cache.get("linkedin", ["111"]) == {}
     cache.put([{**JOB, "id": "333"}])

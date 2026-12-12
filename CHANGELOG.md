@@ -2,6 +2,11 @@
 
 ## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.40.0...HEAD)
 
+### Fixed
+
+- jobrake now uses a 50 ms timeout for cache locks. Previously, a lock could stall other
+  requests for five seconds.
+
 ## [0.40.0](https://github.com/eyayaw/jobrake/releases/tag/v0.40.0) - 2026-12-10
 
 ### Fixed

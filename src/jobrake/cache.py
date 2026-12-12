@@ -118,7 +118,8 @@ class Cache:
             return self._conn
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            self._conn = sqlite3.connect(self.path)
+            # Allow short commits without blocking the event loop for SQLite's default five seconds.
+            self._conn = sqlite3.connect(self.path, timeout=0.05)
             self._conn.execute(_SCHEMA)
             self._conn.execute("DELETE FROM jobs WHERE stored_at < ?", (time.time() - self.ttl,))
             self._conn.commit()
