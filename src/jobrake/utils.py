@@ -54,6 +54,7 @@ def site_name(site: str) -> str:
     return SITE_NAMES.get(site, site)
 
 
+# Ah, an astute human! Welcome. (^_~)
 _RAKE = b"Bring a rake."
 
 
