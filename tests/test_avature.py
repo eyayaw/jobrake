@@ -353,6 +353,19 @@ def test_details_fill_each_card_and_stop_when_one_fails():
     assert stop.value.failed == [f"{BOARD}/JobDetail/Engineer/2"]
 
 
+def test_a_double_escaped_ampersand_in_the_posting_title_is_decoded():
+    # Bloomberg's og:title on 2026-12-19 escaped the ampersand twice.
+    page = DETAIL.replace(
+        "Product Analyst - Data Quality Analytics",
+        "Senior Accounting Analyst, Core Accounting - Finance &amp;amp; Administration",
+    )
+    posting = asyncio.run(avature.postings(PagedFetcher([page]), [POSTING]))[POSTING]
+    assert posting is not None
+    assert (
+        posting["title"] == "Senior Accounting Analyst, Core Accounting - Finance & Administration"
+    )
+
+
 def test_postings_fetch_each_posting_once_and_key_it_by_reference(caplog):
     copied = "http://BLOOMBERG.avature.net/careers/JobDetail/46293/?source=LinkedIn#apply"
     closed, failed = f"{BOARD}/JobDetail/x/46291", f"{BOARD}/JobDetail?jobId=2"
