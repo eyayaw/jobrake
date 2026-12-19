@@ -50,8 +50,8 @@ it does not imply the role is remote or has no location.
 | `keywords` | list of strings | The terms the employer tagged the posting with, in the site's order |
 | `site_data` | object | Site-specific fields under the site's own names |
 
-The keys from `description` down are detail keys. They are omitted when the site doesn't publish a
-value, or on `--details` sites when the posting page wasn't fetched.
+The keys from `description` down are detail keys. Some appear in search results, while others
+require `--details` (see [Fields by site](#fields-by-site)). jobrake omits detail keys with no value.
 `employment_type` slugifies the site's label, normalizing `contractor` to `contract` and `intern`
 to `internship`. Indeed uses a fixed set of six labels, while other boards are free-form (for
 example, TomTom's Lever board labels roles `employee_full_time`).
@@ -247,11 +247,15 @@ returns an empty page before reaching the reported total. `stop.partial` contain
 records collected so far (`[]` if none). Pagination can come up short if postings close mid-search,
 so rerunning may recover skipped listings.
 
-In a `--details` search, jobrake still tries to fetch all remaining postings before raising
-`Stopped`: `stop.partial` contains every search result (filled where fetches succeeded), and
-`stop.failed` lists the URLs that couldn't be read so you can pass them to `<site>.postings`.
-Adzuna and SuccessFactors have no `postings` command and leave `stop.failed` empty; rerun the
-search instead.
+With `details=True`, jobrake collects the search results before fetching individual postings.
+If a page of results fails, `stop.partial` contains the results collected so far and `stop.failed`
+is empty. Rerun the search to try again.
+
+If a posting fails, jobrake normally tries the remaining postings before raising `Stopped`.
+`stop.partial` contains every search result, with details where available. Pass the URLs in
+`stop.failed` to `<site>.postings` to retry. Adzuna and SuccessFactors have no `postings`
+function and leave `stop.failed` empty, so rerun the search instead.
+
 On LinkedIn, fetching stops early once three postings in a row stay rate limited through their
 retries, and all remaining unread URLs go in `stop.failed`. Workday does the same after three
 postings in a row that its bot check refuses.

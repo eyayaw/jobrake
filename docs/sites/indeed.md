@@ -73,8 +73,8 @@ Keep those restrictions out of query text such as `"data science jobs in England
 
 Indeed sorts postings by the date they reached Indeed, newest first,
 and `--max-age-hours` counts from that date too.
-A reposted posting counts as new, so a 24-hour search can return postings first published weeks
-ago, and their `posted_at` shows that older date.
+Indeed counts reposts as new, so a 24-hour search can return postings first published weeks
+ago. Their `posted_at` shows the original date.
 To keep only recently published postings, filter on `posted_at` yourself:
 
 ```sh
@@ -91,7 +91,7 @@ jobrake indeed search -c nl -q "data scientist" --company-ids 8e8f030e53ea29e4
 jobrake indeed search -c nl --company-ids 8e8f030e53ea29e4
 ```
 
-This key selects _Booking.com_. Without `--query`, the search covers its postings without keywords.
+This key selects _Booking.com_. Leave out `--query` to search all its openings in the Netherlands.
 Indeed intersects the keys it receives, so a search takes one employer key and rejects more.
 Search one employer at a time and combine the results.
 

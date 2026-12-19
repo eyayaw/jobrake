@@ -9,7 +9,7 @@ Start with the [README](../README.md) for installation and a quick overview.
 
 ## Sites
 
-Each site page covers its options, lookups, returned fields, request behavior, and terms.
+Each site page covers its options and returned fields. Some also cover lookups, requests, or terms.
 
 - **Job boards:** [Adzuna](sites/adzuna.md), [Indeed](sites/indeed.md),
   [LinkedIn](sites/linkedin.md), [StepStone](sites/stepstone.md), [XING](sites/xing.md)
