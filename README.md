@@ -28,8 +28,7 @@ whichever site it came from.
 jobrake linkedin search \
   --query economist \
   --location Germany \
-  --results 1 \
-  --details
+  --results 1
 ```
 
 </td>
@@ -37,13 +36,14 @@ jobrake linkedin search \
 
 ```sh
 jobrake greenhouse search \
-  --board anthropic
+  --board anthropic \
+  --output anthropic.jsonl
 ```
 </td>
 </tr>
 </table>
 
-The LinkedIn search above returns something like this, with its description and logo URL shortened:
+Here's one result from the LinkedIn search above.
 
 ```json
 [
@@ -55,27 +55,16 @@ The LinkedIn search above returns something like this, with its description and 
     "company": "WifOR Institute",
     "locations": [
       {
-        "name": "Darmstadt, Hesse, Germany",
-        "city": "Darmstadt",
-        "country_code": "DE",
-        "latitude": 49.87245,
-        "longitude": 8.6510105
+        "name": "Darmstadt, Hesse, Germany"
       }
     ],
-    "date": "2026-11-19",
-    "description": "Dein zukünftiger Job?\nUnsere Business Unit Health Economics erforscht ...",
-    "company_url": "https://de.linkedin.com/company/wifor",
-    "company_logo": "https://media.licdn.com/dms/image/v2/C4D0BAQHzEHqMu92Yew/company-logo_200_200/...",
-    "employment_type": "full_time",
-    "posted_at": "2026-11-19T14:10:11.000Z",
-    "expires_at": "2027-11-19T14:10:11.000Z",
-    "apply_type": "offsite",
-    "applicants": 25,
-    "education": "bachelor degree"
+    "date": "2026-11-19"
   }
 ]
 ```
 
+Add `--details` to fetch the description, employment type, applicant count, and other fields
+LinkedIn leaves out of search results.
 Every key is in the [reference](https://github.com/eyayaw/jobrake/blob/main/docs/reference.md#the-record).
 
 ## Installation
@@ -93,8 +82,6 @@ uv add jobrake  # or: pip install jobrake
 
 For the development version, install from GitHub (for example, `uv tool install git+https://github.com/eyayaw/jobrake`).
 Releases before 1.0 can break the API, so please pin a version in a project (`uv add "jobrake==<version>"`).
-
-The [changelog](https://github.com/eyayaw/jobrake/blob/main/CHANGELOG.md) records breaking changes.
 
 ## Usage
 
@@ -254,7 +241,6 @@ full career site URL instead.
 
 Glassdoor is not planned, as it is
 [part of Indeed](https://web.archive.org/web/20260704043638/https://www.glassdoor.com/about/).
-Neither is Wellfound, which has no public API and sits behind a Cloudflare challenge that only a browser passes.
 
 ## Requests and caching
 
@@ -267,8 +253,10 @@ instead of refetching them. Set `JOBRAKE_CACHE_PATH` to move the cache file or `
 to change its lifetime ([configuration](https://github.com/eyayaw/jobrake/blob/main/docs/reference.md#configuration)).
 
 > [!WARNING]
-> LinkedIn answers posting pages with [HTTP 999](https://http.dev/999) from data center IPs, such as a Hetzner VPS.
-> Searches still work there, but `--details` and `jobrake linkedin postings` return no details and exit 1.
+> LinkedIn can block requests for posting pages from data center IPs. On a Hetzner VPS,
+> searches worked, but posting pages returned [HTTP 999](https://http.dev/999).
+> When that happens, `--details` returns just the summaries and `jobrake linkedin postings`
+> writes nothing.
 > So use jobrake from the comfort of your home. :D
 
 ## Contributing
@@ -310,5 +298,6 @@ Issues and pull requests are welcome. Run the test suite and linters before open
 
 ---
 
-jobrake's Indeed and LinkedIn searches were inspired by
-[python-jobspy](https://pypi.org/project/python-jobspy/). Huge thanks.
+Huge thanks to [python-jobspy](https://pypi.org/project/python-jobspy/) for inspiring jobrake's
+Indeed and LinkedIn searches. We adapted JobSpy's
+[Indeed API headers, GraphQL query, and country table](https://github.com/eyayaw/jobrake/blob/main/THIRD_PARTY_NOTICES).
