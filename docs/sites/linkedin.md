@@ -216,6 +216,6 @@ Wait a while, then run the search again, or pass the skipped postings to `postin
 The postings already fetched come from the [cache](../reference.md#configuration).
 
 > [!WARNING]
-> On a data center IP, such as a VPS, LinkedIn refuses posting pages with [HTTP 999](https://http.dev/999),
-> so `--details` and `postings` fail there, while searches and lookups still work.
+> LinkedIn can block posting pages from data center IPs with [HTTP 999](https://http.dev/999).
+> On a Hetzner VPS, searches and lookups worked while `--details` and `postings` failed.
 > Run `--details` and `postings` from a home connection.
