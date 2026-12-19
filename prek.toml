@@ -50,10 +50,3 @@ language = "pygrep"
 entry = '\A((feat|fix|docs|refactor|test|chore|build|ci|perf|style)(\([A-Za-z0-9._/-]+\))?!?: \S|Merge |Revert |(fixup|squash|amend)! )'
 args = ["--negate", "--multiline"]
 stages = ["commit-msg"]
-
-[[repos.hooks]]
-id = "no-ai-attribution"
-name = "no AI attribution in commit message"
-language = "pygrep"
-entry = '(?i)^\s*(Co-Authored-By:.*\b(claude|codex|anthropic|openai|gemini|copilot|cursor)\b|(?:🤖\s*)?Generated (with|by) \[?(Claude|Codex|Gemini|Anthropic|OpenAI|Copilot|AI)\b)'
-stages = ["commit-msg"]
