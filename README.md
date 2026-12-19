@@ -11,7 +11,7 @@ ___The job boards shed new postings every day. Bring a rake.___
 jobrake is a Python package and CLI tool for fetching job postings from [22 job boards](#supported-job-boards)
 without sign-in, including LinkedIn, Indeed, StepStone, academic and UN listings, and employers'
 own boards on major ATSs.
-It returns each posting with the [same fields](https://github.com/eyayaw/jobrake/blob/main/docs/reference.md#the-record),
+It returns each posting in [one shared format](https://github.com/eyayaw/jobrake/blob/main/docs/reference.md#the-record),
 whichever site it came from.
 
 > Read it as "**job-rake**".
@@ -158,7 +158,7 @@ These options mean the same on every site that takes them:
 | `--query`, `-q`         | Job title or keywords                                                          |
 | `--country`, `-c`       | A country's ISO 3166-1 code, alpha-2 or alpha-3, such as `de` or `deu`         |
 | `--results`, `-n`       | The number of postings to return. The default is 10 on Indeed and LinkedIn, 20 on Workday, and 100 elsewhere |
-| `--max-age-hours`, `-a` | Only postings this many hours old or newer. No age limit by default            |
+| `--max-age-hours`, `-a` | Maximum posting age in hours. Some sites round up to days or count from the repost date. No age limit by default |
 | `--radius`, `-r`        | The search radius around `--location`, in kilometers                           |
 | `--details`, `-d`       | Fetch each posting for the fields a search result lacks, such as the description |
 | `--output`, `-o`        | Write a new file instead of stdout. An existing file is an error               |
@@ -201,7 +201,7 @@ for job in asyncio.run(main()):
 2026-11-02 Economist (ESCB/IO) - EU Institutions and Fora | The European Central Bank
 ```
 
-`scrape` takes the same options as the CLI (using underscores instead of hyphens) and validates them
+`scrape` takes the site's search options (using underscores instead of hyphens) and validates them
 before making any requests. If a request fails partway through, it raises `jobrake.Stopped` with
 the postings collected so far in `.partial`.
 To [recover from `Stopped`](https://github.com/eyayaw/jobrake/blob/main/docs/guide.md#recover-from-a-stopped-search)

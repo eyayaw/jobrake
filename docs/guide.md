@@ -271,7 +271,9 @@ async def main():
         return stop.partial  # the postings collected before it
 ```
 
-After a details search, `stop.failed` holds the URLs to pass to the site's `postings`.
+With `details=True`, jobrake collects the search results before fetching individual postings.
+If `stop.failed` lists URLs, pass them to the site's `postings` to retry. Otherwise, rerun the
+search.
 
 ## Check searches before they run
 
