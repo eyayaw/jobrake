@@ -4,6 +4,7 @@ import functools
 import logging
 import re
 from collections.abc import AsyncGenerator
+from html import unescape
 from typing import TYPE_CHECKING, Annotated, Any, NamedTuple
 from urllib.parse import parse_qs, quote, urljoin
 
@@ -214,7 +215,8 @@ def _parse_posting(page: "BeautifulSoup") -> dict[str, Any]:
 
     def meta(name: str) -> str | None:
         tag = page.select_one(f'meta[property="og:{name}"]')
-        return (str(tag.get("content", "")).strip() or None) if tag else None
+        # Some portals (like Bloomberg) escape og: values twice, so Beautiful Soup leaves "&amp;".
+        return (unescape(str(tag.get("content", ""))).strip() or None) if tag else None
 
     # Of the six portals read on 2026-11-23, only Maximus' page had a JobPosting, and it had
     # neither the Open Graph tags nor the detail sections.

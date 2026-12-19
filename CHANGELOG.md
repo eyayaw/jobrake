@@ -2,6 +2,10 @@
 
 ## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.40.1...HEAD)
 
+### Fixed
+
+- `avature`: `--details` and `postings` could show `&amp;` instead of `&` in a posting's title.
+
 ## [0.40.1](https://github.com/eyayaw/jobrake/releases/tag/v0.40.1) - 2026-12-13
 
 ### Fixed
