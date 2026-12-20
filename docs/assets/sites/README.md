@@ -24,6 +24,7 @@ third-party servers or favicons disappearing in dark mode.
 | `stepstone.png` | Favicon from `stepstone.de`, scaled to 64×64 | 2026-12-01 |
 | `successfactors.svg` | The `sap` icon of [Simple Icons](https://simpleicons.org), in `#0FAAFF` | 2026-12-03 |
 | `uncareers.png` | The `unitednations` icon of [Simple Icons](https://simpleicons.org) in `#009EDB`, rasterized to 64×64 | 2026-12-01 |
+| `wellfound.png` | Favicon from [wellfound.com](https://wellfound.com/wellfound-favicon-57x.png) (57×57) | 2026-12-19 |
 | `workable.png` | Touch icon from `workable.com`, scaled to 64×64 | 2026-12-01 |
 | `workday.png` | Favicon from `workday.com` (32×32 frame) | 2026-12-01 |
 | `xing-light.svg`, `xing-dark.svg` | The `xing` icon of [Simple Icons](https://simpleicons.org), in its teal `#006567` and in white | 2026-12-01 |

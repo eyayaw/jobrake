@@ -12,7 +12,8 @@ Start with the [README](../README.md) for installation and a quick overview.
 Each site page covers its options and returned fields. Some also cover lookups, requests, or terms.
 
 - **Job boards:** [Adzuna](sites/adzuna.md), [Indeed](sites/indeed.md),
-  [LinkedIn](sites/linkedin.md), [StepStone](sites/stepstone.md), [XING](sites/xing.md)
+  [LinkedIn](sites/linkedin.md), [StepStone](sites/stepstone.md),
+  [Wellfound](sites/wellfound.md), [XING](sites/xing.md)
 - **Academic, economics, and humanitarian:** [AcademicTransfer](sites/academictransfer.md),
   [AEA JOE](sites/aea.md), [EconJobMarket](sites/econjobmarket.md), [INOMICS](sites/inomics.md),
   [ReliefWeb](sites/reliefweb.md), [UN Careers](sites/uncareers.md)

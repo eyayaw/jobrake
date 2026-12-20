@@ -43,6 +43,9 @@ jobrake indeed places "amsterdam" -c nl
 
 For each site's query syntax, see the [Indeed](sites/indeed.md#query) and [LinkedIn](sites/linkedin.md#query) pages.
 
+[Wellfound](sites/wellfound.md) uses role and location slugs. To find data science jobs in New York,
+run `jobrake wellfound search --role data-scientist -l new-york`.
+
 ## Filter by employer
 
 Indeed and LinkedIn filter by employer, and both need a lookup to turn a company name into the ID a search takes:
@@ -190,9 +193,9 @@ jobrake inomics search -n 500 | jq '[.[] | select(.date != null and .date >= "20
 ## Fetch posting details
 
 Searches on Adzuna, Avature, iCIMS, INOMICS, LinkedIn, SmartRecruiters, StepStone, SuccessFactors,
-Workday, and XING don't return full descriptions by default. Pass `--details` (`details=True`) to
-fetch each posting's page during the search. All other sites already include descriptions in
-search results.
+Wellfound, Workday, and XING don't return full descriptions by default. Pass `--details`
+(`details=True`) to fetch each posting's page during the search. All other sites already include
+descriptions in search results.
 
 If some detail fetches fail, jobrake keeps the original search summary for those postings and ends
 with [`Stopped`](#recover-from-a-stopped-search), listing the missed URLs in `.failed` so you can

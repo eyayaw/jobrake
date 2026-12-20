@@ -2,6 +2,10 @@
 
 ## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.40.1...HEAD)
 
+### Added
+
+- `wellfound`: search startup jobs by role, location, or remote work and fetch individual postings.
+
 ### Fixed
 
 - `avature`: `--details` and `postings` could show `&amp;` instead of `&` in a posting's title.

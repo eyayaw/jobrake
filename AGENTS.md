@@ -95,8 +95,8 @@ automatically.
   card keeps its `site`, `id`, and `url`. `readable_url` rejects a search card whose URL `card` does
   not read back unchanged.
 - **Transport & pacing:** Callers own and close any `Fetcher` they pass in, and custom `Fetcher`s
-  must honor `follow_redirects=False` (used by LinkedIn and SuccessFactors). Only two sites are
-  paced:
+  must honor `follow_redirects=False` (used by LinkedIn, SuccessFactors, and Wellfound). Only two
+  sites are paced:
   - LinkedIn: `paced_fetch` pins fabrics, paces process-wide, retries 429s up to 5 times, and
     handles HTTPS-only LinkedIn redirects hop-by-hop. Posting-page reads use 2 workers per fabric,
     with each concurrent call running its own pool.

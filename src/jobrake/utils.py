@@ -43,6 +43,7 @@ SITE_NAMES = {
     "stepstone": "StepStone",
     "successfactors": "SuccessFactors",
     "uncareers": "UN Careers",
+    "wellfound": "Wellfound",
     "workable": "Workable",
     "workday": "Workday",
     "xing": "XING",

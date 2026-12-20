@@ -8,7 +8,7 @@
 
 ___The job boards shed new postings every day. Bring a rake.___
 
-jobrake is a Python package and CLI tool for fetching job postings from [22 job boards](#supported-job-boards)
+jobrake is a Python package and CLI tool for fetching job postings from [23 job boards](#supported-job-boards)
 without sign-in, including LinkedIn, Indeed, StepStone, academic and UN listings, and employers'
 own boards on major ATSs.
 It returns each posting in [one shared format](https://github.com/eyayaw/jobrake/blob/main/docs/reference.md#the-record),
@@ -231,6 +231,7 @@ See the [reference](https://github.com/eyayaw/jobrake/blob/main/docs/reference.m
 | <a href="https://www.stepstone.de"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/stepstone.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/stepstone.md">`stepstone`</a> | Mobile-app listings API, German job board | Optional and cached, one request per posting | — |
 | <a href="https://www.sap.com/products/hcm.html"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/successfactors.svg" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/successfactors.md">`successfactors`</a> | Career site search pages, one employer's career site | Optional and cached, one request per posting | `--board`, the career site URL |
 | <a href="https://careers.un.org"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/uncareers.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/uncareers.md">`uncareers`</a> | Web app's list API, every UN Secretariat opening | Included in search results | — |
+| <a href="https://wellfound.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/wellfound.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/wellfound.md">`wellfound`</a> | Public search pages, startup and tech jobs | Optional and cached, one request per posting | `--role`, `--location`, or `--remote` |
 | <a href="https://www.workable.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/workable.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/workable.md">`workable`</a> | Public widget API, one employer's board | Included in search results | `--board` |
 | <a href="https://www.workday.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/workday.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/workday.md">`workday`</a> | Career site JSON API, one employer's career site | Optional and cached, one request per posting | `--board`, the career site URL |
 | <a href="https://www.xing.com"><picture><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/xing-light.svg"><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/xing-dark.svg"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/xing-light.svg" alt="" height="16"></picture></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/xing.md">`xing`</a> | Mobile-app GraphQL API, German-speaking job market | Optional and cached, one request per posting | — |
@@ -292,6 +293,7 @@ Issues and pull requests are welcome. Run the test suite and linters before open
 > [StepStone](https://www.stepstone.de/ueber-stepstone/general-terms-of-use-from-april-27th-2022/),
 > [SuccessFactors](https://www.sap.com/about/legal/terms-of-use.html),
 > [UN Careers](https://www.un.org/en/about-us/terms-of-use),
+> [Wellfound](https://wellfound.com/terms),
 > [Workable](https://www.workable.com/terms),
 > [Workday](https://www.workday.com/en-us/legal/site-terms.html), and
 > [XING](https://www.xing.com/terms).
