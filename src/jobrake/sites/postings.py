@@ -29,14 +29,19 @@ class _Halt(Exception):
     """Raised by a worker to end the reads: its task group then cancels the other workers."""
 
 
-def _merge(card: JobDict, record: JobDict) -> JobDict:
-    # The card keeps its identity, and the posting's record wins wherever it has a value.
+def _values(record: JobDict) -> dict[str, Any]:
+    """Return the fields a posting has a value for, without its identity."""
     # make_job set a field the posting lacks to None or [], or left it out of the record.
-    kept: dict[str, Any] = {
+    return {
         name: value
         for name, value in record.items()
         if name not in IDENTITY_FIELDS and value not in (None, [])
     }
+
+
+def _merge(card: JobDict, record: JobDict) -> JobDict:
+    # The card keeps its identity, and the posting's record wins wherever it has a value.
+    kept = _values(record)
     if "site_data" in kept:
         # site_data holds separate fields, so the record's keys join the card's.
         kept["site_data"] = (card.get("site_data") or {}) | kept["site_data"]
@@ -49,6 +54,9 @@ async def _posting(fetcher: Fetcher, card: JobDict, read: Reader) -> JobDict | N
 
     The card gives the record its ``site`` and ``id``, and its ``url`` when the reader gives none.
     Every other field is the posting's, so a cached record and a fresh one are the same.
+
+    Raises:
+        Stopped: The posting could not be read, or none of its fields has a value.
     """
     fields = await read(fetcher, card["url"])
     if fields is None:
@@ -59,6 +67,8 @@ async def _posting(fetcher: Fetcher, card: JobDict, read: Reader) -> JobDict | N
         record = make_job(**({"url": card["url"]} | given | identity))
     except UNREADABLE as error:
         raise Stopped(f"the posting's fields are malformed: {error!r}") from None
+    if not _values(record):
+        raise Stopped("the site sent a posting with no fields jobrake reads, likely an API change")
     cache.CACHE.put([record])
     return record
 
