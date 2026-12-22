@@ -1,7 +1,6 @@
 """LinkedIn search, lookup, and posting-page tests."""
 
 import asyncio
-import importlib
 import json
 import logging
 from urllib.parse import parse_qs, urlsplit
@@ -125,15 +124,20 @@ def test_warns_on_empty_first_page(caplog):
     )
 
 
-def test_warns_when_the_offset_cap_cuts_a_search_short(caplog, monkeypatch):
-    # linkedin.search is the exported function, so import its module directly
-    search_module = importlib.import_module("jobrake.sites.linkedin.search")
-    monkeypatch.setattr(search_module, "MAX_START", 2)
-    fetcher = PagedFetcher([linkedin_card("111"), linkedin_card("222")])
+def test_warns_when_the_offset_cap_cuts_a_search_short(caplog):
+    # 100 pages of 10 cards reach offset 1,000, past which LinkedIn serves nothing.
+    pages = ["".join(linkedin_card(1000 + 10 * page + n) for n in range(10)) for page in range(100)]
+    fetcher = PagedFetcher(pages)
     with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
-        jobs = asyncio.run(linkedin.search(fetcher, query="x", location="Seattle", results=5))
-    assert [j["id"] for j in jobs] == ["111", "222"]
-    assert "serves nothing past offset 2, fewer postings than requested" in caplog.text
+        jobs = asyncio.run(linkedin.search(fetcher, query="x", location="Seattle", results=2000))
+    assert len(jobs) == 1000
+    assert "serves nothing past offset 1000, fewer postings than requested" in caplog.text
+
+
+def test_warns_when_a_geoid_search_starts_empty(caplog):
+    fetcher = StubFetcher({"seeMoreJobPostings": ok("")})
+    assert asyncio.run(linkedin.search(fetcher, geoid="102011674")) == []
+    assert "returned no postings for geoId=102011674" in caplog.text
 
 
 def test_no_warning_when_pagination_simply_ends(caplog):

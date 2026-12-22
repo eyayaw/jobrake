@@ -119,10 +119,14 @@ class Routing(StubFetcher):
         return FetchResult(url, answer.status, answer.text, learned)
 
 
+SHIPPED_DELAY = client.RETRY_DELAY  # read before ``unlimited`` sets it to 0
+
+
 def test_the_budget_is_the_measured_one():
     # The tests below derive their waits from these, so a retuning has to show up here.
     budget = (client.WINDOW, client.REQUESTS, client.RETRIES, len(client.FABRICS))
     assert budget == (11.6, 5, 5, 3)
+    assert SHIPPED_DELAY == client.WINDOW
 
 
 def test_a_new_process_pins_each_request_to_a_measured_fabric_in_turn():

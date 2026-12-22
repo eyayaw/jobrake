@@ -2,10 +2,13 @@
 
 import asyncio
 import json
+from datetime import datetime
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fakes import PagedFetcher, StubFetcher, ok
 
+from jobrake import utils
 from jobrake.fetchkit import FetchResult
 from jobrake.sites import stepstone
 
@@ -137,6 +140,21 @@ def test_search_pages_until_the_reported_total_with_its_filters_on_every_page() 
     assert len(fetcher.requests) == 2
     assert [headers["ApiKey"] for headers in fetcher.headers] == [stepstone.APP_KEY] * 2
     assert "workFromHome=1" in fetcher.requests[1]
+
+
+def test_search_sends_its_radius_and_the_time_the_age_limit_starts(monkeypatch) -> None:
+    class Noon(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 22, 12, tzinfo=tz)
+
+    monkeypatch.setattr(utils, "datetime", Noon)
+    fetcher = PagedFetcher([_page([], 0)])
+    asyncio.run(stepstone.search(fetcher, location="Mannheim", radius=50, max_age_hours=24))
+
+    sent = parse_qs(urlsplit(fetcher.requests[0]).query)
+    assert sent["radius"] == ["50"]
+    assert sent["sinceDate"] == ["1797854400000"]  # 2026-12-21 12:00 UTC in milliseconds
 
 
 def test_blank_search_terms_are_left_out_of_the_request() -> None:

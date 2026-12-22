@@ -58,6 +58,16 @@ def test_httpx_fetcher_gets_and_posts_json():
     assert (post.error, post.status, post.text) == ("HTTP 503", 503, "posted")
 
 
+def test_a_request_looks_like_a_browsers_and_times_out_after_30_seconds():
+    def respond(request):
+        sent = [request.headers["user-agent"], request.extensions["timeout"]["read"]]
+        return httpx.Response(200, text=json.dumps(sent))
+
+    agent, timeout = json.loads(run_with(respond, "https://example.test").text)
+    assert "Chrome/" in agent
+    assert timeout == 30
+
+
 def test_a_callers_header_replaces_the_default_whatever_its_case():
     def respond(request):
         return httpx.Response(200, text=json.dumps(request.headers.get_list("user-agent")))
