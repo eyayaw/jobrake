@@ -293,32 +293,51 @@ def test_indeed_malformed_later_page_keeps_collected_jobs():
     assert [job["id"] for job in stop.value.partial] == ["a"]
 
 
+# A posting of Indeed's search API, fetched 2026-12-22, with its description cut to the first
+# sentence and its attributes to those jobrake reads plus two it leaves out.
+POSTING = {
+    "key": "7d5b43132c74afc5",
+    "title": "International Trade Analyst",
+    "language": "en",
+    "datePublished": 1796796000000,
+    "expirationDate": 1797919200000,
+    "description": {
+        "html": '<div><h2 class="jobSectionHeader"><b>Summary</b></h2>\n<p>The U.S. International '
+        "Trade Commission is an independent Federal agency.</p></div>"
+    },
+    "location": {
+        "city": "Washington",
+        "admin1Code": "DC",
+        "countryCode": "US",
+        "latitude": 38.89632,
+        "longitude": -76.999306,
+    },
+    "employer": {
+        "name": "United States International Trade Commission",
+        "relativeCompanyPageUrl": "/cmp/United-States-International-Trade-Commission",
+        "dossier": {
+            "images": {
+                "squareLogoUrl": "https://d2q79iu7y748jz.cloudfront.net/s/_squarelogo/256x256/"
+                "efc260348edead01cfec80462e466323"
+            }
+        },
+    },
+    "recruit": {"viewJobUrl": "https://www.usajobs.gov:443/job/895886200"},
+    "compensation": {
+        "baseSalary": {"unitOfWork": "YEAR", "range": {"min": 169279.0, "max": 197200.0}},
+        "currencyCode": "USD",
+    },
+    "attributes": [
+        {"label": "Statistics"},
+        {"label": "Full-time"},
+        {"label": "Hybrid work"},
+        {"label": "In-person"},
+    ],
+}
+
+
 def rich_job(**overrides):
-    return {
-        "key": "a",
-        "title": "Nurse",
-        "datePublished": 1717200000000,
-        "expirationDate": 1719792000000,
-        "description": {"html": "<p>Role</p>"},
-        "location": {
-            "city": "Boston",
-            "admin1Code": "MA",
-            "countryCode": "US",
-            "latitude": 42.36,
-            "longitude": -71.06,
-        },
-        "employer": {
-            "name": "Acme Health",
-            "relativeCompanyPageUrl": "/cmp/Acme-Health",
-            "dossier": {"images": {"squareLogoUrl": "https://img/logo.png"}},
-        },
-        "recruit": {"viewJobUrl": "https://acme.example/careers/1"},
-        "compensation": {
-            "baseSalary": {"unitOfWork": "HOUR", "range": {"min": 38.2, "max": 77.4}},
-            "currencyCode": "USD",
-        },
-        "attributes": [{"label": "Full-time"}, {"label": "401(k)"}, {"label": "Remote"}],
-    } | overrides
+    return POSTING | overrides
 
 
 def parse_one(job):
@@ -328,31 +347,45 @@ def parse_one(job):
     return parsed
 
 
-def test_indeed_maps_detail_onto_the_model():
-    job = parse_one(rich_job(key=" padded ", language="nl"))
-    assert job["id"] == "padded"
-    assert job["url"] == "https://www.indeed.com/viewjob?jk=padded"
-    assert job["language"] == "nl"
-    assert job["posted_at"] == "2024-06-01T00:00:00+00:00"
-    assert job["expires_at"] == "2024-07-01T00:00:00+00:00"
-    assert job["date"] == "2024-06-01"  # derived, not restated
-    assert job["company_url"] == "https://www.indeed.com/cmp/Acme-Health"
-    assert job["company_logo"] == "https://img/logo.png"
-    assert job["apply_url"] == "https://acme.example/careers/1"
-    assert job["employment_type"] == "full_time"  # the unified form
-    assert job["workplace_type"] == "remote"
-    assert (job["salary_min"], job["salary_max"]) == (38.2, 77.4)
-    assert (job["salary_currency"], job["salary_period"]) == ("USD", "HOUR")
-    assert job["locations"] == [
-        {
-            "name": "Boston, MA, US",
-            "city": "Boston",
-            "region": "MA",
-            "country_code": "US",
-            "latitude": 42.36,
-            "longitude": -71.06,
-        }
-    ]
+def test_a_posting_parses_into_a_whole_record():
+    assert parse_one(POSTING) == {
+        "site": "indeed",
+        "id": "7d5b43132c74afc5",
+        "url": "https://www.indeed.com/viewjob?jk=7d5b43132c74afc5",
+        "title": "International Trade Analyst",
+        "company": "United States International Trade Commission",
+        "locations": [
+            {
+                "name": "Washington, DC, US",
+                "city": "Washington",
+                "region": "DC",
+                "country_code": "US",
+                "latitude": 38.89632,
+                "longitude": -76.999306,
+            }
+        ],
+        "date": "2026-12-09",
+        "description": "Summary\nThe U.S. International Trade Commission is an independent Federal "
+        "agency.",
+        "language": "en",
+        "company_url": "https://www.indeed.com/cmp/United-States-International-Trade-Commission",
+        "company_logo": "https://d2q79iu7y748jz.cloudfront.net/s/_squarelogo/256x256/"
+        "efc260348edead01cfec80462e466323",
+        "employment_type": "full_time",
+        "workplace_type": "hybrid",
+        "salary_min": 169279.0,
+        "salary_max": 197200.0,
+        "salary_currency": "USD",
+        "salary_period": "YEAR",
+        "posted_at": "2026-12-09T06:00:00+00:00",
+        "expires_at": "2026-12-22T06:00:00+00:00",
+        "apply_url": "https://www.usajobs.gov:443/job/895886200",
+    }
+
+
+def test_a_padded_posting_key_is_stripped():
+    job = parse_one(rich_job(key=" padded "))
+    assert (job["id"], job["url"]) == ("padded", "https://www.indeed.com/viewjob?jk=padded")
 
 
 def test_indeed_omits_the_detail_a_posting_lacks():
@@ -366,18 +399,19 @@ def test_indeed_omits_the_detail_a_posting_lacks():
 
 
 @pytest.mark.parametrize(
-    ("salary_range", "salary"),
+    ("period", "salary_range", "salary"),
     [
         # AtLeast has no upper bound.
-        ({"min": 90000.0}, {"salary_min": 90000.0, "salary_period": "YEAR"}),
+        ("HOUR", {"min": 38.2}, {"salary_min": 38.2, "salary_period": "HOUR"}),
         (
+            "YEAR",
             {"value": 120000.0},
             {"salary_min": 120000.0, "salary_max": 120000.0, "salary_period": "YEAR"},
         ),
     ],
 )
-def test_indeed_single_bound_salaries(salary_range, salary):
-    compensation = {"baseSalary": {"unitOfWork": "YEAR", "range": salary_range}}
+def test_indeed_single_bound_salaries(period, salary_range, salary):
+    compensation = {"baseSalary": {"unitOfWork": period, "range": salary_range}}
     job = parse_one(rich_job(compensation=compensation))
     assert {key: value for key, value in job.items() if key.startswith("salary_")} == salary
 
@@ -392,6 +426,7 @@ def test_indeed_reads_the_workplace_from_its_exact_tags():
         job = parse_one(rich_job(attributes=[{"label": label} for label in labels]))
         return job.get("workplace_type")
 
+    assert workplace("Remote") == "remote"
     assert workplace("Remote sensing observations") is None  # a skill, not a workplace
     # Tags from postings that Indeed's hybrid filter returned on 2026-10-28.
     assert workplace("Hybrid work", "Office") == "hybrid"

@@ -10,7 +10,7 @@ from fakes import PagedFetcher, StubFetcher, network_down, not_found, ok, rate_l
 
 from jobrake import Stopped, cache
 from jobrake.fetchkit import FetchResult
-from jobrake.models import IDENTITY_FIELDS, SUMMARY_FIELDS, JobDict
+from jobrake.models import JobDict
 from jobrake.sites import linkedin
 from jobrake.sites.linkedin import client
 
@@ -49,12 +49,103 @@ def test_linkedin_parses_cards_and_dedups_by_posting_id():
         "https://www.linkedin.com/jobs/view/222",
     ]
     assert jobs[0]["id"] == "111"
-    assert jobs[0]["title"] == "Economist"
-    assert jobs[0]["company"] == "Acme"
-    assert jobs[0]["locations"] == [{"name": "Seattle, WA"}]
-    assert jobs[0]["date"] == "2026-08-01"
-    # search cards carry no detail fields
-    assert set(jobs[0]) == {*IDENTITY_FIELDS, *SUMMARY_FIELDS}
+
+
+# Posting 4502859865 as the guest search listed it and as its own page showed it, fetched
+# 2026-12-22 and trimmed to the markup jobrake reads, with the description cut to one sentence.
+SERVED_URL = (
+    "https://uk.linkedin.com/jobs/view/lead-economist-and-policy-specialist-at-rssb-4502859865"
+)
+SERVED_CARD = f"""<li>
+  <div class="base-card base-search-card" data-entity-urn="urn:li:jobPosting:4502859865">
+    <a class="base-card__full-link" href="{SERVED_URL}?position=2&amp;pageNum=0">
+      <span class="sr-only">
+        Lead Economist and Policy Specialist
+      </span>
+    </a>
+    <div class="base-search-card__info">
+      <h3 class="base-search-card__title">Lead Economist and Policy Specialist</h3>
+      <h4 class="base-search-card__subtitle">
+        <a class="hidden-nested-link" href="https://uk.linkedin.com/company/rssb?trk=x">
+          RSSB
+        </a>
+      </h4>
+      <div class="base-search-card__metadata">
+        <span class="job-search-card__location">
+          London Area, United Kingdom
+        </span>
+        <span class="job-posting-benefits__text">Be an early applicant</span>
+        <time class="job-search-card__listdate" datetime="2026-12-21">1 day ago</time>
+      </div>
+    </div>
+  </div>
+</li>"""
+SERVED_PAGE = """<html><head><script type="application/ld+json">{
+  "@context": "http://schema.org", "@type": "JobPosting",
+  "datePosted": "2026-12-21T12:41:57.000Z", "validThrough": "2027-01-20T12:41:56.000Z",
+  "title": "Lead Economist and Policy Specialist", "employmentType": "FULL_TIME",
+  "description": "&lt;p&gt;RSSB is seeking a Lead Economist &amp;amp; Policy Specialist.&lt;/p&gt;",
+  "hiringOrganization": {"@type": "Organization", "name": "RSSB",
+    "sameAs": "https://uk.linkedin.com/company/rssb",
+    "logo": "https://media.licdn.com/dms/image/rssb_logo?e=2147483647&amp;v=beta"},
+  "industry": "Rail Transportation", "skills": "",
+  "jobLocation": {"@type": "Place", "address": {"@type": "PostalAddress", "addressCountry": "GB",
+    "addressLocality": "London Area", "addressRegion": null, "streetAddress": null},
+    "latitude": 51.51649, "longitude": -0.128427},
+  "educationRequirements": {"@type": "EducationalOccupationalCredential",
+    "credentialCategory": "bachelor degree"},
+  "experienceRequirements": {"@type": "OccupationalExperienceRequirements",
+    "monthsOfExperience": 6}
+}</script></head><body>
+<button data-tracking-control-name="public_jobs_apply-link-onsite" id="topbar-apply">Apply</button>
+<a class="topcard__org-name-link" href="https://uk.linkedin.com/company/rssb?trk=x"> RSSB </a>
+<span class="topcard__flavor topcard__flavor--bullet"> London Area, United Kingdom </span>
+<figcaption class="num-applicants__caption"> Be among the first 25 applicants </figcaption>
+</body></html>"""
+SERVED_SUMMARY = {
+    "site": "linkedin",
+    "id": "4502859865",
+    "url": SERVED_URL,
+    "title": "Lead Economist and Policy Specialist",
+    "company": "RSSB",
+    "locations": [{"name": "London Area, United Kingdom"}],
+    "date": "2026-12-21",
+}
+
+
+def test_a_search_card_parses_into_a_whole_record():
+    fetcher = StubFetcher({"seeMoreJobPostings": ok(SERVED_CARD)})
+    assert asyncio.run(linkedin.search(fetcher, location="London, England", results=1)) == [
+        SERVED_SUMMARY
+    ]
+
+
+def test_details_fill_a_card_into_a_whole_record():
+    fetcher = StubFetcher({"seeMoreJobPostings": ok(SERVED_CARD), SERVED_URL: ok(SERVED_PAGE)})
+    search = linkedin.search(fetcher, location="London, England", results=1, details=True)
+    assert asyncio.run(search) == [
+        SERVED_SUMMARY
+        | {
+            "locations": [
+                {
+                    "name": "London Area, United Kingdom",
+                    "city": "London Area",
+                    "country_code": "GB",
+                    "latitude": 51.51649,
+                    "longitude": -0.128427,
+                }
+            ],
+            "description": "RSSB is seeking a Lead Economist & Policy Specialist.",
+            "company_url": "https://uk.linkedin.com/company/rssb",
+            "company_logo": "https://media.licdn.com/dms/image/rssb_logo?e=2147483647&v=beta",
+            "employment_type": "full_time",
+            "posted_at": "2026-12-21T12:41:57.000Z",
+            "expires_at": "2027-01-20T12:41:56.000Z",
+            "apply_type": "onsite",
+            "experience_months": 6,
+            "education": "bachelor degree",
+        }
+    ]
 
 
 def test_pagination_advances_by_every_served_card_until_an_empty_page(caplog):
