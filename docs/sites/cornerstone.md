@@ -41,3 +41,9 @@ employment type, workplace type, and separate application URLs aren't available 
 - `description` comes directly from the search payload; extra blocks that some employers render on
   individual pages (like summary tables or selection criteria) aren't included.
 - `posted_at` and `expires_at` are calendar dates with no time component.
+
+## Requests
+
+A career site's `robots.txt` asks for 10 seconds between requests. A search requests one page from the
+career site, and its results come from a separate Cornerstone API host, whose `robots.txt` sets no
+rules.

@@ -54,8 +54,8 @@ require `--details` (see [Fields by site](#fields-by-site)). jobrake omits detai
 `employment_type` slugifies the site's label, normalizing `contractor` to `contract` and `intern`
 to `internship`. Indeed uses a fixed set of six labels, while other boards are free-form (for
 example, TomTom's Lever board labels roles `employee_full_time`).
-Ashby and LinkedIn's page markup report `salary_period` as `HOUR`, `DAY`, `WEEK`, `MONTH`, or
-`YEAR`; Indeed and LinkedIn's structured data pass through as sent.
+`salary_period` is usually `HOUR`, `DAY`, `WEEK`, `MONTH`, or `YEAR`. Indeed, Wellfound, and
+LinkedIn's structured data pass through as sent, so other values are possible.
 `workplace_type` is only set when explicitly stated by the site, so omitting it means unknown rather
 than on-site.
 
@@ -79,8 +79,7 @@ places sharing a name with different fields (like `Remote` in two countries) sta
 Postings can have two date fields: `date` for the calendar date (`2026-09-19`) and `posted_at` for
 the full timestamp when available (`2026-09-19T05:00:00+00:00`), or the calendar date otherwise.
 Usually `date` comes from the search result, falling back to the calendar part of `posted_at`.
-On Adzuna, Avature, iCIMS, LinkedIn, Workday, StepStone, SuccessFactors, INOMICS, and Wellfound
-with `--details`, `date` is updated to the calendar date of the posting page's `posted_at` (keeping
+With `--details`, `date` is updated to the calendar date of the posting page's `posted_at` (keeping
 the search result's date if the page has none).
 Use `date` for day-level filtering and `posted_at` when you need a time of day.
 Site-specific date formats (like Lever's epoch milliseconds or INOMICS's day-first dates) are
@@ -280,7 +279,8 @@ To use another HTTP client, implement the `Fetcher` protocol from `jobrake.fetch
 an async `fetch(url, *, headers=None, json=None, follow_redirects=True)`
 that sends a POST when `json` is given.
 With `follow_redirects=False`, return the first response,
-including its `Location` header. LinkedIn uses this to pace each redirect hop.
+including its `Location` header. LinkedIn uses this to pace each redirect hop, and SuccessFactors
+and Wellfound to avoid following a redirect to an unrelated page.
 `fetch` returns a `FetchResult`:
 
 | Field     | Value                                                   |
