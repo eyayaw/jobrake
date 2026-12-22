@@ -1,15 +1,18 @@
 """SQLite cache of fetched postings as whole ``JobDict`` records."""
 
 import contextlib
+import functools
 import json
 import logging
 import math
 import os
 import sqlite3
 import sys
+import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Concatenate
 
 from jobrake.models import JobDict, make_job
 from jobrake.utils import site_name
@@ -82,6 +85,17 @@ def _locked(error: Exception) -> bool:
     return code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
 
+def _one_thread_at_a_time[**P, R](
+    method: Callable[Concatenate["Cache", P], R],
+) -> Callable[Concatenate["Cache", P], R]:
+    @functools.wraps(method)
+    def locked(self: "Cache", *args: P.args, **kwargs: P.kwargs) -> R:
+        with self._lock:
+            return method(self, *args, **kwargs)
+
+    return locked
+
+
 class Cache:
     """
     Store whole ``JobDict`` records in one SQLite table, keyed by site and posting ID.
@@ -92,6 +106,7 @@ class Cache:
     A storage or decoding failure logs one warning with the path and disables this instance,
     so callers see misses and keep fetching. If another connection holds the database locked past
     SQLite's busy timeout, the cache is skipped for ``LOCK_PAUSE`` seconds.
+    Threads can share one instance.
 
     Attributes:
         path: SQLite database path, or ``None`` if no home directory could be resolved.
@@ -107,6 +122,9 @@ class Cache:
         """
         self.ttl = _env_seconds("JOBRAKE_CACHE_TTL", TTL)
         self.path = Path(path) if path else _default_path()
+        # A program can run one event loop per thread, and they all use one connection. The lock is
+        # reentrant because a failed get or put calls close.
+        self._lock = threading.RLock()
         self._conn: sqlite3.Connection | None = None
         self._broken = self.path is None
         self._paused_until = -math.inf  # time.monotonic() before which a lock skips the cache
@@ -119,7 +137,7 @@ class Cache:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             # Allow short commits without blocking the event loop for SQLite's default five seconds.
-            self._conn = sqlite3.connect(self.path, timeout=0.05)
+            self._conn = sqlite3.connect(self.path, timeout=0.05, check_same_thread=False)
             self._conn.execute(_SCHEMA)
             self._conn.execute("DELETE FROM jobs WHERE stored_at < ?", (time.time() - self.ttl,))
             self._conn.commit()
@@ -127,6 +145,7 @@ class Cache:
             self._fail(error)
         return self._conn
 
+    @_one_thread_at_a_time
     def close(self) -> None:
         """Close the SQLite connection. A working cache reopens it on the next read or write."""
         if self._conn is not None:
@@ -159,6 +178,7 @@ class Cache:
             error,
         )
 
+    @_one_thread_at_a_time
     def get(self, site: str, ids: Iterable[str]) -> dict[str, JobDict]:
         """
         Read the fresh records of one site for the requested posting IDs.
@@ -199,6 +219,7 @@ class Cache:
             )
         return found
 
+    @_one_thread_at_a_time
     def put(self, jobs: Iterable[JobDict]) -> None:
         """
         Store records, each under its own site and ID, replacing an older row.
@@ -227,6 +248,6 @@ def __getattr__(name: str) -> Cache:
     # One cache per process, built when a fetch first reads ``CACHE``. Its environment settings are
     # read at that moment, so importing jobrake neither reads them nor warns about them.
     if name == "CACHE":
-        cache = globals()["CACHE"] = Cache()
-        return cache
+        # setdefault keeps the first cache when several threads get here at once.
+        return globals().setdefault("CACHE", Cache())
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
