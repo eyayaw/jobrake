@@ -166,10 +166,10 @@ months) it asks for, the salary range, and whether you apply on LinkedIn
 (`apply_type` is `onsite`) or on the employer's site (`offsite`).
 Every key is in the [reference](../reference.md#fields-by-site).
 
-Some of these fields hold less than their names promise:
+Some of these fields tell you less than their names suggest:
 
 - LinkedIn keeps serving postings that no longer take applications.
-  When the page says so, `site_data` holds `"closed": true`, but a posting without it may be closed too.
+  When the page says so, `site_data` includes `"closed": true`, but a posting without it may be closed too.
 - A posting placed in a whole country, such as "United States" or "Netherlands",
   often comes without its dates, coordinates, and requirements.
 - With `--details`, `locations` comes from the page, with the city, region, country code, and
@@ -196,6 +196,8 @@ empty, even if a search result had it.
 
 LinkedIn limits how much a visitor without an account may ask for, so jobrake goes slowly on
 purpose, at about one request a second after a short burst.
+LinkedIn answers from three data centers and limits each one separately. jobrake sets a routing
+cookie to spread its requests over all three, so it can send about three times as many as with one.
 Searches, lookups, and posting pages all count, so a `--details` search takes roughly a second per
 posting, sometimes more.
 Each run keeps its own pace, so we advise against running two at once from the same IP:
