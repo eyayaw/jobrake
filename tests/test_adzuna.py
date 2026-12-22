@@ -366,7 +366,7 @@ def test_details_read_a_direct_link_page_and_ignore_its_mislabeled_salary() -> N
     ]
 
 
-def test_details_annualize_an_advertised_monthly_salary() -> None:
+def test_details_read_the_yearly_salary_adzuna_works_out_from_a_monthly_one() -> None:
     _, [job] = _details_search(CARDS[2:], {"id=5960462755": ok(json.dumps(AD_ADVERTISED))})
     assert job["description"] == "Research and statistics on the coffee economy."
     assert job["salary_min"] == 42000.0
@@ -408,6 +408,18 @@ def test_details_keep_the_card_of_a_deleted_ad() -> None:
     deleted = {"ad": {**AD_PREDICTED["ad"], "is_deleted": 1}}
     _, [job] = _details_search(CARDS[:1], {"id=5575618204": ok(json.dumps(deleted))})
     assert job["title"] == "Commodities Macro Analyst"
+    assert "description" not in job
+
+
+@pytest.mark.parametrize("status", [404, 410])
+@pytest.mark.parametrize(
+    ("card", "address"),
+    [(CARDS[0], "/get_ad?"), (CARDS[1], "/jobs/details/5960371925")],
+    ids=["get-ad", "details-page"],
+)
+def test_details_keep_the_card_of_a_gone_ad(card, address: str, status: int) -> None:
+    _, [job] = _details_search([card], {address: FetchResult("stub", status)})
+    assert job["title"] == card["title"]
     assert "description" not in job
 
 

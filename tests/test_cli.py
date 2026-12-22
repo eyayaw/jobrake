@@ -29,6 +29,7 @@ JOBS = [
         url="https://example.com/1",
         site="indeed",
         locations=[{"name": "Seattle, WA", "city": "Seattle"}, {"name": "Portland, OR"}],
+        keywords=["labor", "trade"],
         site_data={"team": "Économie", "levels": ["Senior"]},
         description="line one\nline two",
         language="en",
@@ -327,6 +328,7 @@ def test_output_csv_roundtrips_hostile_fields(run_cli, tmp_path, capsys):
     nested = [
         {
             "locations": "Seattle, WA; Portland, OR",
+            "keywords": "labor; trade",
             "site_data": '{"team": "Économie", "levels": ["Senior"]}',
         },
         {"locations": "Remote", "site_data": ""},
@@ -406,7 +408,9 @@ def _child_env(tmp_path):
 def test_ctrl_c_kills_the_real_process_with_sigint(tmp_path):
     # The unit test above stubs out the signal, so only a real process shows the CLI dies of it.
     code = (
-        "import asyncio, fakesite, functools, sys\n"
+        "import asyncio, fakesite, functools, signal, sys\n"
+        # A suite started as a shell's background job hands its children an ignored SIGINT.
+        "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
         "from jobrake import cli, sites\n"
         "@functools.wraps(fakesite.search)\n"
         "async def search(fetcher, **options):\n"

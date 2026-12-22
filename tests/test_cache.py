@@ -15,7 +15,7 @@ from unittest import mock
 import pytest
 
 from jobrake import cache as cache_module
-from jobrake.cache import LOCK_PAUSE, TTL, Cache
+from jobrake.cache import TTL, Cache
 from jobrake.models import make_job
 
 JOB = make_job(
@@ -155,7 +155,9 @@ def test_a_lock_another_connection_holds_pauses_the_cache_and_keeps_it(
     assert cache.get("linkedin", ["111"]) == {}
     cache.put([{**JOB, "id": "333"}])
     assert caplog.text.count("is locked by another connection") == 1
-    clock[0] += LOCK_PAUSE
+    clock[0] = 59
+    assert cache.get("linkedin", ["111"]) == {}
+    clock[0] = 60
     cache.put([{**JOB, "id": "444"}])
     assert cache.get("linkedin", ["111", "222", "333", "444"]).keys() == {"111", "444"}
 
@@ -184,7 +186,29 @@ def test_environment_supplies_path_and_ttl(tmp_path, monkeypatch):
 @pytest.mark.parametrize("seconds", ["", "0", "-1", "weekly", "inf", "nan"])
 def test_an_unusable_environment_ttl_falls_back(monkeypatch, seconds):
     monkeypatch.setenv("JOBRAKE_CACHE_TTL", seconds)
-    assert Cache().ttl == TTL
+    assert Cache().ttl == 604800  # 7 days
+
+
+@pytest.mark.parametrize(
+    ("platform", "variable", "folder"),
+    [
+        ("darwin", None, "home/Library/Caches"),
+        ("win32", None, "home/AppData/Local"),
+        ("win32", "LOCALAPPDATA", "set"),
+        ("linux", None, "home/.cache"),
+        ("linux", "XDG_CACHE_HOME", "set"),
+    ],
+)
+def test_the_default_path_is_the_platforms_cache_folder(
+    monkeypatch, tmp_path, platform, variable, folder
+):
+    for name in ("LOCALAPPDATA", "XDG_CACHE_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    if variable:
+        monkeypatch.setenv(variable, str(tmp_path / "set"))
+    monkeypatch.setattr("jobrake.cache.Path.home", lambda: tmp_path / "home")
+    monkeypatch.setattr("jobrake.cache.sys.platform", platform)
+    assert Cache().path == tmp_path / folder / "jobrake" / "jobrake.sqlite3"
 
 
 def test_an_unexpandable_cache_path_disables_the_cache(monkeypatch, tmp_path, caplog):
