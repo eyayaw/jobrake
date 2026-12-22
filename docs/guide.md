@@ -51,21 +51,13 @@ run `jobrake wellfound search --role data-scientist -l new-york`.
 Indeed and LinkedIn filter by employer, and both need a lookup to turn a company name into the ID a search takes:
 
 ```sh
-jobrake indeed companies "Booking" -c nl
+jobrake indeed companies "ASML" -c nl
 ```
 ```json
 [
   {
-    "id": "8e8f030e53ea29e4",
-    "name": "Booking.com"
-  },
-  {
-    "id": "aee0b02548b689e2",
-    "name": "Booking Experts"
-  },
-  {
-    "id": "542f63b11393c5a9",
-    "name": "BookingGo"
+    "id": "44183f2b458c555c",
+    "name": "ASML"
   }
 ]
 ```
@@ -93,11 +85,11 @@ jobrake linkedin companies "Booking"
 Pass the `id` of the employer you want to `--company-ids`:
 
 ```sh
-jobrake indeed search -c nl -q "data scientist" --company-ids 8e8f030e53ea29e4
+jobrake indeed search -c nl -q engineer --company-ids 44183f2b458c555c
 jobrake linkedin search -l "Netherlands" --company-ids 11348 215713
 ```
 
-The Indeed search returns Booking.com postings; the LinkedIn search returns postings from both
+The Indeed search returns ASML postings; the LinkedIn search returns postings from both
 Booking.com and ING Nederland (ID `215713`).
 Indeed allows one employer per search, while LinkedIn accepts several.
 

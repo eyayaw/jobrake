@@ -31,7 +31,7 @@ Indeed sends the details it has with the search results, so there is no need for
 | `--max-age-hours`, `-a` | the oldest posting to keep, in hours                  | no age limit      |
 | `--company-ids`         | one Indeed employer key                               | every employer    |
 | `--language`            | a language code                                       | every language    |
-| `--attributes`          | attribute codes, all of which a posting must carry    | none              |
+| `--attributes`          | attribute codes every posting must have               | none              |
 | `--remote`              | keep only postings Indeed tags Remote                 | off               |
 
 ### Country and location
@@ -56,8 +56,8 @@ The operators combine, as the last two lines below show.
 
 ```text
 title:(data OR research)
-company:"Booking.com"
-title:analyst company:Booking.com
+company:ASML
+title:analyst company:ASML
 title:analyst -senior
 ```
 
@@ -87,11 +87,11 @@ Find an Indeed employer key by looking up the company name with
 [`jobrake indeed companies`](#lookups), then pass it to `--company-ids`:
 
 ```sh
-jobrake indeed search -c nl -q "data scientist" --company-ids 8e8f030e53ea29e4
-jobrake indeed search -c nl --company-ids 8e8f030e53ea29e4
+jobrake indeed search -c nl -q engineer --company-ids 44183f2b458c555c
+jobrake indeed search -c nl --company-ids 44183f2b458c555c
 ```
 
-This key selects _Booking.com_. Leave out `--query` to search all its openings in the Netherlands.
+This key selects _ASML_. Leave out `--query` to search all its openings in the Netherlands.
 Indeed intersects the keys it receives, so a search takes one employer key and rejects more.
 Search one employer at a time and combine the results.
 
@@ -117,10 +117,10 @@ jobrake indeed search -q economist -c us --attributes CF3CP 6QC5F
 ```
 
 `X62BT` selects Python. The second search requires both Full-time (`CF3CP`) and
-Doctoral degree (`6QC5F`), because codes intersect: every returned posting carries every code you list.
+Doctoral degree (`6QC5F`), because every returned posting has all the codes you list.
 To match any of several codes, run separate searches and combine the results.
-A posting can hold codes that look mutually exclusive, so a Full-time match may carry
-Part-time as well when the employer offers either arrangement. The filter has no way to exclude a code.
+A posting can have codes that look mutually exclusive, so a Full-time match may also be tagged
+Part-time when the employer offers either arrangement. The filter has no way to exclude a code.
 
 Pass `--remote` to search postings that Indeed tags Remote:
 
@@ -128,7 +128,7 @@ Pass `--remote` to search postings that Indeed tags Remote:
 jobrake indeed search -q "econometrics" -c us --remote
 ```
 
-`--remote` is shorthand for `--attributes DSQF7`, so a posting must carry the Remote tag
+`--remote` is shorthand for `--attributes DSQF7`, so a posting must have the Remote tag
 and every other code you pass.
 The tag reflects Indeed's classification.
 Check the posting for residency and workplace requirements.
@@ -168,7 +168,7 @@ Choose the employer whose postings you want.
 
 `jobrake indeed attributes <query>` reads the first 100 postings that match a job title or
 keywords and prints their attribute codes, as `id` and `name`. It applies no posting-age restriction.
-Those postings carry hundreds of attributes between them.
+Together, those postings have hundreds of attributes.
 Search the list by label:
 
 ```sh
