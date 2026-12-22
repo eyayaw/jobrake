@@ -113,6 +113,14 @@ def test_search_parses_each_card_and_drops_a_zero_coordinate() -> None:
     ]
 
 
+def test_an_escaped_title_is_decoded() -> None:
+    # As the search API sent posting 14061975 on 2026-12-22.
+    escaped = {**CARDS[0], "title": "(Associate) Manager Data Science &amp; AI (m/w/d)"}
+    [job] = asyncio.run(stepstone.search(PagedFetcher([_page([escaped], 1)]), query="data"))
+
+    assert job["title"] == "(Associate) Manager Data Science & AI (m/w/d)"
+
+
 def test_a_card_on_the_prime_meridian_keeps_its_coordinates() -> None:
     greenwich = {**CARDS[0], "location": "Greenwich", "latitude": 51.48, "longitude": 0.0}
     [job] = asyncio.run(stepstone.search(PagedFetcher([_page([greenwich], 1)]), query="data"))

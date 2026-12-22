@@ -5,6 +5,7 @@ import logging
 import re
 import uuid
 from collections.abc import AsyncGenerator
+from html import unescape
 from typing import TYPE_CHECKING, Annotated, Any
 from urllib.parse import urlencode, urljoin
 
@@ -82,7 +83,8 @@ def _parse_card(listing: dict[str, Any]) -> JobDict:
         site="stepstone",
         id=posting_id,
         url=url,
-        title=listing.get("title"),
+        # The search API escapes some titles, as in "GenAI &amp; NLP".
+        title=unescape(as_str(listing.get("title")) or ""),
         company=listing.get("companyName"),
         locations=[_place(listing)],
         date=epoch_ms_to_iso(listing.get("datePosted"), name="date", url=url),
