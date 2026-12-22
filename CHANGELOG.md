@@ -43,6 +43,7 @@
 
 - `academictransfer`: searches work again after AcademicTransfer replaced its API
   ([#50](https://github.com/eyayaw/jobrake/issues/50)).
+- `stepstone`: titles could show `&amp;` instead of `&`.
 
 ## [0.41.0](https://github.com/eyayaw/jobrake/releases/tag/v0.41.0) - 2026-12-20
 
