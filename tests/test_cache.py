@@ -7,11 +7,14 @@ import os
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 import pytest
 
+from jobrake import cache as cache_module
 from jobrake.cache import LOCK_PAUSE, TTL, Cache
 from jobrake.models import make_job
 
@@ -44,6 +47,36 @@ def test_a_record_comes_back_under_its_own_site(make_cache):
     cache.put([JOB])
     assert cache.get("linkedin", ["111", "999"]) == {"111": JOB}
     assert cache.get("indeed", ["111"]) == {}
+
+
+def test_threads_share_the_cache(make_cache):
+    cache = make_cache()
+    start = threading.Barrier(8)
+
+    def store_and_read(worker):
+        start.wait()
+        ids = [f"{worker}-{n}" for n in range(50)]
+        for posting_id in ids:
+            cache.put([JOB | {"id": posting_id}])
+            cache.close()
+        return len(cache.get("linkedin", ids))
+
+    with ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(store_and_read, range(8))) == [50] * 8
+
+
+def test_threads_that_first_use_the_cache_together_get_the_same_one(monkeypatch):
+    building = threading.Barrier(2, timeout=10)
+
+    def build():
+        building.wait()  # both threads are past the lookup before either cache exists
+        return object()
+
+    monkeypatch.setattr(cache_module, "Cache", build)
+    monkeypatch.delattr(cache_module, "CACHE")
+    with ThreadPoolExecutor(2) as pool:
+        first, second = pool.map(lambda _: cache_module.CACHE, range(2))
+    assert first is second
 
 
 def test_a_lookup_past_sqlites_parameter_limit_finds_its_records_and_keeps_the_cache(make_cache):
