@@ -130,6 +130,9 @@ automatically.
   "job" and "job dict" only where the package promises them (`models`, `scrape`, and the README).
   Describe detail fields as what we extract when present (avoid "the posting states"). Keep
   "hydrate" in code docstrings; README says "fetch" or "fill".
+- jobrake states `robots.txt` rules and does not enforce them: following a site's rules is up to the
+  user. When `robots.txt` disallows an address jobrake requests, say so under `Terms` on that site's
+  page. Do not give `robots.txt` as the reason jobrake leaves something out.
 - Tagline at the top of `README.md`: `"The job boards shed new postings every day. Bring a rake."`
 - Doc layout:
   - `README.md`: install, real runnable example + output, shared options, formats, sites table,

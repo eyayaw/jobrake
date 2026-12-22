@@ -28,9 +28,8 @@ Nothing in an address says that a career site runs on SuccessFactors. Two signs 
 the job search is at `/search/`, and a posting's address ends in `/job/<title>/<number>/`. If the
 address belongs to another kind of site, the search stops and says so.
 
-Some SuccessFactors sites use a newer job search that loads its results from an address the
-site's `robots.txt` disallows, as `jobs.bombardier.com` does. jobrake doesn't read those, and the
-search stops with a message.
+Some SuccessFactors sites, such as `jobs.bombardier.com`, use a newer job search that loads its
+results in a different way. jobrake doesn't support those, and the search stops with a message.
 
 `--query` searches more than the titles, so a match may not have the keyword in its title.
 `--location` takes a place name: `-l Berlin` cut EY's 9,544 postings to 304.

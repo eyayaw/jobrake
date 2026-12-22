@@ -113,17 +113,15 @@ def _parse_page(page: "BeautifulSoup", origin: str) -> tuple[list["Tag"], int]:
 
     Raises:
         Stopped: The page is not a career site's, or the site uses the newer search, which
-            loads its cards from an address robots.txt disallows.
+            loads its cards from a JSON endpoint this reader does not cover.
         TypeError: The page shows no count of its results.
     """
     if page.find("script", string=_CAREER_SITE) is None:
         raise Stopped(_unknown(origin))
-    # Bombardier's site loads its cards from /services/recruiting/v1/jobs, and robots.txt
-    # disallows /services/ on all six career sites read (measured 2026-11-23).
+    # Bombardier's site loads its cards from POST /services/recruiting/v1/jobs (checked 2026-12-22).
     if page.select_one("body.unify"):
         raise Stopped(
-            f"{origin} uses SuccessFactors' newer job search, which jobrake does not read "
-            "because the site's robots.txt disallows the address its postings load from"
+            f"{origin} uses SuccessFactors' newer job search, which jobrake does not support"
         )
     # A page that says nothing matched has a #noresults element: EY's and Carlsberg's for a
     # query without matches (measured 2026-12-03), and EY's and JTI's past the last page
@@ -230,8 +228,8 @@ def _parse_posting(page: "BeautifulSoup") -> dict[str, Any] | None:
 async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     """Fetch the posting at a URL and read its page, or None when the site reports it closed."""
     # A card's URL answers 200 on the five sites read. A redirect is not followed: an unknown
-    # posting ID answers 302 to /errorpage/, which robots.txt disallows (measured 2026-12-03 on
-    # EY's site).
+    # posting ID answers 302 to /errorpage/, which holds no posting (measured 2026-12-03 on EY's
+    # site).
     result = await fetcher.fetch(url, follow_redirects=False)
     return read_html(result, _parse_posting, site="successfactors")
 

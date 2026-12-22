@@ -278,6 +278,10 @@ Issues and pull requests are welcome. Run the test suite and linters before open
 > and its authors are not liable for how you use it.
 > We do not recommend using it to collect postings at scale or to republish them.
 > Scraping may violate their ToS, and any of them may rate-limit or block your IP address.
+>
+> jobrake is built to help job seekers, and following each site's rules is up to you.
+> It does not enforce `robots.txt`, which may disallow some of the addresses it requests.
+>
 > You are responsible for checking and complying with their terms:
 > [AcademicTransfer](https://www.academictransfer.com/en/terms-conditions-privacy/),
 > [Adzuna](https://www.adzuna.co.uk/terms-and-conditions.html),

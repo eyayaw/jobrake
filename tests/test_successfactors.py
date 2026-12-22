@@ -230,7 +230,7 @@ def test_a_search_cut_short_keeps_the_pages_it_read(second, match):
     [
         (ok("<html><body>Jobs at Acme</body></html>"), "has no SuccessFactors job search"),
         (not_found(), "has no SuccessFactors job search. Copy the address"),
-        # Bombardier's site, whose cards load from an address robots.txt disallows.
+        # Bombardier's site, whose cards load from a JSON endpoint.
         (ok(page("", kind="coreCSB search-page body unify")), "newer job search"),
     ],
 )
@@ -284,8 +284,7 @@ def test_details_fill_a_card_and_keep_the_card_of_a_closed_posting():
     jobs = asyncio.run(successfactors.search(fetcher, board=BOARD, details=True))
     closed = {"id": "careers.ey.com:0", "url": f"{BOARD}/job/Engineer/0/", "title": "Engineer"}
     assert jobs == [FILLED, CARD | closed | {"locations": []}]
-    # A posting is read at its own address, as a redirect may lead to an error page robots.txt
-    # disallows.
+    # A posting is read at its own address, as a redirect may lead to an error page.
     assert fetcher.requests[1:] == [POSTING, f"{BOARD}/job/Engineer/0/"]
     assert fetcher.followed == [True, False, False]
 

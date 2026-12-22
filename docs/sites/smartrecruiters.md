@@ -49,3 +49,8 @@ See [Fields by site](../reference.md#fields-by-site) for the complete comparison
 (`https://jobs.smartrecruiters.com/BoschGroup/744000158197889`) or the longer URL with a title
 slug. Because it reads only the posting endpoint without search results, it returns the same fields
 as a `--details` search except `department`.
+
+## Terms
+
+jobrake reads the public Posting API, whose
+[`robots.txt`](https://api.smartrecruiters.com/robots.txt) disallows all paths.

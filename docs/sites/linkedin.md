@@ -216,3 +216,10 @@ The postings already fetched come from the [cache](../reference.md#configuration
 > LinkedIn can block posting pages from data center IPs with [HTTP 999](https://http.dev/999).
 > On a Hetzner VPS, searches and lookups worked while `--details` and `postings` failed.
 > Run `--details` and `postings` from a home connection.
+
+## Terms
+
+[LinkedIn's `robots.txt`](https://www.linkedin.com/robots.txt) disallows all paths for any client it
+does not name, and its notice prohibits automated access without LinkedIn's express permission.
+That covers every search, lookup, and posting page jobrake requests. LinkedIn's
+[user agreement](https://www.linkedin.com/legal/user-agreement) applies as well.
