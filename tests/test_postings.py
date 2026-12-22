@@ -75,14 +75,17 @@ def test_a_filled_card_keeps_its_own_url():
     assert (job["url"], job["description"]) == (URL, "Text")
 
 
+TEXT = {"description": "Text"}
+
+
 @pytest.mark.parametrize(
     ("on_card", "on_posting", "filled"),
     [
         ({"title": "Economist"}, {"title": "Senior Economist"}, {"title": "Senior Economist"}),
         # The card keeps its value where the posting has none.
-        ({"title": "Economist"}, {"title": None}, {"title": "Economist"}),
-        ({"title": "Economist"}, {"title": " "}, {"title": "Economist"}),
-        ({"locations": [DELFT]}, {"locations": []}, {"locations": [DELFT]}),
+        ({"title": "Economist"}, {"title": None, **TEXT}, TEXT),
+        ({"title": "Economist"}, {"title": " ", **TEXT}, TEXT),
+        ({"locations": [DELFT]}, {"locations": [], **TEXT}, TEXT),
         ({"locations": [DELFT]}, {"locations": [UTRECHT]}, {"locations": [UTRECHT]}),
         # Zero is a value.
         ({"experience_months": 25}, {"experience_months": 0}, {"experience_months": 0}),
@@ -99,6 +102,20 @@ def test_a_posting_fills_a_card_wherever_it_has_a_value(on_card, on_posting, fil
     found = listed(**on_card)
     [job] = asyncio.run(fill_details(FETCHER, [found], Reader({URL: on_posting})))
     assert job == {**found, **filled}
+
+
+def test_a_posting_without_any_value_is_a_failed_read_and_is_not_cached():
+    # A site that renames its fields sends postings the parser finds nothing in.
+    empty = {"title": None, "locations": [], "description": " "}
+    read = Reader({URL: empty})
+    with pytest.raises(Stopped) as stop:
+        asyncio.run(fill_details(FETCHER, [listed(title="Economist")], read))
+    assert stop.value.partial == [listed(title="Economist")]
+    assert stop.value.failed == [URL]
+
+    read.pages[URL] = {"description": "Text"}
+    [job] = asyncio.run(fill_details(FETCHER, [listed()], read))
+    assert job["description"] == "Text"
 
 
 def test_a_search_without_cards_fills_nothing():

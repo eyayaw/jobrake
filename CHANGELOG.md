@@ -46,6 +46,8 @@
 - `stepstone`: titles could show `&amp;` instead of `&`.
 - The cache works when a program runs searches in more than one thread. A second thread used to turn
   it off for the whole process.
+- When jobrake finds no fields in a posting, it now counts as failed, so you can retry it. It used to
+  come back blank and stay in the cache, for a week by default.
 
 ## [0.41.0](https://github.com/eyayaw/jobrake/releases/tag/v0.41.0) - 2026-12-20
 
