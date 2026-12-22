@@ -66,3 +66,9 @@ description, `employment_type`, and `company_url`. Every supported key is listed
 `jobrake stepstone postings` accepts short URLs (`https://www.stepstone.de/job/14816324`) or the
 longer `--<id>-inline.html` form. Because it reads only the posting page, `site_data` (which only
 comes from search results) is absent.
+
+## Terms
+
+[StepStone's `robots.txt`](https://www.stepstone.de/robots.txt) disallows most addresses with a query
+string, including those jobrake's searches use. It allows the posting pages that `--details` and
+`postings` read.

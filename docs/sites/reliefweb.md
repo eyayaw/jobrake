@@ -63,3 +63,6 @@ check the description for pay or remote eligibility. See the
 ReliefWeb's [terms and conditions](https://reliefweb.int/terms-conditions) allow downloading and
 copying content for personal, non-commercial use only, without rights to redistribute or build
 derivative compilations.
+
+[`api.reliefweb.int/robots.txt`](https://api.reliefweb.int/robots.txt) disallows all paths, although
+ReliefWeb documents the API and approves each `appname` that uses it.

@@ -217,3 +217,9 @@ Split a bigger search by place or by `--max-age-hours`.
 
 If Indeed starts sending pages it already sent, the search stops with what it has found.
 Wait a while and run it again.
+
+## Terms
+
+`robots.txt` disallows all paths on both hosts jobrake uses: `apis.indeed.com` for searches and the
+`attributes` lookup, and `autocomplete.indeed.com` for `places` and `companies`. Indeed's
+[terms](https://www.indeed.com/legal) apply as well.
