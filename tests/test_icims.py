@@ -223,8 +223,7 @@ def test_a_first_page_that_is_not_a_search_page_stops_the_search(first, match):
 
 
 # A posting page's JSON-LD as USU's portal sent it on 2026-11-23, trimmed to the fields jobrake
-# reads plus validThrough, which it ignores. The description is cut short, and two more places
-# follow in the card's order. USU's portal leaves the organization's name empty.
+# reads. The description is cut short, and two more places follow in the card's order. USU's portal leaves the organization's name empty.
 DETAIL = {
     "@type": "JobPosting",
     "title": "Energy Engineering Professor",
@@ -262,6 +261,7 @@ FILLED = {
     "description": "Overview\nUtah State University seeks a professor.",
     "employment_type": "full_time",
     "posted_at": "2025-11-07T05:00:00.000Z",
+    "expires_at": "2026-11-07T05:00:00.000Z",
     "site_data": {"category": "Faculty"},
 }
 
@@ -350,7 +350,9 @@ def test_a_posting_with_one_place_outside_a_list_keeps_it():
 
 
 def test_a_value_the_portal_marks_unavailable_is_left_out():
-    blank = dict.fromkeys(("title", "description", "datePosted", "employmentType"), "UNAVAILABLE")
+    blank = dict.fromkeys(
+        ("title", "description", "datePosted", "validThrough", "employmentType"), "UNAVAILABLE"
+    )
     fetcher = StubFetcher({"/jobs/9668/": ok(posting(DETAIL | blank | {"jobLocation": []}))})
     assert asyncio.run(icims.postings(fetcher, [POSTING])) == {
         POSTING: CARD | {"title": None, "locations": [], "site_data": {"category": "Faculty"}}

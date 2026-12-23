@@ -28,6 +28,8 @@
   first 25 applicants" or "Over 200 applicants", which are not counts.
 - `avature`: descriptions keep the labeled facts on the posting page, such as a location or a
   reference number.
+- `icims`: `--details` returns `expires_at`. It is probably iCIMS's default, one year after posting,
+  and not a real deadline.
 
 ### Fixed
 
