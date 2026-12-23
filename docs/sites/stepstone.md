@@ -28,19 +28,13 @@ of Germany) and an optional `--radius` in kilometers (default 30 km). `--results
 
 ### Place and radius
 
-StepStone pads search results with listings outside your chosen radius and tags them in
-`site_data.section` (`main` for matches inside the radius, `regionalExtended` for matches outside).
-Filter on `site_data.section` if you want a strict radius:
-
-```sh
-jobrake stepstone search -q "data scientist" -l Mannheim -r 10 \
-  | jq '[.[] | select(.site_data.section == "main")]'
-```
+Results can include postings outside your radius. `site_data.section` is `main` for postings inside
+it and `regionalExtended` for those outside.
 
 ### Remote
 
-`--remote` maps to StepStone's "Nur Home-Office" filter for fully remote roles. When combined with
-`--location`, StepStone still mixes in nationwide remote roles under `regionalExtended`.
+`--remote` maps to StepStone's "Nur Home-Office" filter for fully remote roles. With `--location`,
+the results can also include remote roles from the rest of Germany, under `regionalExtended`.
 
 ## Fields
 
