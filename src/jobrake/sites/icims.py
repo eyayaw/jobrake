@@ -172,10 +172,8 @@ def _parse_posting(posting: dict[str, Any]) -> dict[str, Any]:
     Extract a posting's fields from its page's schema.org ``JobPosting``.
 
     ``company`` is the page's ``hiringOrganization``, which names the employer on some portals
-    and one of its business units on others. ``validThrough`` is left out.
+    and one of its business units on others.
     """
-    # validThrough was datePosted plus one year on the five postings read on 2026-11-23, on four
-    # portals, so it says nothing about when a posting closes.
     organization = as_dict(posting.get("hiringOrganization"))
     # One address per place, in the order of the search card's places. A JSON-LD property with
     # one value may hold it without a list.
@@ -199,6 +197,7 @@ def _parse_posting(posting: dict[str, Any]) -> dict[str, Any]:
         "description": html_text(_given(posting.get("description")) or ""),
         "employment_type": employment_type(_given(posting.get("employmentType"))),
         "posted_at": _given(posting.get("datePosted")),
+        "expires_at": _given(posting.get("validThrough")),
         "site_data": {"category": _given(posting.get("occupationalCategory"))},
     }
 

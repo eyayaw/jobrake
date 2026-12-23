@@ -36,7 +36,7 @@ cannot read a site on iCIMS's newer Career Sites product, such as `careers.icims
 
 A search returns each posting's title and, where the portal shows them, the names of its
 locations, such as `US-UT-Logan`. Pass `--details` for the description, `posted_at`,
-`employment_type`, `company`, and each location's city, region, and country code; see
+`expires_at`, `employment_type`, `company`, and each location's city, region, and country code; see
 [Fields by site](../reference.md#fields-by-site) for the summary.
 
 - `id` combines the portal's name and the posting's number, like `main-princeton:23591`.
@@ -51,8 +51,8 @@ locations, such as `US-UT-Logan`. Pass `--details` for the description, `posted_
   Healthcare's, and nothing on USU's, which leaves `None`.
 - `posted_at` has a time of day, but it was `05:00` UTC on every posting we read, so only the date
   is meaningful.
-- `expires_at` is never set. Posting pages do give an end date, but it was exactly one year after
-  `posted_at` on every posting we read.
+- `expires_at` was exactly one year after `posted_at` on every posting we read, so it is probably
+  iCIMS's default and not a real deadline.
 - `employment_type` is `full_time` on the Princeton posting we read, but often `other`, the only
   value USU's and OneAdvanced's portals sent.
 - `site_data.category` is the posting's category on the portal, such as `Information Technology`.
