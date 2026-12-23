@@ -66,7 +66,6 @@ class JobDict(TypedDict):
     expires_at: NotRequired[str]
     apply_url: NotRequired[str]
     apply_type: NotRequired[str]
-    applicants: NotRequired[int]
     experience_months: NotRequired[int]
     education: NotRequired[str]
     keywords: NotRequired[list[str]]
@@ -231,7 +230,7 @@ def make_job(**fields: Any) -> JobDict:
     Raises:
         TypeError: An identity field is missing, blank, or not a string, a field is not a
             ``JobDict`` key, a detail other than a date is not of its ``JobDict`` type, such as
-            ``applicants`` given as text or ``salary_min`` as NaN, or ``locations``,
+            ``experience_months`` given as text or ``salary_min`` as NaN, or ``locations``,
             ``site_data``, or ``keywords`` is malformed.
     """
     if unknown := fields.keys() - set(JOB_FIELDS):

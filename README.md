@@ -63,7 +63,7 @@ Here's one result from the LinkedIn search above.
 ]
 ```
 
-Add `--details` to fetch the description, employment type, applicant count, and other fields
+Add `--details` to fetch the description, employment type, expiry date, and other fields
 LinkedIn leaves out of search results.
 Every key is in the [reference](https://github.com/eyayaw/jobrake/blob/main/docs/reference.md#the-record).
 
