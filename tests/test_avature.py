@@ -267,7 +267,8 @@ DETAIL = """<html><head>
 </body></html>"""
 FILLED = CARD | {
     "company": "Bloomberg",
-    "description": "Description & Requirements\nThe Role:\nWe are looking for a Data Quality Analyst.",
+    "description": "Location\nNew York\nRef #\n10055182\nDescription & Requirements\nThe Role:\n"
+    "We are looking for a Data Quality Analyst.",
 }
 # Maximus builds its posting page itself, as Job-Description. Of the six portals read on
 # 2026-11-23, only its page holds a schema.org JobPosting, here with a shorter description.

@@ -26,6 +26,8 @@
   named different cities, `--details` used to list two.
 - **Breaking:** `linkedin`: `applicants` is gone. LinkedIn mostly shows texts such as "Be among the
   first 25 applicants" or "Over 200 applicants", which are not counts.
+- `avature`: descriptions keep the labeled facts on the posting page, such as a location or a
+  reference number.
 
 ### Fixed
 
