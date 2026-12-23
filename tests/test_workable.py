@@ -141,30 +141,10 @@ def test_a_board_parses_into_records():
             "country_code": "GB",
         },
     ]
-    # Top-level fields that no listed place matches in city, region, and country make a place of
-    # their own, whose name holds the country as Workable names it.
-    paris = {"name": "Paris, Île-de-France, France", "city": "Paris", "region": "Île-de-France"}
-    for top, listed, expected in (
-        ({}, [], [paris]),
-        (
-            {"state": ""},
-            [{"city": "Paris"}],
-            [{"name": "Paris", "city": "Paris"}, {"name": "Paris, France", "city": "Paris"}],
-        ),
-        (
-            {"city": "", "state": ""},
-            [{"country": "Germany", "countryCode": "DE"}],
-            [{"name": "Germany", "country_code": "DE"}, {"name": "France"}],
-        ),
-        # A listed country without its code is still a place, and matches the top level.
-        (
-            {"city": "", "state": "", "country": "United States"},
-            [{"country": "United States"}],
-            [{"name": "United States"}],
-        ),
-    ):
-        posting = {**POSTINGS[0], **top, "locations": listed}
-        fetcher = StubFetcher({"accounts/huggingface": board([posting])})
-        assert (
-            asyncio.run(workable.search(fetcher, board="huggingface"))[0]["locations"] == expected
-        )
+
+
+def test_a_posting_that_lists_no_places_has_none():
+    # The posting's own city, state, and country still name Paris.
+    fetcher = StubFetcher({"accounts/huggingface": board([{**POSTINGS[0], "locations": []}])})
+    (job,) = asyncio.run(workable.search(fetcher, board="huggingface"))
+    assert job["locations"] == []

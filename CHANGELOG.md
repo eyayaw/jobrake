@@ -30,6 +30,8 @@
   reference number.
 - `icims`: `--details` returns `expires_at`. It is probably iCIMS's default, one year after posting,
   and not a real deadline.
+- `workable`: `locations` is the list Workable gives. jobrake no longer adds a place from the posting's
+  separate city, state, and country.
 
 ### Fixed
 
