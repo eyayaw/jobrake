@@ -20,6 +20,8 @@
   warning, and the command exits with 0. It used to stop with an error and exit with 1.
 - `indeed`: descriptions are no longer searched for stray CSS to remove, which could also remove
   requirements written in braces.
+- `personio`: a posting without a description now takes it only from the English feed, not from six
+  other languages too, and keeps its own title and other fields.
 
 ### Fixed
 

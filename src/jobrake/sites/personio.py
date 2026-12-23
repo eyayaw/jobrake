@@ -14,12 +14,6 @@ from jobrake.utils import HOST_LABEL, checked, finite, html_text
 
 logger = logging.getLogger(__name__)
 
-# The feed's languages, from Personio's recruiting API spec on 2026-11-15:
-# https://github.com/personio/api-docs/blob/master/personio-recruiting-api.yaml
-# English comes first because it described 152 of the 161 postings that the default feeds of 71
-# boards left without a description. The rest keep the spec's order.
-LANGUAGES = ("en", "de", "fr", "es", "nl", "it", "pt")
-
 # The board becomes the first label of the host name, so it must be one DNS label, or a value
 # such as x@evil.com# would send the request elsewhere.
 _BOARD = re.compile(HOST_LABEL, re.IGNORECASE | re.ASCII)
@@ -113,8 +107,7 @@ def _parse_position(position: ET.Element, board: str) -> JobDict:
     )
 
 
-async def _feed(fetcher: Fetcher, board: str, language: str | None = None) -> list[JobDict]:
-    query = f"?language={language}" if language else ""
+async def _feed(fetcher: Fetcher, board: str, query: str = "") -> list[JobDict]:
     result = await fetcher.fetch(f"https://{board}.jobs.personio.de/xml{query}")
     positions = read_xml(
         result,
@@ -138,35 +131,27 @@ async def search(
     List every published posting on one employer's career site.
 
     ``board`` is the subdomain of the career site, as in ``1komma5grad.jobs.personio.de``. The
-    feed in the board's default language is read first and sets the order. A posting without a
-    description there is replaced whole, title included, by its entry in the first feed of
-    ``LANGUAGES`` that describes it. Each language costs one request, and the feeds are read in
-    order until every posting has a description or every language has been tried. If a
-    fallback-language request fails, ``Stopped.partial`` keeps the postings already read.
+    feed is in the board's default language. When it leaves a posting without a description, one
+    more request reads the English feed, which often has it.
 
     Raises:
         ValueError: ``board`` is not a subdomain.
     """
     token = board.strip().lower()
     logger.info("reading Personio board %r", token)
-    jobs = {job["id"]: job for job in await _feed(fetcher, token)}
-    for language in LANGUAGES:
-        blank = [posting for posting, job in jobs.items() if "description" not in job]
-        if not blank:
-            break
-        missing = f"{len(blank)} {'posting' if len(blank) == 1 else 'postings'}"
-        logger.info("reading the %s feed for %s without a description", language, missing)
-        try:
-            other = {job["id"]: job for job in await _feed(fetcher, token, language)}
-        except Stopped as stopped:
-            count = f"{len(jobs)} {'posting' if len(jobs) == 1 else 'postings'}"
-            raise Stopped(
-                f"{stopped}. Kept the {count} read, {len(blank)} without a description",
-                partial=list(jobs.values()),
-            ) from stopped
-        described = [posting for posting in blank if "description" in other.get(posting, {})]
-        jobs |= {posting: other[posting] for posting in described}
-    return list(jobs.values())
+    jobs = await _feed(fetcher, token)
+    if all("description" in job for job in jobs):
+        return jobs
+    logger.info("reading the English feed for descriptions the default feed lacks")
+    try:
+        english = await _feed(fetcher, token, "?language=en")
+    except Stopped as stopped:
+        raise Stopped(f"{stopped}. Some postings lack a description", partial=jobs) from stopped
+    descriptions = {job["id"]: job.get("description") for job in english}
+    return [
+        job if "description" in job else make_job(**job, description=descriptions.get(job["id"]))
+        for job in jobs
+    ]
 
 
 __all__ = ["search"]
