@@ -7,7 +7,7 @@ from math import inf
 from time import monotonic
 from urllib.parse import urljoin
 
-from jobrake.fetchkit import Fetcher, FetchResult
+from jobrake.fetchkit import Fetcher, FetchResult, RetryingFetcher
 from jobrake.utils import on_domain, split_url
 
 logger = logging.getLogger(__name__)
@@ -241,7 +241,9 @@ async def _fetch_on_turn(fetcher: Fetcher, url: str, tried: set[str]) -> FetchRe
     # An explicit Cookie header replaces the jar's cookies for this request.
     headers = HEADERS | {"cookie": f"lidc={POOL.known[fabric]}" if fabric else "lidc="}
     sent = POOL.history[fabric][-1]
-    result = await fetcher.fetch(url, headers=headers, follow_redirects=False)
+    # _fetch_with_retries answers a 429 with another fabric, so it needs the first refusal.
+    direct = fetcher.fetcher if isinstance(fetcher, RetryingFetcher) else fetcher
+    result = await direct.fetch(url, headers=headers, follow_redirects=False)
     POOL.learn(fabric, result, sent)
     # An unpinned or rerouted attempt reveals the fabric that refused it only in its answer,
     # so a retry learns to skip that fabric here.

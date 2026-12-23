@@ -1,5 +1,6 @@
-"""The ``Fetcher`` protocol, its ``FetchResult``, and the httpx-backed ``HttpxFetcher``."""
+"""The ``Fetcher`` protocol, its ``FetchResult``, and the fetchers that implement it."""
 
+import asyncio
 import logging
 import math
 from dataclasses import dataclass, field
@@ -9,6 +10,14 @@ if TYPE_CHECKING:
     import httpx
 
 logger = logging.getLogger(__name__)
+
+# Seconds between requests once a site has rate limited one, and before a retry when its answer
+# names no wait. AcademicTransfer and Cornerstone ask for this crawl delay in robots.txt, and it
+# cleared a refusal by Workday (measured 2026-12-23).
+RATE_LIMIT_WAIT = 10
+# A site that asks for a longer wait, in seconds, is not retried.
+MAX_WAIT = 60
+RETRIES = 3
 
 _HEADERS = {
     "Accept": "text/html,application/json,*/*",
@@ -131,3 +140,62 @@ class HttpxFetcher:
 
     async def __aexit__(self, *_: object) -> None:
         await self.close()
+
+
+def retry_after(result: FetchResult) -> int | None:
+    """Return the seconds a response asks to wait, or None if it names no number of seconds."""
+    # https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3
+    value = result.headers.get("retry-after", "").strip()
+    return int(value) if value.isascii() and value.isdecimal() else None
+
+
+class RetryingFetcher:
+    """
+    A ``Fetcher`` that slows another one down once a site rate limits it with HTTP 429.
+
+    Requests go out without a wait until then. A refused request is sent again up to ``RETRIES``
+    times, each after the wait its ``Retry-After`` header asks for, or ``RATE_LIMIT_WAIT`` seconds.
+    Every later request waits ``RATE_LIMIT_WAIT`` seconds first. A 429 that persists, or that asks
+    for more than ``MAX_WAIT`` seconds, is returned.
+    """
+
+    def __init__(self, fetcher: Fetcher, site: str) -> None:
+        """Send through ``fetcher``, and call the site ``site`` in the warning."""
+        self.fetcher = fetcher
+        self._site = site
+        self._slowed = False
+
+    async def fetch(
+        self,
+        url: str,
+        *,
+        headers: dict[str, str] | None = None,
+        json: dict[str, Any] | None = None,
+        follow_redirects: bool = True,
+    ) -> FetchResult:
+        async def send() -> FetchResult:
+            return await self.fetcher.fetch(
+                url, headers=headers, json=json, follow_redirects=follow_redirects
+            )
+
+        if self._slowed:
+            await asyncio.sleep(RATE_LIMIT_WAIT)
+        result = await send()
+        for _ in range(RETRIES):
+            if result.status != 429:
+                break
+            if not self._slowed:
+                self._slowed = True
+                logger.warning(
+                    "%s is rate limiting requests (HTTP 429). Waiting %d seconds between requests "
+                    "from now on",
+                    self._site,
+                    RATE_LIMIT_WAIT,
+                )
+            asked = retry_after(result)
+            wait = RATE_LIMIT_WAIT if asked is None else asked
+            if wait > MAX_WAIT:
+                break
+            await asyncio.sleep(wait)
+            result = await send()
+        return result

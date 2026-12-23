@@ -1,6 +1,5 @@
 """LinkedIn posting details from schema.org data and page markup."""
 
-import contextlib
 import functools
 import logging
 import re
@@ -10,8 +9,8 @@ from urllib.parse import parse_qs, unquote, urlsplit, urlunsplit
 
 from jobrake.fetchkit import Fetcher, FetchResult
 from jobrake.models import JobDict, Place, Stopped, employment_type, make_job, make_places
-from jobrake.sites.postings import RateLimited, postings_of
-from jobrake.sites.responses import failure, json_ld
+from jobrake.sites.postings import postings_of
+from jobrake.sites.responses import RateLimited, failure, json_ld
 from jobrake.utils import (
     as_dict,
     as_int,
@@ -363,10 +362,14 @@ async def _resolve_page(
     fragment_url = f"{FRAGMENT_URL}/{posting_id}{EN_US_QUERY}"
     fragment = None
     if candidate and url is not None:
-        with contextlib.suppress(Stopped):
+        try:
             page = await _page(fetcher, posting_id, url, candidate=True)
-            if page is not None and page[1]:
-                return *page, None
+        except RateLimited:
+            raise
+        except Stopped:
+            page = None
+        if page is not None and page[1]:
+            return *page, None
         url = None
     if url is None:
         if (fragment := await _request(fetcher, fragment_url)) is None:

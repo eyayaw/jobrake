@@ -266,8 +266,7 @@ def test_details_fill_each_card_and_stop_when_one_fails(today, caplog):
     assert caplog.text.count("skipping posting") == 2
 
 
-def test_challenged_postings_end_the_detail_reads(today, caplog):
-    # Cloudflare answers a posting with its challenge page under HTTP 429.
+def test_postings_that_stay_rate_limited_end_the_detail_reads(today, waits):
     fetcher = StubFetcher(
         {
             "/jobs": ok(page(numbered(6))),
@@ -278,9 +277,12 @@ def test_challenged_postings_end_the_detail_reads(today, caplog):
     with pytest.raises(Stopped) as stop:
         asyncio.run(workday.search(fetcher, board=BOARD, details=True))
     assert stop.value.failed == [f"{BOARD}/job/Remote/Engineer_JR{n}" for n in range(1, 6)]
-    # Three refusals in a row end the reads, so the last two postings are never requested.
-    assert fetcher.requests[1:] == [f"{API}/job/Remote/Engineer_JR{n}" for n in range(4)]
-    assert caplog.text.count("bot check refused the request (HTTP 429)") == 3
+    # Each refused posting is tried four times, and three in a row end the reads, so the last two
+    # are never requested. Every request after the first refusal waits 10 seconds.
+    assert fetcher.requests[1:] == [
+        f"{API}/job/Remote/Engineer_JR{n}" for n in (0, *[1] * 4, *[2] * 4, *[3] * 4)
+    ]
+    assert waits == [10] * 11
 
 
 def test_postings_fetch_each_posting_once_and_key_it_by_reference(caplog):
@@ -432,13 +434,6 @@ def test_a_422_after_the_first_page_is_a_failed_request():
     with pytest.raises(Stopped) as stop:
         asyncio.run(workday.search(fetcher, board=BOARD, results=40))
     assert "no career site" not in str(stop.value)
-    assert len(stop.value.partial) == 20
-
-
-def test_a_challenged_search_stops_naming_the_bot_check():
-    fetcher = PagedFetcher([page(numbered(20), total=40), rate_limited()])
-    with pytest.raises(Stopped, match="bot check refused the request") as stop:
-        asyncio.run(workday.search(fetcher, board=BOARD, results=40))
     assert len(stop.value.partial) == 20
 
 

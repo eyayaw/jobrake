@@ -9,12 +9,12 @@ from typing import Annotated, Any
 from jobrake import cache
 from jobrake.fetchkit import Fetcher
 from jobrake.models import IDENTITY_FIELDS, JobDict, Stopped, make_job
-from jobrake.sites.responses import UNREADABLE
+from jobrake.sites.responses import UNREADABLE, RateLimited
 from jobrake.utils import Checked, checked, report_progress, site_name
 
 # A site's reader of the posting at a card's URL: the posting's fields, or None when the site
-# reports the posting gone. It raises Stopped for a posting it could not read, and RateLimited
-# for one the site's rate limit refused. It sees only the URL, so its fields are the same for every
+# reports the posting gone. It raises Stopped for a posting it could not read, as RateLimited
+# when the site's rate limit refused it. It sees only the URL, so its fields are the same for every
 # card of the posting and can be cached. If the fields include a url, it is the posting's own
 # address, and a field set to None is one the posting lacks.
 type Reader = Callable[[Fetcher, str], Awaitable[dict[str, Any] | None]]
@@ -23,15 +23,6 @@ type Reader = Callable[[Fetcher, str], Awaitable[dict[str, Any] | None]]
 # reads go on. This many in a row, in the order the reads finish, end the reads: by then the site
 # is likely refusing the caller, and each further posting would spend its retries for nothing.
 RATE_LIMITED_RUN = 3
-
-
-class RateLimited(Exception):
-    """
-    Raised by a reader for a posting the site's rate limit refused, as with a persistent HTTP 429.
-
-    The message says what the site answered. The loop skips the posting like any failed read, and
-    ends after ``RATE_LIMITED_RUN`` of them in a row. The postings read by then stay.
-    """
 
 
 class _Halt(Exception):
@@ -104,7 +95,7 @@ async def _read_each(
             try:
                 found[card["id"]] = await _posting(fetcher, card, read)
                 limited = 0
-            except (Stopped, RateLimited) as error:
+            except Stopped as error:
                 logger.warning("skipping posting %s: %s", card["url"], error)
                 limited = limited + 1 if isinstance(error, RateLimited) else 0
             done += 1

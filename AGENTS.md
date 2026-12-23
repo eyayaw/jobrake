@@ -16,7 +16,8 @@ minimal: `httpx` and `beautifulsoup4`.
 - `src/jobrake/models.py`: `JobDict`, `Place`, `make_job`, `make_places`, and `Stopped`.
 - `src/jobrake/countries.py`: ISO 3166-1 table and `alpha2` (shared by `@checked` and
   `make_places`).
-- `src/jobrake/fetchkit.py`: `Fetcher` protocol, `FetchResult`, and `HttpxFetcher`.
+- `src/jobrake/fetchkit.py`: `Fetcher` protocol, `FetchResult`, `HttpxFetcher`, and
+  `RetryingFetcher`.
 - `src/jobrake/cache.py`: SQLite cache of `JobDict` rows keyed by `(site, id)` and shared `CACHE`.
 - `src/jobrake/utils.py`: `SITE_NAMES`, `site_options`, `@checked`/`Checked`, `menu_codes`,
   `report_progress`, HTML/JSON/date/URL helpers.
@@ -24,9 +25,10 @@ minimal: `httpx` and `beautifulsoup4`.
   renders JSON, JSONL, and CSV.
 - `src/jobrake/sites/__init__.py`: `SITES` registry plus public `scrape`, `check`, and `identify`.
 - `src/jobrake/sites/responses.py`: shared response readers (`read_json`, `read_xml`, `read_html`,
-  `json_ld`), pagination (`collect`, `offset_pages`), `parse_postings`, `failure`, `UNREADABLE`.
+  `json_ld`), pagination (`collect`, `offset_pages`), `parse_postings`, `failure`, `RateLimited`,
+  `UNREADABLE`.
 - `src/jobrake/sites/postings.py`: shared detail-fetching loop (`fill_details`), `postings_of`,
-  `RateLimited`, and `readable_url`.
+  and `readable_url`.
 - `src/jobrake/sites/<site>`: one module per site (packages for `linkedin/` and `indeed/`). Exports
   `search` and optionally `postings` or lookups (`places`, `companies`, `attributes`, `filters`).
   Sites supporting `postings` or `identify` also define `card(reference)` (outside `__all__`),
@@ -43,7 +45,7 @@ automatically.
 
 - Local filtering or sorting of results, or translating options between sites. Return what the site
   serves.
-- Generic retries or rate limiting in `fetchkit`. Only add pacing where a site requires it.
+- Retries for failures other than HTTP 429. Pacing from the first request, unless a site requires it.
 - Browser-based scraping or optional transport backends.
 - Backwards-compatibility shims or deprecation aliases. Remove old names on rename.
 - Speculative "just in case" code for response shapes, URL variants, or domains a site has not
@@ -95,11 +97,14 @@ automatically.
   card keeps its `site`, `id`, and `url`. `readable_url` rejects a search card whose URL `card` does
   not read back unchanged.
 - **Transport & pacing:** Callers own and close any `Fetcher` they pass in, and custom `Fetcher`s
-  must honor `follow_redirects=False` (used by LinkedIn, SuccessFactors, and Wellfound). Only two
-  sites are paced:
-  - LinkedIn: `paced_fetch` pins fabrics, paces process-wide, retries 429s up to 5 times, and
-    handles HTTPS-only LinkedIn redirects hop-by-hop. Posting-page reads use 2 workers per fabric,
-    with each concurrent call running its own pool.
+  must honor `follow_redirects=False` (used by LinkedIn, SuccessFactors, and Wellfound). `@checked`
+  wraps the fetcher in a `RetryingFetcher`: requests run at full speed until a site answers HTTP 429,
+  then retry up to 3 times after `Retry-After` or 10 seconds, with 10 seconds before each later
+  request of that call. A `Retry-After` of more than a minute is not retried. Only two sites are
+  paced from the start:
+  - LinkedIn opts out of the `RetryingFetcher`: `paced_fetch` pins fabrics, paces process-wide,
+    retries 429s up to 5 times, and handles HTTPS-only LinkedIn redirects hop-by-hop. Posting-page
+    reads use 2 workers per fabric, with each concurrent call running its own pool.
   - AcademicTransfer: waits the 10s `robots.txt` crawl delay before each API page request.
 - **Caching:** Only the posting loop (`sites/postings.py`) uses `cache.CACHE`, transparently,
   configured via `JOBRAKE_CACHE_PATH` and `JOBRAKE_CACHE_TTL` (no per-call cache flags). Cached

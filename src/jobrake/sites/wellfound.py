@@ -9,9 +9,10 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job, workplace_type
-from jobrake.sites.postings import RateLimited, fill_details, postings_of, readable_url
+from jobrake.sites.postings import fill_details, postings_of, readable_url
 from jobrake.sites.responses import (
     Json,
+    RateLimited,
     collect,
     json_ld,
     json_list,

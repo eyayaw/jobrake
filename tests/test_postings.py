@@ -9,7 +9,8 @@ import pytest
 from fakes import StubFetcher
 
 from jobrake.models import JobDict, Stopped, make_job
-from jobrake.sites.postings import RateLimited, fill_details, postings_of, readable_url
+from jobrake.sites.postings import fill_details, postings_of, readable_url
+from jobrake.sites.responses import RateLimited
 
 FETCHER = StubFetcher({})  # the readers below answer from memory, so it never sees a request
 DELFT = {"name": "Delft", "country_code": "NL"}
