@@ -358,6 +358,23 @@ def test_details_replace_the_cards_place_with_the_pages():
     assert jobs[0]["locations"] == [{"name": "Bellevue, WA", "city": "Bellevue", "region": "WA"}]
 
 
+def test_a_details_search_reads_six_postings_at_a_time():
+    class Counting(StubFetcher):
+        reading = peak = 0
+
+        async def fetch(self, url, **options):
+            self.reading += 1
+            self.peak = max(self.peak, self.reading)
+            await asyncio.sleep(0)  # lets the other workers start their reads
+            self.reading -= 1
+            return await super().fetch(url, **options)
+
+    cards = "".join(linkedin_card(n) for n in range(111, 119))
+    fetcher = Counting({"seeMoreJobPostings": ok(cards), "jobs/view": ok(job_page())})
+    asyncio.run(linkedin.search(fetcher, location="Seattle", results=8, details=True))
+    assert fetcher.peak == 6
+
+
 def test_search_keeps_the_summary_when_the_posting_is_gone():
     fetcher = StubFetcher(
         {"seeMoreJobPostings": ok(linkedin_card("111")), "jobs/view/111": not_found()}

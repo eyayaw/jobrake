@@ -139,6 +139,7 @@ def test_an_iso_code_selects_its_edition(country, code, host):
     fetcher = StubFetcher({"apis.indeed.com": ok(json.dumps(indeed_payload(["a"])))})
     (job,) = asyncio.run(indeed.search(fetcher, query="x", country=country))
     assert fetcher.headers[0]["indeed-co"] == code
+    assert len(fetcher.headers[0]["indeed-api-key"]) == 64  # Indeed refuses a request without it
     assert job["url"] == f"https://{host}.indeed.com/viewjob?jk=a"
 
 
@@ -429,6 +430,7 @@ def test_attribute_lookup_preserves_distinct_codes_and_skips_malformed_entries()
         {"id": "5DH8C", "name": "Economics"},
     ]
     assert fetcher.headers[0]["indeed-co"] == "NL"
+    assert len(fetcher.headers[0]["indeed-api-key"]) == 64
     graphql = fetcher.bodies[0]["query"]
     assert "attributes { key label }" in graphql
     assert "limit: 100" in graphql

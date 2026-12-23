@@ -418,6 +418,7 @@ def test_details_fill_the_description() -> None:
     assert "Analyse von Sachkosten." in job["description"]
     assert job["id"] == "158433297"
     assert len(fetcher.requests) == 2
+    assert fetcher.headers[1] == fetcher.headers[0]  # the posting request needs the app's key too
 
 
 URL = "https://www.xing.com/jobs/berlin-volkswirt-transfer-pricing-158291337"

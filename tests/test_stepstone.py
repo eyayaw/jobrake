@@ -142,7 +142,7 @@ def test_search_pages_until_the_reported_total_with_its_filters_on_every_page() 
     assert "workFromHome=1" in fetcher.requests[1]
 
 
-def test_search_sends_its_radius_and_the_time_the_age_limit_starts(monkeypatch) -> None:
+def test_search_sends_its_filters_as_the_app_does(monkeypatch) -> None:
     class Noon(datetime):
         @classmethod
         def now(cls, tz=None):
@@ -150,11 +150,25 @@ def test_search_sends_its_radius_and_the_time_the_age_limit_starts(monkeypatch) 
 
     monkeypatch.setattr(utils, "datetime", Noon)
     fetcher = PagedFetcher([_page([], 0)])
-    asyncio.run(stepstone.search(fetcher, location="Mannheim", radius=50, max_age_hours=24))
+    asyncio.run(
+        stepstone.search(fetcher, query="data", location="Mannheim", radius=50, max_age_hours=24)
+    )
 
     sent = parse_qs(urlsplit(fetcher.requests[0]).query)
-    assert sent["radius"] == ["50"]
-    assert sent["sinceDate"] == ["1797854400000"]  # 2026-12-21 12:00 UTC in milliseconds
+    assert sent.pop("installId")  # random for each search
+    assert sent == {
+        "itemsSection": ["main"],
+        "what": ["data"],
+        "where": ["Mannheim"],
+        "radius": ["50"],
+        "sinceDate": ["1797854400000"],  # 2026-12-21 12:00 UTC in milliseconds
+        "appname": ["STST"],
+        "client": ["ANDROID"],
+        "country": ["de"],
+        "language": ["de"],
+        "offset": ["0"],
+        "limit": ["50"],
+    }
 
 
 def test_blank_search_terms_are_left_out_of_the_request() -> None:
@@ -265,8 +279,9 @@ def test_a_page_whose_card_label_does_not_parse_names_the_place_from_its_block()
     assert job["locations"] == [{"name": "Wiesbaden", "city": "Wiesbaden", "country_code": "DE"}]
 
 
-def test_a_gone_posting_keeps_its_card() -> None:
-    gone = FetchResult(url="stub", status=410)
+@pytest.mark.parametrize("status", [404, 410])
+def test_a_gone_posting_keeps_its_card(status) -> None:
+    gone = FetchResult(url="stub", status=status)
     fetcher = StubFetcher({"offset=0": ok(_page(CARDS[:1], 1)), "/job/14660809": gone})
     [job] = asyncio.run(stepstone.search(fetcher, query="data", details=True))
 
