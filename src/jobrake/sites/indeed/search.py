@@ -137,42 +137,6 @@ def _build_query(
     )
 
 
-# Indeed's ingestion flattens some ATS pages' stylesheets into the description text, where html_text
-# keeps them as text. A rule is a selector followed by a {block} of `property: value;` declarations.
-# Only the last declaration may drop its semicolon, so prose such as {"id": 1} or {negotiable: yes}
-# is not a rule. Neither is an empty block, or a value that holds a semicolon, such as a data URI:
-# those stay in the text. A property is written in lower case, so a list such as
-# {Python: 3+ years; SQL: 2+ years} stays too. The selector stops at a line break or a sentence
-# period.
-_CSS_PROPERTY = r"\s*-{0,2}[a-z][-a-z0-9]*\s*:"
-_CSS_BLOCK = rf"\{{(?:{_CSS_PROPERTY}[^{{}};]+;)+(?:{_CSS_PROPERTY}[^{{}};]+)?\s*\}}"
-_CSS_RULE = re.compile(r"(?:[^{}\n.]|\.(?!\s)){0,200}?" + _CSS_BLOCK)
-# An at-rule such as @media, once the rules inside it are gone.
-_CSS_EMPTY_AT_RULE = re.compile(r"@[^{};\n]{0,200}\{\s*\}")
-_CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
-
-
-def _scrub_css(text: str) -> str:
-    """Remove CSS rules flattened into some posting descriptions."""
-    if "{" not in text:
-        return text
-    # A comment inside a block would hide its rule, so the search runs without comments.
-    # Comments are removed only from a text that holds a rule, because a file glob in prose
-    # contains /* too.
-    uncommented = _CSS_COMMENT.sub(" ", text)
-    if not _CSS_RULE.search(uncommented):
-        return text
-    text = uncommented
-    while True:
-        # Innermost rules first, so nested @media blocks collapse over the passes.
-        scrubbed = _CSS_EMPTY_AT_RULE.sub(" ", _CSS_RULE.sub(" ", text))
-        if scrubbed == text:
-            break
-        text = scrubbed
-    lines = (" ".join(line.split()) for line in text.split("\n"))
-    return "\n".join(line for line in lines if line)
-
-
 def _workplace_type(labels: list[str]) -> WorkplaceType | None:
     """
     Read the workplace type from Indeed's Remote and Hybrid work tags.
@@ -247,9 +211,7 @@ def _parse_job(job: dict[str, Any], base_url: str) -> JobDict:
                 "longitude": loc.get("longitude"),
             }
         ],
-        description=_scrub_css(
-            html_text(as_str(as_dict(job.get("description")).get("html")) or "")
-        ),
+        description=html_text(as_str(as_dict(job.get("description")).get("html")) or ""),
         posted_at=epoch_ms_to_iso(job.get("datePublished"), name="posted_at", url=url),
         expires_at=epoch_ms_to_iso(job.get("expirationDate"), name="expires_at", url=url),
         company_url=base_url + company_page if company_page else None,

@@ -382,20 +382,9 @@ def test_indeed_single_bound_salaries(salary_range, salary):
     assert {key: value for key, value in job.items() if key.startswith("salary_")} == salary
 
 
-def test_description_scrubs_flattened_stylesheets_and_keeps_braces_in_prose():
-    # Some ATS pages arrive with their CSS flattened into the description text.
-    css = ".jobdescription td { padding: 0 5px; } /* sidebar */ h1 { font-size: 14px !important; }"
-    css += "@media print { h1 { margin: 0; } }"
-    job = parse_one(
-        rich_job(description={"html": css + "<p>Great role.</p><p>Salary range: 40k.</p>"})
-    )
-    assert job["description"] == "Great role.\nSalary range: 40k."
-    # A comment inside the only rule does not hide it.
-    commented = ".a { /* pad */ padding: 0; }<p>Great role.</p>"
-    assert parse_one(rich_job(description={"html": commented}))["description"] == "Great role."
-    prose = 'Return payloads such as {"id": 1}. Pay is {negotiable: yes}. Match src/**/*.py files.'
-    prose += " Skills {Python: 3+ years; SQL: 2+ years} and a degree."
-    assert parse_one(rich_job(description={"html": f"<p>{prose}</p>"}))["description"] == prose
+def test_a_description_keeps_requirements_written_in_braces():
+    text = "Required {python: 3 years; sql: 2 years}"
+    assert parse_one(rich_job(description={"html": f"<p>{text}</p>"}))["description"] == text
 
 
 def test_indeed_reads_the_workplace_from_its_exact_tags():

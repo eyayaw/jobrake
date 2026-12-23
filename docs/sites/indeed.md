@@ -206,6 +206,8 @@ Indeed's own conventions shape some of these fields:
   and a range open at one end fills only that end.
 - `language` is Indeed's two-letter code. Indeed still uses the old codes `iw` for Hebrew
   and `in` for Indonesian, and jobrake keeps them.
+- Some descriptions contain stray CSS from the employer's page. jobrake leaves it in, because
+  removing it could also remove part of the posting.
 - `id` is Indeed's job key, the `jk` in the posting's URL.
 
 ## Requests

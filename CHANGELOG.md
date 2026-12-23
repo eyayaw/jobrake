@@ -18,6 +18,8 @@
   neither, and jobrake used to assume euros per month.
 - **Breaking:** A search that gets fewer postings than the site reports now returns them with a
   warning, and the command exits with 0. It used to stop with an error and exit with 1.
+- `indeed`: descriptions are no longer searched for stray CSS to remove, which could also remove
+  requirements written in braces.
 
 ### Fixed
 
