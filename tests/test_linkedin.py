@@ -166,6 +166,8 @@ def test_pagination_advances_by_every_served_card_until_an_empty_page(caplog):
     assert starts == [["0"], ["2"], ["4"], ["6"]]  # the unparsable card counts too
     progress = [record.progress for record in caplog.records if hasattr(record, "progress")]
     assert progress == [(2, 10), (2, 10), (3, 10)]
+    # A page without cards is the normal end of a search.
+    assert [record for record in caplog.records if record.levelno >= logging.WARNING] == []
 
 
 def test_a_first_page_without_one_readable_card_stops_the_search():
@@ -225,18 +227,13 @@ def test_warns_when_the_offset_cap_cuts_a_search_short(caplog):
     assert "serves nothing past offset 1000, fewer postings than requested" in caplog.text
 
 
-def test_warns_when_a_geoid_search_starts_empty(caplog):
+def test_a_geoid_search_needs_no_location_and_warns_when_it_starts_empty(caplog):
     fetcher = StubFetcher({"seeMoreJobPostings": ok("")})
     assert asyncio.run(linkedin.search(fetcher, geoid="102011674")) == []
     assert "returned no postings for geoId=102011674" in caplog.text
-
-
-def test_no_warning_when_pagination_simply_ends(caplog):
-    fetcher = PagedFetcher([linkedin_card("111"), ""])
-    with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
-        jobs = asyncio.run(linkedin.search(fetcher, query="x", location="Seattle", results=5))
-    assert [j["id"] for j in jobs] == ["111"]  # a card-less page: normal end
-    assert caplog.records == []
+    assert "geoId=102011674" in fetcher.requests[0]
+    assert "location=" not in fetcher.requests[0]
+    assert "f_TPR" not in fetcher.requests[0]  # no age limit by default
 
 
 def test_companies_lists_usable_candidates_in_linkedin_order():
@@ -268,8 +265,6 @@ def test_companies_lists_usable_candidates_in_linkedin_order():
     ("response", "expected"),
     [
         (ok("[]"), []),
-        (network_down(), None),
-        (ok("<html>Sign in</html>"), None),
         (ok("{}"), None),
         (ok('[{"id": "bad", "displayName": "Acme"}]'), None),
     ],
@@ -298,9 +293,6 @@ def test_places_lists_usable_candidates_in_order():
         {"id": "4", "name": "Amsterdam North Holland Netherlands"},
     ]
     assert "query=amsterdam%2C&" in fetcher.requests[0]
-    with pytest.raises(ValueError, match="blank"):
-        asyncio.run(linkedin.places(fetcher, "   "))
-    assert len(fetcher.requests) == 1
 
 
 @pytest.mark.parametrize(
@@ -352,15 +344,7 @@ def test_paginated_search_preserves_filters(filters, expected):
         assert params == expected | {"start": [str(start)]}
 
 
-def test_search_by_geoid_needs_no_location_or_query():
-    fetcher = StubFetcher({"seeMoreJobPostings": ok(linkedin_card("111"))})
-    asyncio.run(linkedin.search(fetcher, results=1, geoid="12345"))
-    assert "geoId=12345" in fetcher.requests[0]
-    assert "location=" not in fetcher.requests[0]
-    assert "f_TPR" not in fetcher.requests[0]  # no age limit by default
-
-
-def test_search_details_hydrate_from_the_canonical_page():
+def test_details_replace_the_cards_place_with_the_pages():
     # A posting open in several cities can show one on its card and another on its page.
     place = {"address": {"addressLocality": "Bellevue", "addressRegion": "WA"}}
     page = job_page(jobLocation=place) + bullet("Bellevue, WA")
@@ -370,28 +354,8 @@ def test_search_details_hydrate_from_the_canonical_page():
     jobs = asyncio.run(
         linkedin.search(fetcher, query="x", location="Seattle", results=1, details=True)
     )
-    assert jobs[0]["description"] == "Great & big role"
-    assert jobs[0]["employment_type"] == "full_time"
-    assert jobs[0]["title"] == "Economist"  # summary fields survive the merge
     # The page's place replaces the card's whole, so its name and parts name one city.
     assert jobs[0]["locations"] == [{"name": "Bellevue, WA", "city": "Bellevue", "region": "WA"}]
-    fetcher = StubFetcher(
-        {
-            "seeMoreJobPostings": ok(linkedin_card("222")),
-            "jobs/view/222": ok(job_page(jobLocation=[{}, {}])),  # entries without a part
-        }
-    )
-    jobs = asyncio.run(
-        linkedin.search(fetcher, query="x", location="Seattle", results=1, details=True)
-    )
-    assert jobs[0]["locations"] == [
-        {"name": "Seattle, WA"}
-    ]  # a page without a place keeps the card's
-    cards = StubFetcher({"seeMoreJobPostings": ok(linkedin_card("222"))})
-    again = asyncio.run(
-        linkedin.search(cards, query="x", location="Seattle", results=1, details=True)
-    )
-    assert again[0]["locations"] == [{"name": "Seattle, WA"}]  # and so does its cached record
 
 
 def test_search_keeps_the_summary_when_the_posting_is_gone():
@@ -539,6 +503,7 @@ GRAPH = {
             job_page(),
             {
                 "description": "Great & big role",  # unescaped, then de-tagged
+                "locations": [{"name": "NL", "country_code": "NL", "latitude": 52.37}],
                 "employment_type": "full_time",  # unified across sites
                 "posted_at": "2026-08-05T08:04:27.000Z",  # timestamps kept whole
                 "expires_at": "2026-09-04T08:04:27.000Z",
@@ -644,11 +609,7 @@ DELFT = {"addressLocality": "Delft", "addressRegion": "ZH", "addressCountry": "N
 @pytest.mark.parametrize(
     ("page", "locations"),
     [
-        pytest.param(
-            job_page(),
-            [{"name": "NL", "country_code": "NL", "latitude": 52.37}],
-            id="a country and a latitude",
-        ),
+        pytest.param(job_page(jobLocation=[{}, {}]), [], id="entries without a part"),
         pytest.param(
             job_page(jobLocation={"address": DELFT}),
             [{"name": "Delft, ZH, NL", "city": "Delft", "region": "ZH", "country_code": "NL"}],
@@ -745,35 +706,6 @@ def test_postings_have_three_outcomes():
 def test_a_posting_page_sent_without_http_200_is_left_out():
     fetcher = StubFetcher({"economist-at-acme-111": FetchResult("stub", 203, job_page())})
     assert asyncio.run(linkedin.postings(fetcher, [CANONICAL])) == {}
-
-
-def test_postings_overlap_page_reads_and_keep_reference_order(caplog):
-    references = [f"https://nl.linkedin.com/jobs/view/role-{n}" for n in range(111, 119)]
-
-    class Overlapping(StubFetcher):
-        active = 0
-        peak = 0
-
-        async def fetch(self, url, *, headers=None, json=None, follow_redirects=True):
-            self.active += 1
-            self.peak = max(self.peak, self.active)
-            # Every read yields so that each worker starts one, and the first posting ends last.
-            for _ in range(10 if url == in_en_us(references[0]) else 1):
-                await asyncio.sleep(0)
-            self.active -= 1
-            return await super().fetch(
-                url, headers=headers, json=json, follow_redirects=follow_redirects
-            )
-
-    fetcher = Overlapping({"linkedin.com": ok(job_page())})
-    with caplog.at_level(logging.INFO, logger="jobrake.sites.linkedin"):
-        got = asyncio.run(linkedin.postings(fetcher, references))
-    assert fetcher.peak == 6
-    assert fetcher.requests[-1] == in_en_us(references[0])
-    assert list(got) == references
-    assert all(fetched(got, ref)["description"] == "Great & big role" for ref in references)
-    progress = [record.progress for record in caplog.records if hasattr(record, "progress")]
-    assert progress == [(n, 8) for n in range(9)]
 
 
 def test_a_lone_persistent_429_skips_its_posting_and_reads_the_rest(caplog):

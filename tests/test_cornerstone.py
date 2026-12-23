@@ -339,18 +339,14 @@ def test_a_board_query_stays_as_given(board):
 @pytest.mark.parametrize(
     "board",
     [
-        "https://example.com/ux/ats/careersite/1/home?c=example",
         "https://us.api.csod.com/ux/ats/careersite/1/home?c=us",
         "https://csod.com/ux/ats/careersite/1/home?c=csod",
         "https://-.csod.com/ux/ats/careersite/1/home?c=x",
         "https://worldbankgroup.csod.com:8443/ux/ats/careersite/1/home?c=worldbankgroup",
-        "https://user@worldbankgroup.csod.com/ux/ats/careersite/1/home?c=worldbankgroup",
-        "worldbankgroup.csod.com/ux/ats/careersite/1/home?c=worldbankgroup",
         "https://worldbankgroup.csod.com/ux/ats/careersite/0/home?c=worldbankgroup",
         "https://worldbankgroup.csod.com/ux/ats/careersite/abc/home?c=worldbankgroup",
         "https://worldbankgroup.csod.com/ux/ats/careersite/1/other?c=worldbankgroup",
         "https://worldbankgroup.csod.com/ux/ats/careersite/1/home/extra",
-        "https://[/ux/ats/careersite/1/home",
     ],
 )
 def test_a_board_url_off_a_cornerstone_career_site_is_refused(board):

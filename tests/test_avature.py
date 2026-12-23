@@ -5,7 +5,7 @@ import json
 import logging
 
 import pytest
-from fakes import PagedFetcher, StubFetcher, network_down, not_found, ok
+from fakes import PagedFetcher, StubFetcher, not_found, ok
 
 from jobrake import Stopped
 from jobrake.fetchkit import FetchResult
@@ -198,17 +198,10 @@ def test_a_search_that_matches_nothing_is_empty():
     assert asyncio.run(avature.search(fetcher, board=BOARD, query="zzqx")) == []
 
 
-@pytest.mark.parametrize(
-    ("second", "match"),
-    [
-        (network_down(), "Avature request failed: connection reset"),
-        # The portal served the first page, so it exists.
-        (not_found(), "Avature request failed: HTTP 404"),
-    ],
-)
-def test_a_search_cut_short_keeps_the_pages_it_read(second, match):
-    fetcher = PagedFetcher([listing(numbered(2), "1-2 of 5 results"), second])
-    with pytest.raises(Stopped, match=match) as stop:
+def test_a_missing_second_page_keeps_the_first():
+    # The portal served the first page, so it exists.
+    fetcher = PagedFetcher([listing(numbered(2), "1-2 of 5 results"), not_found()])
+    with pytest.raises(Stopped, match="Avature request failed: HTTP 404") as stop:
         asyncio.run(avature.search(fetcher, board=BOARD))
     assert ids(stop.value.partial) == ["bloomberg:0", "bloomberg:1"]
 

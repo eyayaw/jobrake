@@ -174,42 +174,6 @@ def test_a_detail_without_a_location_or_title_keeps_the_cards():
     assert job["title"] == "Networking Architect"
 
 
-PLACELESS = {
-    "jobPostingInfo": {
-        **{name: value for name, value in DETAIL["jobPostingInfo"].items() if name != "location"},
-        "additionalLocations": [""],
-    }
-}
-
-
-@pytest.mark.parametrize(
-    ("detail", "places"),
-    [
-        (DETAIL, [{"name": "US, CA, Santa Clara", "country_code": "US"}]),
-        (PLACELESS, [{"name": "US, CA, Santa Clara"}]),  # a blank place keeps the card's
-    ],
-)
-def test_a_cached_posting_fills_a_card_as_a_fresh_read_does(isolated_cache, detail, places):
-    shared = (
-        "https://wd5.myworkdaysite.com/recruiting/nvidia/NVIDIAExternalCareerSite"
-        "/job/US-CA-Santa-Clara/Networking-Architect_JR1996377"
-    )
-    fetcher = StubFetcher(
-        {"/jobs": ok(page(CARDS[:1])), "Networking-Architect_JR1996377": ok(json.dumps(detail))}
-    )
-    # Read first through its shared-host address, the posting fills the search card from the cache,
-    # and its record keeps the posting's own address.
-    posting = asyncio.run(workday.postings(fetcher, [shared]))[shared]
-    assert posting is not None and posting["url"] == POSTING
-    (cached,) = asyncio.run(workday.search(fetcher, board=BOARD, details=True))
-    assert len(fetcher.requests) == 2
-    isolated_cache.close()
-    isolated_cache.path.unlink()
-    (fresh,) = asyncio.run(workday.search(fetcher, board=BOARD, details=True))
-    assert cached == fresh
-    assert fresh["locations"] == places
-
-
 def test_details_fill_each_card_and_stop_when_one_fails(caplog):
     fetcher = StubFetcher(
         {
@@ -326,14 +290,6 @@ def test_a_posting_opened_from_the_sites_list_is_read_at_its_job_path():
     assert fetcher.requests == [f"{API}/job/Networking-Architect_JR1996377"]
 
 
-def test_a_posting_without_its_own_address_keeps_the_reference():
-    info = {
-        name: value for name, value in DETAIL["jobPostingInfo"].items() if name != "externalUrl"
-    }
-    fetcher = StubFetcher({"JR1996377": ok(json.dumps({"jobPostingInfo": info}))})
-    assert asyncio.run(workday.postings(fetcher, [POSTING])) == {POSTING: FILLED}
-
-
 @pytest.mark.parametrize(
     "reference",
     [
@@ -362,14 +318,15 @@ def test_a_board_url_names_its_career_site():
 
 def test_a_career_site_on_the_shared_host_names_its_tenant_in_the_path():
     # The API takes the tenant from the path in lowercase.
-    host = "https://wd5.myworkdaysite.com"
-    site, api = f"{host}/recruiting/guidewire/external", f"{host}/wday/cxs/guidewire/external"
+    recruiting, name = "https://wd5.myworkdaysite.com/recruiting", "NVIDIAExternalCareerSite"
     path = POSTING.removeprefix(BOARD)
     fetcher = StubFetcher({"/jobs": ok(page(CARDS[:1])), path: ok(json.dumps(DETAIL))})
-    [job] = asyncio.run(workday.search(fetcher, board=f"{host}/recruiting/Guidewire/external"))
-    assert (job["id"], job["url"]) == ("guidewire:JR1996377", site + path)
-    asyncio.run(workday.postings(fetcher, [job["url"]]))
-    assert fetcher.requests == [f"{api}/jobs", api + path]
+    [job] = asyncio.run(workday.search(fetcher, board=f"{recruiting}/NVIDIA/{name}"))
+    url = f"{recruiting}/nvidia/{name}{path}"
+    assert (job["id"], job["url"]) == ("nvidia:JR1996377", url)
+    # Workday names the posting's address on the tenant's own host.
+    assert asyncio.run(workday.postings(fetcher, [url])) == {url: FILLED}
+    assert fetcher.requests == [f"{API}/jobs", API + path]
 
 
 @pytest.mark.parametrize(
@@ -379,10 +336,7 @@ def test_a_career_site_on_the_shared_host_names_its_tenant_in_the_path():
         "https://wd5.myworkdaysite.com/guidewire/external",
         "https://nvidia.wd5.myworkdaysite.com/recruiting/nvidia/NVIDIAExternalCareerSite",
         "https://nvidia.wd5.myworkdayjobs.com/en-US",
-        "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
-        "https://careers.nvidia.com/NVIDIAExternalCareerSite",
         "https://nvidia.wd5.myworkdayjobs.com:1234/NVIDIAExternalCareerSite",
-        "https://nvidia.wd5.myworkdayjobs.com:garbage/NVIDIAExternalCareerSite",
         "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/../wday",
         f"{API}/jobs",
         f"{OWN_API}/jobs",

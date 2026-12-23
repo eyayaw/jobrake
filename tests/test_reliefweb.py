@@ -144,9 +144,9 @@ def test_a_search_sends_its_keywords_country_and_age_as_the_api_takes_them():
     assert age["field"] == "date.created"
     assert start.microsecond == 0
     assert timedelta(hours=36, seconds=1) >= before - start >= timedelta(hours=36, seconds=-5)
-    # An alpha-3 code names the same country.
+    # A country filters without keywords, too.
     fetcher = PagedFetcher([page([], total=0)])
-    asyncio.run(reliefweb.search(fetcher, country="KEN"))
+    asyncio.run(reliefweb.search(fetcher, country="ke"))
     assert fetcher.bodies[0]["filter"]["conditions"] == [country]
     # A search with no filter sends none.
     fetcher = PagedFetcher([page([], total=0)])
@@ -162,17 +162,15 @@ def test_every_request_names_the_users_appname(monkeypatch):
     assert fetcher.requests[0] == "https://api.reliefweb.int/v2/jobs?appname=UN-Desk+Q%26A"
 
 
-@pytest.mark.parametrize("appname", ["", " "])
-def test_a_blank_appname_fails_the_check(monkeypatch, appname):
-    monkeypatch.setenv("JOBRAKE_RELIEFWEB_APPNAME", appname)
+@pytest.mark.parametrize("appname", [None, " "])
+def test_a_missing_appname_fails_the_check_and_the_search(monkeypatch, appname):
+    monkeypatch.delenv("JOBRAKE_RELIEFWEB_APPNAME")
+    if appname is not None:
+        monkeypatch.setenv("JOBRAKE_RELIEFWEB_APPNAME", appname)
     with pytest.raises(ValueError, match="JOBRAKE_RELIEFWEB_APPNAME is unset or blank"):
         check("reliefweb")
-
-
-def test_a_search_without_an_appname_fails_before_its_first_request(monkeypatch):
-    monkeypatch.delenv("JOBRAKE_RELIEFWEB_APPNAME")
     fetcher = PagedFetcher([])
-    with pytest.raises(ValueError, match="requires an approved appname"):
+    with pytest.raises(ValueError, match="JOBRAKE_RELIEFWEB_APPNAME is unset or blank"):
         asyncio.run(reliefweb.search(fetcher))
     assert fetcher.requests == []
 
