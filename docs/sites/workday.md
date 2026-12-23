@@ -66,7 +66,8 @@ Pass the career site's address as your browser shows it. For a site on its own h
 (`wd<n>.myworkdaysite.com`), because a bot check on the site's own host answers a burst of
 requests with HTTP 429. Search results keep the site's own address in `url`.
 
-If the bot check does refuse a request, jobrake does not retry it. A refused search stops with
-the postings it collected. `--details` and `postings` stop reading after three refused postings
-in a row and exit 1, and `--details` keeps the rest as search results. Wait a while, then rerun:
-postings already read come from the [cache](../reference.md#configuration).
+If the bot check does refuse a request, jobrake [slows down and
+retries](../../README.md#requests-and-caching). If it keeps refusing, a search stops with the postings
+it collected. `--details` and `postings` stop reading after three refused postings in a row and exit
+1, and `--details` keeps the rest as search results. Wait a while, then rerun: postings already read
+come from the [cache](../reference.md#configuration).

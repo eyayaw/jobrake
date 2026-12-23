@@ -6,8 +6,9 @@ import math
 
 import httpx
 import pytest
+from fakes import PagedFetcher, ok, rate_limited
 
-from jobrake.fetchkit import FetchResult, HttpxFetcher
+from jobrake.fetchkit import FetchResult, HttpxFetcher, RetryingFetcher
 
 
 def run_with(respond, url, **kwargs):
@@ -123,3 +124,54 @@ def test_httpx_fetcher_lets_cancellation_propagate():
 def test_httpx_fetcher_rejects_a_timeout_not_positive_or_not_finite(timeout):
     with pytest.raises(ValueError, match="timeout must be finite"):
         HttpxFetcher(timeout=timeout)
+
+
+def refused(retry_after):
+    return FetchResult("stub", 429, headers={"Retry-After": retry_after})
+
+
+def fetch_each(pages):
+    """Request each of three URLs through a RetryingFetcher, and return the requests and results."""
+    fetcher = PagedFetcher(pages)
+
+    async def run():
+        retrying = RetryingFetcher(fetcher, "Acme")
+        return [await retrying.fetch(f"https://acme.test/{n}") for n in range(3)]
+
+    results = asyncio.run(run())
+    return [url[-1] for url in fetcher.requests], [result.status for result in results]
+
+
+def test_requests_wait_only_once_the_site_rate_limits_one(waits, caplog):
+    requests, statuses = fetch_each([ok(""), rate_limited(), ok(""), ok("")])
+    assert (requests, statuses) == (["0", "1", "1", "2"], [200, 200, 200])
+    assert waits == [10, 10]  # before the retry, and before the next request
+    assert "Acme is rate limiting requests (HTTP 429). Waiting 10 seconds" in caplog.text
+
+
+def test_a_request_that_stays_rate_limited_is_returned_after_three_retries(waits):
+    requests, statuses = fetch_each([*[rate_limited()] * 4, ok(""), ok("")])
+    assert (requests, statuses) == (["0"] * 4 + ["1", "2"], [429, 200, 200])
+    assert waits == [10] * 5
+
+
+@pytest.mark.parametrize(
+    ("retry_after", "wait"),
+    [
+        ("30", 30),
+        ("0", 0),
+        ("60", 60),
+        ("Wed, 23 Dec 2026 22:02:11 GMT", 10),  # a date is not read
+    ],
+)
+def test_a_retry_waits_as_long_as_the_site_asks(waits, retry_after, wait):
+    requests, _ = fetch_each([refused(retry_after), ok(""), ok(""), ok("")])
+    assert requests == ["0", "0", "1", "2"]
+    assert waits == [wait, 10, 10]
+
+
+def test_a_wait_of_more_than_a_minute_is_not_retried_and_slows_the_next_requests(waits, caplog):
+    requests, statuses = fetch_each([refused("61"), ok(""), ok("")])
+    assert (requests, statuses) == (["0", "1", "2"], [429, 200, 200])
+    assert waits == [10, 10]
+    assert "Acme is rate limiting requests" in caplog.text

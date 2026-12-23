@@ -7,7 +7,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator, Set
 from contextlib import suppress
 from typing import TYPE_CHECKING, Any
 
-from jobrake.fetchkit import FetchResult
+from jobrake.fetchkit import FetchResult, retry_after
 from jobrake.models import JobDict, Stopped
 from jobrake.utils import finite, parse_html, report_progress, site_name
 
@@ -21,6 +21,10 @@ UNREADABLE = (TypeError, ValueError, LookupError, AttributeError)
 # Decoded JSON of unchecked shape. Code that takes it reads the keys the site's format promises
 # and raises one of UNREADABLE for a body that lacks them.
 type Json = Any
+
+
+class RateLimited(Stopped):
+    """A request that the site's rate limit refused, as with a persistent HTTP 429."""
 
 
 def failure(result: FetchResult) -> str | None:
@@ -37,8 +41,15 @@ def failure(result: FetchResult) -> str | None:
 def _stop_if_failed(result: FetchResult, site: str, board: str | None, unknown: str | None) -> None:
     if result.status == 404 and unknown:
         raise Stopped(unknown)
+    where = f" for board {board!r}" if board else ""
+    if result.status == 429:
+        asked = retry_after(result)
+        wait = f"{asked} seconds" if asked else "a while"
+        raise RateLimited(
+            f"{site_name(site)} request{where} failed: the site is rate limiting requests "
+            f"(HTTP 429). Wait {wait}, then try again"
+        )
     if reason := failure(result):
-        where = f" for board {board!r}" if board else ""
         raise Stopped(f"{site_name(site)} request{where} failed: {reason}")
 
 
@@ -109,16 +120,25 @@ def read_xml[T](
         raise _unreadable(site, error) from error
 
 
-def read_html[T](result: FetchResult, unpack: Callable[["BeautifulSoup"], T], *, site: str) -> T:
+def read_html[T](
+    result: FetchResult,
+    unpack: Callable[["BeautifulSoup"], T],
+    *,
+    site: str,
+    board: str | None = None,
+    unknown: str | None = None,
+) -> T:
     """
     Return what ``unpack`` extracts from the HTML page of a site's response.
 
     ``unpack`` raises one of ``UNREADABLE`` when the page lacks what it expects.
+    ``board`` and ``unknown`` work as in ``read_json``.
 
     Raises:
-        Stopped: The request failed or the page is unreadable.
+        Stopped: The site answered 404 and ``unknown`` is given, the request failed,
+            or the page is unreadable.
     """
-    _stop_if_failed(result, site, None, None)
+    _stop_if_failed(result, site, board, unknown)
     try:
         return unpack(parse_html(result.text))
     except UNREADABLE as error:

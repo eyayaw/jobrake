@@ -258,9 +258,10 @@ If a posting fails, jobrake normally tries the remaining postings before raising
 `stop.failed` to `<site>.postings` to retry. Adzuna and SuccessFactors have no `postings`
 function and leave `stop.failed` empty, so rerun the search instead.
 
-On LinkedIn, fetching stops early once three postings in a row stay rate limited through their
-retries, and all remaining unread URLs go in `stop.failed`. Workday and Wellfound do the same
-after three postings in a row that their bot check refuses.
+Fetching stops early after three postings in a row that a site keeps refusing with HTTP 429, despite
+any [retries](../README.md#requests-and-caching). Wellfound does the same after three postings in a
+row that its bot check refuses. On sites with a `postings` function, `stop.failed` then also lists
+the postings jobrake did not get to.
 
 Hitting a site's own result cap is not an error; jobrake logs a warning and returns what the site
 served. Across all sites, unreadable individual postings are skipped and unreadable fields are

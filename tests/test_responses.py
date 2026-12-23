@@ -14,6 +14,7 @@ from jobrake.fetchkit import FetchResult
 from jobrake.models import JobDict, make_job
 from jobrake.sites import SITES
 from jobrake.sites.responses import (
+    RateLimited,
     collect,
     json_ld,
     json_list,
@@ -82,6 +83,14 @@ def test_a_failed_or_unreadable_response_stops_with_nothing(response, options, m
     with pytest.raises(Stopped, match=message) as stop:
         read_json(response, lambda page: json_list(page, "jobs"), site="acme", **options)
     assert stop.value.partial == []
+
+
+@pytest.mark.parametrize(
+    ("headers", "wait"), [({}, "a while"), ({"Retry-After": "300"}, "300 seconds")]
+)
+def test_a_rate_limited_response_says_how_long_to_wait(headers, wait):
+    with pytest.raises(RateLimited, match=rf"\(HTTP 429\)\. Wait {wait}, then try again$"):
+        read_json(FetchResult("stub", 429, headers=headers), json_list, site="acme")
 
 
 def test_a_failed_page_keeps_and_counts_the_postings_before_it():

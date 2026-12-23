@@ -10,7 +10,7 @@ from typing import Annotated, Any
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job
-from jobrake.sites.postings import RateLimited, fill_details, postings_of, readable_url
+from jobrake.sites.postings import fill_details, postings_of, readable_url
 from jobrake.sites.responses import collect, json_page, offset_pages, read_json
 from jobrake.utils import (
     as_dict,
@@ -51,14 +51,6 @@ _POSTED = re.compile(r"Posted (?:Today|(Yesterday)|(\d{1,4}) Days Ago)")
 # An ID holds a digit, and a title word such as Scientist in /job/Remote/Data_Scientist does not.
 _REQUISITION = re.compile(r"/(?:[^/]+/)*[^/_]*_([^/]*[0-9][^/]*)")
 _LOCATION_COUNT = re.compile(r"\d+ Locations")
-# Cloudflare fronts both kinds of host and answers with its challenge page under HTTP 429, without
-# a Retry-After. On a site's own host, a details search of 20 postings lost 11 or 12 of them this
-# way, and the next search was refused on its first request (measured 2026-12-07 on three career
-# sites in one data center).
-_CHALLENGED = (
-    "Workday's bot check refused the request (HTTP 429), as it does after a burst of requests "
-    "from one IP. Wait a while, then try again"
-)
 
 
 def _career_site(board: str) -> tuple[str, str, str, str]:
@@ -164,8 +156,6 @@ async def _pages(
         nonlocal total
         body = {"appliedFacets": {}, "limit": limit, "offset": offset, "searchText": query}
         result = await fetcher.fetch(f"{api_url}/jobs", json=body)
-        if result.status == 429:
-            raise Stopped(_CHALLENGED)
         # A data center answers a tenant it does not have with HTTP 422, and an unknown site of
         # one it has with 404 (measured 2026-12-07 on two data centers).
         if result.status == 422 and offset == 0:
@@ -238,8 +228,6 @@ async def _detail_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     """Fetch a posting's detail fields by URL, or None when Workday reports it gone or withdrawn."""
     _, _, api_url, path = _career_site(url)
     result = await fetcher.fetch(api_url + path)
-    if result.status == 429:
-        raise RateLimited(_CHALLENGED)
     if result.status == 404 or (result.status == 403 and _withdrawn(result.text)):
         return None
     return read_json(result, _parse_details, site="workday")

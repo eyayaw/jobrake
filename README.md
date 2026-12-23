@@ -245,9 +245,15 @@ Glassdoor is not planned, as it is
 
 ## Requests and caching
 
-jobrake paces requests to two sites: LinkedIn (spacing requests out and retrying HTTP 429s) and
-AcademicTransfer (waiting 10 seconds before each API request). All other sites run without delays
-or retries, so a failed request stops the search with whatever postings were collected so far.
+jobrake sends requests to most sites without delays. If a site answers HTTP 429 (too many requests),
+jobrake waits as long as the site asks, or 10 seconds if it does not say, and tries again up to
+three times. It then leaves 10 seconds between the remaining requests. If the site asks for more
+than a minute, jobrake does not retry.
+
+Two sites are paced from the start: LinkedIn, which has its own spacing and retries, and
+AcademicTransfer, with 10 seconds before each API request.
+
+If a search stops early, you still get the postings collected so far.
 
 Fetched posting details are cached locally for **seven days**, so repeat runs reuse cached postings
 instead of refetching them. Set `JOBRAKE_CACHE_PATH` to move the cache file or `JOBRAKE_CACHE_TTL`

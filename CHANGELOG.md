@@ -2,6 +2,15 @@
 
 ## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.41.0...HEAD)
 
+### Changed
+
+- When a site answers HTTP 429, jobrake now waits as long as the site asks, or 10 seconds if it does
+  not say, and tries again up to three times. It then leaves 10 seconds between the remaining
+  requests. If the site asks for more than a minute, jobrake does not retry.
+- `--details` and `postings` now stop on every site after three postings in a row that stay refused
+  with HTTP 429. Before, only LinkedIn and Workday did.
+- `workday`: a request that the bot check refuses is retried the same way.
+
 ## [0.41.0](https://github.com/eyayaw/jobrake/releases/tag/v0.41.0) - 2026-12-20
 
 ### Added

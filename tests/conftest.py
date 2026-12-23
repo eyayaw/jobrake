@@ -1,11 +1,12 @@
 """Shared pytest fixtures for test isolation, LinkedIn pacing, and a fake site."""
 
 import itertools
+from types import SimpleNamespace
 
 import fakesite
 import pytest
 
-from jobrake import cache, sites
+from jobrake import cache, fetchkit, sites
 from jobrake.sites.linkedin import client
 
 
@@ -43,6 +44,18 @@ def unlimited(monkeypatch):
     """Expire every fabric's window, so no request waits, and retry a 429 at once."""
     monkeypatch.setattr(client, "monotonic", itertools.count(0.0, client.WINDOW).__next__)
     monkeypatch.setattr(client, "RETRY_DELAY", 0)
+
+
+@pytest.fixture(autouse=True)
+def waits(monkeypatch):
+    """Record the seconds a ``RetryingFetcher`` would wait, without waiting."""
+    seconds: list[float] = []
+
+    async def sleep(wait: float) -> None:
+        seconds.append(wait)
+
+    monkeypatch.setattr(fetchkit, "asyncio", SimpleNamespace(sleep=sleep))
+    return seconds
 
 
 @pytest.fixture(autouse=True)

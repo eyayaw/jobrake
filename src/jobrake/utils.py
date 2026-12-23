@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Annotated, Any, NamedTuple, Union, get_args, g
 from urllib.parse import SplitResult, urlsplit
 
 from jobrake.countries import alpha2
+from jobrake.fetchkit import RetryingFetcher
 
 if TYPE_CHECKING:
     from bs4 import BeautifulSoup
@@ -238,6 +239,8 @@ class Checked[**P, R]:
     """
     A site function that checks every call against its annotations and its site's rules first.
 
+    The site function receives the caller's fetcher wrapped in a ``RetryingFetcher``.
+
     The site function and its validator receive ``country`` as an upper-case alpha-2 code, whichever
     ISO 3166-1 code the caller passed. The signature is read once, at decoration, so a site function
     that breaks the rules of ``site_options`` fails when its module is imported. Error messages name
@@ -258,6 +261,8 @@ class Checked[**P, R]:
 
     async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
         bound = self._verify(*args, **kwargs)
+        name, fetcher = next(iter(bound.arguments.items()))
+        bound.arguments[name] = RetryingFetcher(fetcher, site_name(self._site))
         return await self._function(*bound.args, **bound.kwargs)
 
     def check(self, **options: object) -> None:

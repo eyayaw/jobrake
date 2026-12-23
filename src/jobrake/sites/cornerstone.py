@@ -15,7 +15,6 @@ from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, make_job
 from jobrake.sites.responses import (
     collect,
-    failure,
     json_page,
     offset_pages,
     read_html,
@@ -161,15 +160,13 @@ async def _fetch_context(fetcher: Fetcher, site: _CareerSite, board: str) -> _Co
     # and then pages the API host, whose robots.txt holds no rules (checked 2026-11-24), so it
     # does not wait.
     result = await fetcher.fetch(site.board_url)
-    if result.status == 404:
-        raise Stopped(unknown)
-    if reason := failure(result):
-        raise Stopped(f"Cornerstone request for board {site.board_url!r} failed: {reason}")
     # An unknown careerSiteId redirects to /error.aspx with HTTP 200 (measured 2026-11-24 on
     # worldbankgroup.csod.com with careerSiteId 99999).
-    if split_url(result.url).path.lower().endswith("/error.aspx"):
+    if result.status == 200 and split_url(result.url).path.lower().endswith("/error.aspx"):
         raise Stopped(unknown)
-    return read_html(result, _parse_context, site="cornerstone")
+    return read_html(
+        result, _parse_context, site="cornerstone", board=site.board_url, unknown=unknown
+    )
 
 
 def _month_first(culture: str) -> bool:
