@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from datetime import date
 
 import pytest
 from fakes import PagedFetcher, StubFetcher, network_down, not_found, ok, rate_limited
@@ -57,12 +56,7 @@ def numbered(count, start=0):
     ]
 
 
-@pytest.fixture
-def today(monkeypatch):
-    monkeypatch.setattr(workday, "_today", lambda: date(2026, 10, 28))
-
-
-def test_a_search_page_parses_into_records(today):
+def test_a_search_page_parses_into_records():
     fetcher = StubFetcher({"/jobs": ok(page(CARDS))})
     jobs = asyncio.run(workday.search(fetcher, board=BOARD, query="architect"))
     assert jobs == [
@@ -73,7 +67,7 @@ def test_a_search_page_parses_into_records(today):
             "title": "Networking Architect",
             "company": None,
             "locations": [{"name": "US, CA, Santa Clara"}],
-            "date": "2026-10-28",
+            "date": None,
         },
         {
             "site": "workday",
@@ -83,7 +77,7 @@ def test_a_search_page_parses_into_records(today):
             "title": "Principal Architect, System Software - Orbital Data Center",
             "company": None,
             "locations": [],
-            "date": "2026-10-28",
+            "date": None,
         },
         {
             "site": "workday",
@@ -163,7 +157,7 @@ TWO_PLACES = {
 }
 
 
-def test_a_detail_without_a_location_or_title_keeps_the_cards(today):
+def test_a_detail_without_a_location_or_title_keeps_the_cards():
     places = ("location", "additionalLocations")
     info = {
         name: value for name, value in TWO_PLACES["jobPostingInfo"].items() if name not in places
@@ -195,7 +189,7 @@ PLACELESS = {
         (PLACELESS, [{"name": "US, CA, Santa Clara"}]),  # a blank place keeps the card's
     ],
 )
-def test_a_cached_posting_fills_a_card_as_a_fresh_read_does(today, isolated_cache, detail, places):
+def test_a_cached_posting_fills_a_card_as_a_fresh_read_does(isolated_cache, detail, places):
     shared = (
         "https://wd5.myworkdaysite.com/recruiting/nvidia/NVIDIAExternalCareerSite"
         "/job/US-CA-Santa-Clara/Networking-Architect_JR1996377"
@@ -216,7 +210,7 @@ def test_a_cached_posting_fills_a_card_as_a_fresh_read_does(today, isolated_cach
     assert fresh["locations"] == places
 
 
-def test_details_fill_each_card_and_stop_when_one_fails(today, caplog):
+def test_details_fill_each_card_and_stop_when_one_fails(caplog):
     fetcher = StubFetcher(
         {
             "/jobs": ok(page([*CARDS, *numbered(2)])),
@@ -266,7 +260,7 @@ def test_details_fill_each_card_and_stop_when_one_fails(today, caplog):
     assert caplog.text.count("skipping posting") == 2
 
 
-def test_postings_that_stay_rate_limited_end_the_detail_reads(today, waits):
+def test_postings_that_stay_rate_limited_end_the_detail_reads(waits):
     fetcher = StubFetcher(
         {
             "/jobs": ok(page(numbered(6))),
@@ -357,13 +351,6 @@ def test_postings_reject_a_reference_that_is_not_a_workday_posting(reference):
     with pytest.raises(ValueError, match="not a Workday posting URL"):
         asyncio.run(workday.postings(fetcher, [POSTING, reference]))
     assert fetcher.requests == []
-
-
-def test_a_relative_posting_date_counts_back_from_today(today):
-    labels = ["Posted Yesterday", "Posted 3 Days Ago", "Posted 30+ Days Ago", "Publié hier", None]
-    cards = [{**card, "postedOn": label} for card, label in zip(numbered(5), labels, strict=True)]
-    jobs = asyncio.run(workday.search(StubFetcher({"/jobs": ok(page(cards))}), board=BOARD))
-    assert [job["date"] for job in jobs] == ["2026-10-27", "2026-10-25", None, None, None]
 
 
 def test_a_board_url_names_its_career_site():

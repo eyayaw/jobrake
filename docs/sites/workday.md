@@ -35,19 +35,17 @@ filters).
 
 ## Fields
 
-Search results return title, location, and an approximate date. Pass `--details` to fetch the full
-description, `employment_type`, and exact `posted_at` start date. Salary, workplace type, and
-application URLs aren't included; see [Fields by site](../reference.md#fields-by-site) for
-the full summary.
+Search results return title and location. Pass `--details` to fetch the full description,
+`employment_type`, `date`, and `posted_at`. Salary, workplace type, and application URLs aren't
+included; see [Fields by site](../reference.md#fields-by-site) for the full summary.
 
 - `company` is always `None`, since Workday exposes internal legal entity names (like
   `ZINC Zillow, Inc.`) rather than a clean employer name.
 - Multi-location postings return an empty `locations` list during search because search results
   only say `"2 Locations"`. `--details` fills in the primary location (with `country_code`)
   followed by additional locations.
-- Without `--details`, `date` is computed backwards from Workday's relative label
-  (`"Posted 3 Days Ago"`) in UTC, so it can be off by a day, and `"Posted 30+ Days Ago"` yields
-  `None`. With `--details`, `date` uses Workday's exact `startDate`.
+- `date` is `None` without `--details`, because search results only say something like
+  `"Posted 3 Days Ago"`. The posting itself gives the date.
 - `id` combines the tenant and requisition ID, e.g., `zillow:P751978-1`.
 
 ### Fetching by posting URL
