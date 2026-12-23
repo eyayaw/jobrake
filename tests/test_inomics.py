@@ -206,6 +206,7 @@ def test_postings_reads_both_page_types_and_leaves_out_a_page_it_cannot_read():
             "/job/1555182": ok(arrayed),
             "/job/1555359": ok(SCHOLARSHIP),
             "/job/1000000": FetchResult(url="stub", status=410),
+            "/job/1000001": FetchResult(url="stub", status=404),
             # A page whose markup changed: its block remains, its description element is gone.
             "/job/1555749": ok(PAGE.partition('<div class="post-description">')[0]),
         }
@@ -217,12 +218,13 @@ def test_postings_reads_both_page_types_and_leaves_out_a_page_it_cannot_read():
                 "https://inomics.com/job/assistant-professor-w1-financial-economics-1555182",
                 "https://inomics.com/job/1555359",
                 "https://www.inomics.com/job/1000000",
+                "https://inomics.com/job/1000001",
                 "https://inomics.com/job/1555749",
             ],
         )
     )
     assert "https://inomics.com/job/1555749" not in found
-    job, scholarship, gone = found.values()
+    job, scholarship, *gone = found.values()
     assert job is not None
     assert (job["id"], job["url"], job["title"], job["company"]) == (
         "1555182",
@@ -235,4 +237,4 @@ def test_postings_reads_both_page_types_and_leaves_out_a_page_it_cannot_read():
         "2026-10-02",
         [{"name": "Umeå, Västerbotten", "city": "Umeå", "region": "Västerbotten"}],
     )
-    assert gone is None
+    assert gone == [None, None]
