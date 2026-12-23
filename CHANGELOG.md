@@ -36,6 +36,8 @@
   such as "Posted 3 Days Ago".
 - `wellfound`: postings keep the order Wellfound sends. `workplace_type` is left out where a posting
   offers a choice between the office and remote work, instead of saying `remote`.
+- `stepstone`: `--details` returns the city and region of postings in several cities too, as StepStone
+  gives them. The city is usually the first one.
 
 ### Fixed
 
