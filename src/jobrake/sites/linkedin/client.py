@@ -7,7 +7,7 @@ from math import inf
 from time import monotonic
 from urllib.parse import urljoin
 
-from jobrake.fetchkit import Fetcher, FetchResult, RetryingFetcher
+from jobrake.fetchkit import CHROME_USER_AGENT, Fetcher, FetchResult, RetryingFetcher
 from jobrake.utils import on_domain, split_url
 
 logger = logging.getLogger(__name__)
@@ -30,10 +30,7 @@ HEADERS = {
         "image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
     ),
     "accept-language": "en-US,en;q=0.9",
-    "user-agent": (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
-        " (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    ),
+    "user-agent": CHROME_USER_AGENT,
 }
 
 # LinkedIn serves the guest API from several data centers, which it calls fabrics,

@@ -19,13 +19,12 @@ RATE_LIMIT_WAIT = 10
 MAX_WAIT = 60
 RETRIES = 3
 
-_HEADERS = {
-    "Accept": "text/html,application/json,*/*",
-    "User-Agent": (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-    ),
-}
+# Chrome sends only its major version, and "10_15_7" on every macOS.
+CHROME_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+)
+_HEADERS = {"Accept": "text/html,application/json,*/*", "User-Agent": CHROME_USER_AGENT}
 
 
 @dataclass

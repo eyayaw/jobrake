@@ -1,5 +1,6 @@
 """Connection settings for Indeed search and autocomplete."""
 
+from jobrake.fetchkit import CHROME_USER_AGENT
 from jobrake.utils import unrake
 
 API_URL = "https://apis.indeed.com/graphql"
@@ -30,8 +31,5 @@ AUTOCOMPLETE_HEADERS = {
     "accept-language": "en-US,en;q=0.9",
     "origin": "https://www.indeed.com",
     "referer": "https://www.indeed.com/",
-    "user-agent": (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
-        " (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    ),
+    "user-agent": CHROME_USER_AGENT,
 }
