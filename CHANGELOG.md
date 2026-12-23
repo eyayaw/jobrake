@@ -32,6 +32,8 @@
   and not a real deadline.
 - `workable`: `locations` is the list Workable gives. jobrake no longer adds a place from the posting's
   separate city, state, and country.
+- **Breaking:** `workday`: `date` needs `--details`. A plain search used to work it out from texts
+  such as "Posted 3 Days Ago".
 
 ### Fixed
 

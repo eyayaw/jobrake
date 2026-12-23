@@ -5,7 +5,6 @@ import json
 import logging
 import re
 from collections.abc import AsyncGenerator
-from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any
 
 from jobrake.fetchkit import Fetcher
@@ -45,7 +44,6 @@ EXAMPLE_BOARD = "https://zillow.wd5.myworkdayjobs.com/Zillow_Group_External"
 _OWN_HOST = re.compile(r"([a-z0-9-]+)\.(wd[0-9]+)\.myworkdayjobs\.com")
 _SHARED_HOST = re.compile(r"wd[0-9]+\.myworkdaysite\.com")
 _LOCALE = re.compile(r"[a-z]{2}-[A-Z]{2}")
-_POSTED = re.compile(r"Posted (?:Today|(Yesterday)|(\d{1,4}) Days Ago)")
 # The requisition ID follows the first underscore of the path's last segment,
 # because title slugs join words with hyphens, so an ID such as JR_2024_00123 stays whole.
 # An ID holds a digit, and a title word such as Scientist in /job/Remote/Data_Scientist does not.
@@ -92,20 +90,6 @@ def _career_site(board: str) -> tuple[str, str, str, str]:
     )
 
 
-def _today() -> date:
-    return datetime.now(UTC).date()
-
-
-def _posted_date(posted_on: object) -> str | None:
-    """Date a card's ``postedOn``, such as ``Posted 3 Days Ago``, counted back from today in UTC."""
-    match = _POSTED.fullmatch(posted_on) if isinstance(posted_on, str) else None
-    if match is None:
-        return None
-    yesterday, days = match.groups()
-    age = int(days) if days else 1 if yesterday else 0
-    return (_today() - timedelta(days=age)).isoformat()
-
-
 def _parse_card(listing: dict[str, Any], site_url: str, tenant: str) -> JobDict:
     """
     Build a record from one entry of a search page's ``jobPostings`` list.
@@ -132,7 +116,6 @@ def _parse_card(listing: dict[str, Any], site_url: str, tenant: str) -> JobDict:
         url=url,
         title=listing.get("title"),
         locations=[{"name": location}],
-        date=_posted_date(listing.get("postedOn")),
     )
 
 
@@ -203,12 +186,7 @@ def _withdrawn(text: str) -> bool:
 
 
 def _parse_details(payload: dict[str, Any]) -> dict[str, Any]:
-    """
-    Return the detail fields of a posting from its ``jobPostingInfo``.
-
-    A posting with a start date takes its ``date`` from it, because the card's date counts from
-    today in UTC and can be off by a day from Workday's own.
-    """
+    """Return the detail fields of a posting from its ``jobPostingInfo``."""
     info = payload["jobPostingInfo"]
     country = as_dict(as_dict(info.get("jobRequisitionLocation")).get("country"))
     primary = (as_str(info.get("location")) or "").strip()
