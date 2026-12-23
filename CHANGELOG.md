@@ -34,6 +34,8 @@
   separate city, state, and country.
 - **Breaking:** `workday`: `date` needs `--details`. A plain search used to work it out from texts
   such as "Posted 3 Days Ago".
+- `wellfound`: postings keep the order Wellfound sends. `workplace_type` is left out where a posting
+  offers a choice between the office and remote work, instead of saying `remote`.
 
 ### Fixed
 

@@ -29,7 +29,7 @@ The public pages don't support free-text searches or combining `--remote` with `
 In search results, check `site_data.acceptedRemoteLocationNames` to see where the employer hires
 remotely. A job based in Berlin can list Berlin in `locations` and accept remote applicants
 anywhere in Germany. When you can choose between the office and remote work, `workplace_type` is
-`remote`.
+left out.
 
 `site_data.compensation` preserves Wellfound's pay label, which can include equity.
 Use `--details` for the description and numeric salary range when available.
