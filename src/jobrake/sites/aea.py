@@ -201,10 +201,6 @@ async def search(
     logger.info("reading the AEA JOE export of %d listings", len(dates))
     positions = read_xml(await fetcher.fetch(export), _positions, site="aea")
     jobs = parse_postings(positions, partial(_parse_position, dates=dates), site="aea")
-    if undated := sum(job["date"] is None for job in jobs):
-        logger.warning(
-            "%d AEA JOE listings of the export are missing from the listings page", undated
-        )
     order = {joe_id: rank for rank, joe_id in enumerate(dates)}
     return sorted(jobs, key=lambda job: order.get(job["id"], len(order)))
 
