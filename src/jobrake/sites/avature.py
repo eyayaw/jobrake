@@ -177,22 +177,11 @@ def _pages(
 
 
 def _description(page: "BeautifulSoup") -> str:
-    """
-    Join the text of a posting page's detail sections, without Avature's labeled fields.
-
-    Each employer names those fields itself, such as ``Location`` or ``Posted since``, and the
-    text a section leaves for screen readers is dropped with them. Facts an employer lays out its
-    own way, as the ECB's ``General Information`` block does, stay in the text.
-    """
+    """Join the text of a posting page's detail sections, without the text for screen readers."""
     sections = page.select("article.article--details")
     for section in sections:
-        extras = section.select(
-            ".article__content__view__field:has(.article__content__view__field__label), "
-            ".visibility--hidden--visually"
-        )
-        for extra in extras:
-            if not extra.decomposed:  # inside a field removed earlier in this loop
-                extra.decompose()
+        for hidden in section.select(".visibility--hidden--visually"):
+            hidden.decompose()
     return "\n".join(filter(None, (html_text(str(section)) for section in sections)))
 
 

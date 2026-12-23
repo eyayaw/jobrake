@@ -61,10 +61,8 @@ search results and posting pages, so what else you get depends on the portal.
   own format and under its own label.
 - `company` is the name the portal gives its site, such as `Bloomberg` or `Macquarie Group`. It
   needs `--details`, and stays `None` if the portal doesn't set one, as on the ECB's.
-- `description` is the text of the posting page's sections. Fields in Avature's label-and-value
-  layout, such as a location, a business area, or a reference number, are left out. Where an
-  employer lays such facts out its own way, as the ECB does under `General Information`, they stay
-  in the description.
+- `description` is the text of the posting page's sections, including the facts an employer lists
+  there, such as a location or a reference number.
 - `posted_at`, `employment_type`, and a location with its city, region, and country code come
   only from a posting page with structured data. Only Maximus' portal had it.
 
