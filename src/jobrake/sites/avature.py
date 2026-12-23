@@ -33,8 +33,8 @@ EXAMPLE_BOARD = "https://bloomberg.avature.net/careers"
 EXAMPLE_POSTING = f"{EXAMPLE_BOARD}/JobDetail/Senior-Quant-Analyst-Trading-Decision-Tools/46409"
 
 # A portal lives at https://<tenant>.avature.net/<portal>, with a locale before the portal's name
-# on some tenants, as in /en_US/careers (measured 2026-11-23 on six portals). An employer's own
-# domain is an alias of its tenant's host, which answers 301 to that domain: ecb.avature.net to
+# on some tenants, as in /en_US/careers (measured 2026-11-23). An employer's own domain is
+# an alias of its tenant's host, which answers 301 to that domain: ecb.avature.net to
 # talent.ecb.europa.eu, and likewise for Macquarie and Siemens (measured 2026-12-03).
 _HOST = re.compile(rf"({HOST_LABEL})\.avature\.net")
 _PORTAL_PATH = re.compile(r"((?:/[a-z]{2}_[A-Z]{2})?/[A-Za-z0-9_-]+)(/.*)?")
@@ -47,8 +47,8 @@ _POSTING_PAGES = {"JobDetail", "Job-Description"}
 # "2 results" when one page holds them all. A large portal stops counting at "999+".
 _COUNT = re.compile(r"\D*(?:[0-9]+\s*-\s*[0-9]+\D+)?([0-9]+)(\+?)\D+")
 # A portal pages its search by jobOffset or by folderOffset, and its page size is fixed: no
-# portal honored a RecordsPerPage of 50 or 100 (measured 2026-11-23 on five portals). The page's
-# feed link names the kind, as in SearchJobs/feed/?folderRecordsPerPage=6& on Siemens' portal.
+# portal honored a RecordsPerPage of 50 or 100 (measured 2026-11-23). The page's feed link names
+# the kind, as in SearchJobs/feed/?folderRecordsPerPage=6& on Siemens' portal.
 _OFFSET_KIND = re.compile(r"[?&](job|folder)RecordsPerPage=")
 
 
@@ -147,7 +147,7 @@ def _pages(
     """
     home = f"{portal.origin}{portal.portal}"
     # The keyword is a path segment: SearchJobs/analyst cut Bloomberg's 317 postings to 49
-    # (measured 2026-11-23 on five portals).
+    # (measured 2026-11-23).
     search, kind = f"{home}/SearchJobs/{quote(query, safe='')}", ""
     total, capped = 0, False
 
@@ -206,14 +206,13 @@ def _parse_posting(page: "BeautifulSoup") -> dict[str, Any]:
         # Some portals (like Bloomberg) escape og: values twice, so Beautiful Soup leaves "&amp;".
         return (unescape(str(tag.get("content", ""))).strip() or None) if tag else None
 
-    # Of the six portals read on 2026-11-23, only Maximus' page had a JobPosting, and it had
-    # neither the Open Graph tags nor the detail sections.
+    # Maximus' page has a JobPosting in place of the Open Graph tags and the detail sections.
     posting = next(iter(json_ld(page, {"JobPosting"})), {})
     description = _description(page) or html_text(as_str(posting.get("description")) or "")
     if not description:
         # Bloomberg's portal answered a posting its search no longer listed with the page's
-        # frame: the title and the apply button, without a detail section (measured 2026-12-07 on
-        # one posting). A renamed section would look the same, so the read fails either way.
+        # frame: the title and the apply button, without a detail section (measured 2026-12-07).
+        # A renamed section would look the same, so the read fails either way.
         raise Stopped(
             "its page has no description, which can happen when the posting has closed. "
             "Open the URL in a browser to check"

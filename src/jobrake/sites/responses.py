@@ -84,7 +84,7 @@ def read_json[T](
         return unpack(json.loads(result.text))
     except UNREADABLE as error:
         # Workday answers 200 with its maintenance page while a data center is down (measured
-        # 2026-11-14 on two career sites).
+        # 2026-11-14).
         if result.text.lstrip().startswith("<"):
             raise Stopped(
                 f"{site_name(site)} sent a web page where its API sends JSON, so the site may be "

@@ -143,7 +143,7 @@ def _workplace_type(labels: list[str]) -> WorkplaceType | None:
 
     Returns None when both tags are present or both are absent.
     """
-    # Indeed occasionally tags hybrid postings Remote too (1 of 100 sampled on 2026-10-28).
+    # Indeed occasionally tags hybrid postings Remote too.
     remote, hybrid = "Remote" in labels, "Hybrid work" in labels
     if remote == hybrid:
         return None

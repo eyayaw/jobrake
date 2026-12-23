@@ -149,9 +149,9 @@ automatically.
   in site pages, em-dash overuse, and copy-pasted sentence templates across pages.
 - Skip documenting internals, input normalization, request page sizes, and what `--help` or logs
   already say. State empirically observed site behavior plainly (and note when it is unreliable)
-  without repeating `"in our tests"`. Put sample sizes/dates in inline comments only for live-site
-  quirks (never on RFCs, stdlib, SQLite docs, or library defaults, and never inside signatures or
-  docstrings). A dated comment states what was measured, never a bare `Measured <date>`.
+  without repeating `"in our tests"`.
+- A comment on a live-site quirk says what the site does and why the code needs it. Add a date only
+  when the code would break if the site changed. Leave out sample sizes and how it was tested.
 - Keep `CHANGELOG.md` entries concise and user-facing: group edge-case hardening instead of listing
   every fuzzer counterexample or warning-wording tweak separately.
 

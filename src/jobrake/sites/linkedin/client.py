@@ -21,7 +21,7 @@ FRAGMENT_URL = f"{BASE_URL}/jobs-guest/jobs/api/jobPosting"
 # A posting page and its fragment come in the language of the posting country's subdomain unless a
 # request asks for en-US. In en-US, the labels and number format are the ones the markup parsers
 # read, the bullet names the place as a search card does, and the schema.org block spells its city
-# the same way (measured 2026-11-14 on 144 postings in 18 countries).
+# the same way (measured 2026-11-14).
 EN_US_QUERY = "?_l=en_US"
 
 HEADERS = {

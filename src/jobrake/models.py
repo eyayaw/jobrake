@@ -299,8 +299,7 @@ def employment_type(label: str | None) -> str | None:
     return _EMPLOYMENT_ALIASES.get(slug, slug) if slug else None
 
 
-# Lever's API sends onsite, where https://github.com/lever/postings-api lists on-site (Spotify's
-# board, 2026-11-14).
+# Lever's API sends onsite, where https://github.com/lever/postings-api lists on-site.
 _WORKPLACE_ALIASES = {"onsite": "on_site"}
 
 

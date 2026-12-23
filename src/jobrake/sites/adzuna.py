@@ -51,10 +51,9 @@ _SIGN_PREFIX = "020104"
 _SIGN_HEX = "0123456789ABCDEF"
 _SIGN_SHIFT = 18
 
-# Measured 2026-11-24: pp=50 returns 50 postings, and pp=100 is capped to 50 by the server.
+# Adzuna caps a page at 50 postings (measured 2026-11-24).
 PAGE_SIZE = 50
-# Measured 2026-11-24 on q="manager" (318,281 matches): page 20 returned 50 postings, and pages 21
-# and 22 clamped current_page back to 20 with entries_per_page=10.
+# Adzuna resets a page number past 20 to 20 (measured 2026-11-24).
 MAX_PAGES = 20
 
 _SESSION_COOKIE = re.compile(r"(?:^|[,\s])session=([^;,\s]+)")
@@ -355,7 +354,7 @@ def _direct_place(posting: dict[str, Any], edition: _Edition) -> list[dict[str, 
     if not (city or region):
         # A country alone would replace the card's more specific label.
         return []
-    # On 2026-11-24, GB's pages gave the country's code and Australia's its name ("Australia").
+    # GB's pages give the country's code and Australia's its name ("Australia").
     country = alpha2(_text(address.get("addressCountry")) or "")
     return [
         {
@@ -379,7 +378,6 @@ def _parse_direct_page(page: "BeautifulSoup", edition: _Edition) -> dict[str, An
     Raises:
         TypeError: The page carries neither a ``JobPosting`` block nor a description body.
     """
-    # Observed on 2026-11-24: JobPosting JSON-LD mislabeled monthly pay as YEAR.
     posting = next(iter(json_ld(page, {"JobPosting"})), None)
     body = page.select_one("section.adp-body, div.adp-body")
     description = html_text(as_str(as_dict(posting).get("description")) or "") or (
@@ -452,8 +450,7 @@ async def _read_ad(
 
     def unpack(body: Json) -> dict[str, Any] | None:
         ad = body["ad"]
-        # get_ad sends is_deleted and salary_is_predicted as 0 or 1 (41 postings in 6 editions,
-        # 2026-11-24).
+        # get_ad sends is_deleted and salary_is_predicted as 0 or 1.
         return None if ad is None or ad.get("is_deleted") else _parse_ad(ad, edition)
 
     return read_json(result, unpack, site="adzuna")
@@ -540,10 +537,7 @@ async def search(
     shared: dict[str, Any] = {
         key: text for key, text in (("q", query.strip()), ("w", place)) if text
     }
-    # With w and without d, five searches in the DE, GB, and FR editions reported the same total as
-    # d=0, and Leipzig, Leeds, and Lyon returned the same postings (2026-11-25). At d=0, 3 of 293
-    # Leipzig postings, 32 of 1,000 for Leeds, and 263 of 1,000 for Lyon named a place other than
-    # the city.
+    # Adzuna treats a place without d as d=0 (measured 2026-11-25).
     if radius is not None:
         shared["d"] = round(radius / 1.609344) if edition.miles else radius
     if max_age_hours is not None:

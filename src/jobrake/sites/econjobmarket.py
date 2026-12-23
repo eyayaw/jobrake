@@ -33,7 +33,7 @@ def _parse_ad(ad: dict[str, Any]) -> JobDict:
     match = _AD_ID.search(url) if isinstance(url, str) else None
     if match is None:
         raise TypeError(f"ad url {url!r} holds no /positions/<number>")
-    # "All departments" stands for no unit in particular, in 61 of 319 ads on 2026-10-28.
+    # "All departments" stands for no unit in particular.
     department = as_str(ad.get("department"))
     # The top-level coordinates are the institution's, which can lie on another continent,
     # so each place takes its own.

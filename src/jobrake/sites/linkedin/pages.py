@@ -209,7 +209,7 @@ def _parse_posting(soup: "BeautifulSoup") -> dict[str, Any]:
         **_salary(soup),
         "apply_type": _apply_type(soup),
         # LinkedIn keeps serving a posting that stopped taking applications and marks its top card
-        # with this figure (measured 2026-10-21 on two postings).
+        # with this figure (measured 2026-10-21).
         "site_data": {"closed": True} if soup.select_one("figure.closed-job") else None,
     }
     return {
@@ -279,10 +279,7 @@ async def _request(fetcher: Fetcher, url: str) -> FetchResult | None:
     """
     result = await paced_fetch(fetcher, url)
     if result.status == 429:
-        # One posting refused through every retry does not mean the next will be. Measured
-        # 2026-12-01 and 2026-12-02 on details searches run back to back: three postings were
-        # refused this way, a search followed two of them, and both times it read its posting
-        # pages without a persistent 429.
+        # One posting refused through every retry does not mean the next will be.
         raise RateLimited(
             f"LinkedIn rate limited it through {RETRIES} retries (HTTP 429). Retry it later"
         )
@@ -459,9 +456,9 @@ def card(reference: str) -> JobDict:
     return _reference(reference)
 
 
-# Two workers per fabric. Measured live on 2026-11-09, six workers held the pacer's sustained rate
-# and three did not, because a worker waits out its own retries and second requests.
-# The count also bounds the reads in flight when a run of rate-limited postings ends the call.
+# Two workers per fabric keep up with the pacer and one does not, because a worker waits out its own
+# retries and second requests (measured 2026-11-09). The count also bounds the reads in flight when
+# a run of rate-limited postings ends the call.
 WORKERS = 2 * FABRICS_WANTED
 
 postings = postings_of(

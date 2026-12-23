@@ -36,7 +36,7 @@ def _place(source: dict[str, Any]) -> dict[str, Any]:
     """Read the place of a posting or of one of its ``secondaryLocations``."""
     address = as_dict(source.get("address"))
     # A posting's address nests under postalAddress. Ashby documents a secondary location's address
-    # without it, though all 199 we measured nested it too.
+    # without it but nests it too, so both forms are read.
     address = as_dict(address.get("postalAddress")) or address
     # addressCountry is a name, such as USA, so no place carries a country code.
     return {
