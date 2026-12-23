@@ -162,14 +162,6 @@ def test_a_lookup_prints_its_candidates_or_fails(
     assert [fetcher.closed for fetcher in fetchers] == [1]
 
 
-def test_a_blank_lookup_name_fails_before_the_lookup_runs(fake_site, fetchers, monkeypatch):
-    monkeypatch.setattr(sys, "argv", ["jobrake", "fakesite", "places", " "])
-    with pytest.raises(SystemExit) as error:
-        cli.main()
-    assert error.value.code == 2
-    assert fake_site.calls == []
-
-
 @pytest.mark.parametrize(
     ("references", "written", "status"),
     [

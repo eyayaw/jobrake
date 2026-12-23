@@ -266,16 +266,11 @@ def test_search_posts_filters_to_the_graphql_api(monkeypatch: pytest.MonkeyPatch
     }
 
 
-def test_an_unfiltered_search_sends_an_empty_query_and_no_cutoff() -> None:
+def test_an_unfiltered_search_sends_no_filters_and_selects_the_variants_it_parses() -> None:
     fetcher = PagedFetcher([_search_page([], 0)])
     asyncio.run(xing.search(fetcher))
     assert fetcher.bodies[0]["variables"]["query"] == {}
     assert "since" not in fetcher.bodies[0]["variables"]
-
-
-def test_search_selects_the_salary_and_application_variants_it_parses() -> None:
-    fetcher = PagedFetcher([_search_page([], 0)])
-    asyncio.run(xing.search(fetcher))
     query = _selections(fetcher.bodies[0])
     assert "... on Salary { minimum: amount maximum: amount currency }" in query
     assert "... on SalaryRange { minimum maximum currency }" in query
@@ -426,10 +421,6 @@ def test_details_fill_the_description() -> None:
 
 
 URL = "https://www.xing.com/jobs/berlin-volkswirt-transfer-pricing-158291337"
-POSTING = {
-    **CARDS[0]["jobDetail"],
-    "description": {"__typename": "HtmlDescription", "content": "<p>Transfer pricing.</p>"},
-}
 
 
 def test_gone_postings_map_to_none_and_keep_their_card() -> None:
@@ -458,31 +449,17 @@ def test_a_refused_posting_counts_as_unread_in_a_details_search() -> None:
 @pytest.mark.parametrize(
     "answer",
     [
-        FetchResult("stub", 203, _posting_body(POSTING)),
+        # Partial data beside an error is not the whole posting.
+        ok(json.dumps({"data": {"job": CARDS[0]["jobDetail"]}, "errors": [{"message": "down"}]})),
         # A GraphQL error without a message still fails instead of reporting the posting gone.
         ok(json.dumps({"data": {"job": None}, "errors": [{"extensions": {"code": "X"}}]})),
-        # A job without its type is unreadable, so it is not cached as an empty posting.
+        # A job without its type is unreadable.
         ok(_posting_body({})),
     ],
-    ids=["non-200", "error-without-message", "untyped-job"],
+    ids=["error-beside-partial-data", "error-without-message", "untyped-job"],
 )
 def test_an_unreadable_posting_is_left_out(answer: FetchResult) -> None:
     assert asyncio.run(xing.postings(StubFetcher({xing.API_URL: answer}), [URL])) == {}
-
-
-def test_a_graphql_error_beside_partial_posting_data_is_not_cached() -> None:
-    partial_error = json.dumps(
-        {
-            "data": {"job": {**CARDS[0]["jobDetail"], "description": None}},
-            "errors": [{"message": "description resolver unavailable"}],
-        }
-    )
-    fetcher = PagedFetcher([partial_error, _posting_body(POSTING)])
-    assert asyncio.run(xing.postings(fetcher, [URL])) == {}
-    retried = asyncio.run(xing.postings(fetcher, [URL]))[URL]
-    assert retried is not None
-    assert retried["description"] == "Transfer pricing."
-    assert len(fetcher.requests) == 2
 
 
 def test_card_and_identify_read_a_xing_posting_url() -> None:

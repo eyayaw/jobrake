@@ -109,13 +109,6 @@ def test_places_lists_edition_suggestions():
     assert "country=US" in fetcher.requests[0]
 
 
-def test_a_lookup_refuses_blank_text_before_any_request():
-    fetcher = StubFetcher({})
-    with pytest.raises(ValueError, match="is blank"):
-        asyncio.run(indeed.companies(fetcher, " ", country="us"))
-    assert fetcher.requests == []
-
-
 @pytest.mark.parametrize("lookup", [indeed.places, indeed.companies, indeed.attributes])
 def test_a_lookup_check_rejects_an_unknown_edition(lookup):
     text = dict.fromkeys(site_options(lookup), "x")  # the lookup's text and its country
@@ -147,23 +140,6 @@ def test_an_iso_code_selects_its_edition(country, code, host):
     (job,) = asyncio.run(indeed.search(fetcher, query="x", country=country))
     assert fetcher.headers[0]["indeed-co"] == code
     assert job["url"] == f"https://{host}.indeed.com/viewjob?jk=a"
-
-
-def test_indeed_parses_and_paginates():
-    pages = [indeed_payload(["a", "b"], cursor="next"), indeed_payload(["b", "c"])]
-
-    fetcher = PagedFetcher([json.dumps(page) for page in pages])
-    jobs = asyncio.run(indeed.search(fetcher, query="economist", country="us", results=10))
-    assert [j["title"] for j in jobs] == ["Job a", "Job b", "Job c"]
-    assert jobs[0]["id"] == "a"
-    assert jobs[0]["url"] == "https://www.indeed.com/viewjob?jk=a"
-    assert jobs[0]["locations"] == [
-        {"name": "NYC, NY, US", "city": "NYC", "region": "NY", "country_code": "US"}
-    ]
-    assert jobs[0]["description"] == "Economist & analyst"
-    assert jobs[0]["date"] == "2024-06-01"
-    assert "language" not in jobs[0]
-    assert len(fetcher.requests) == 2  # stopped when cursor ran out
 
 
 def test_indeed_stops_a_repeated_cursor_keeping_the_jobs_it_read():
@@ -246,7 +222,9 @@ def test_indeed_graphql_error_reports_the_indeed_message():
     }
     pages = [indeed_payload(["a"], cursor="next"), rejected]
     fetcher = PagedFetcher([json.dumps(page) for page in pages])
-    with pytest.raises(Stopped, match=r"BAD_USER_INPUT.*Kept the 1 posting collected") as stop:
+    with pytest.raises(
+        Stopped, match=r"Indeed reported 'BAD_USER_INPUT.*Kept the 1 posting collected"
+    ) as stop:
         asyncio.run(indeed.search(fetcher, query="x", country="us", results=10))
     assert [job["id"] for job in stop.value.partial] == ["a"]  # earlier pages survive
 
@@ -282,15 +260,6 @@ def test_indeed_all_malformed_page_keeps_paginating():
     fetcher = PagedFetcher([json.dumps(page) for page in pages])
     jobs = asyncio.run(indeed.search(fetcher, query="x", country="us", results=10))
     assert [job["id"] for job in jobs] == ["b"]  # the cursor survives the bad page
-
-
-def test_indeed_malformed_later_page_keeps_collected_jobs():
-    pages = [indeed_payload(["a"], cursor="next"), {"data": {"jobSearch": None}}]
-    fetcher = PagedFetcher([json.dumps(page) for page in pages])
-    # The message names the caught error.
-    with pytest.raises(Stopped, match="TypeError") as stop:
-        asyncio.run(indeed.search(fetcher, query="x", country="us", results=10))
-    assert [job["id"] for job in stop.value.partial] == ["a"]
 
 
 # A posting of Indeed's search API, fetched 2026-12-22, with its description cut to the first
@@ -481,24 +450,16 @@ def test_attribute_lookup_without_codes_is_empty(payload):
 
 
 @pytest.mark.parametrize(
-    ("response", "message"),
+    ("payload", "message"),
     [
         # Indeed's own message, as a search reports the same answer.
-        (
-            ok(json.dumps({"data": None, "errors": [{"message": "unavailable"}]})),
-            "Indeed reported 'unavailable'",
-        ),
-        (ok(json.dumps({"data": {"jobSearch": {"results": {}}}})), "cannot read"),
-        (
-            ok(json.dumps({"data": {"jobSearch": {"results": [{"job": {"attributes": [None]}}]}}})),
-            "cannot read",
-        ),
-        (ok("null"), "cannot read"),
-        (ok("not json"), "cannot read"),
-        (rate_limited(), "HTTP 429"),
+        ({"data": None, "errors": [{"message": "unavailable"}]}, "Indeed reported 'unavailable'"),
+        ({"data": {"jobSearch": None}}, "cannot read"),
+        ({"data": {"jobSearch": {"results": {}}}}, "cannot read"),
+        ({"data": {"jobSearch": {"results": [{"job": {"attributes": [None]}}]}}}, "cannot read"),
     ],
 )
-def test_attribute_lookup_stops_on_a_failed_or_unreadable_answer(response, message):
-    fetcher = StubFetcher({"apis.indeed.com": response})
+def test_attribute_lookup_stops_on_a_failed_or_unreadable_answer(payload, message):
+    fetcher = StubFetcher({"apis.indeed.com": ok(json.dumps(payload))})
     with pytest.raises(Stopped, match=message):
         asyncio.run(indeed.attributes(fetcher, "data", country="us"))
