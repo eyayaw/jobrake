@@ -34,10 +34,9 @@ subcompany, department, keywords, and salary when present. Workplace type and se
 links are not published in the feed. See the [reference](../reference.md#fields-by-site) for the
 full column breakdown.
 
-- Personio stores each job description in a single language and leaves it blank in other language
-  feeds. jobrake fetches the default feed first, then backfills any blank postings (including
-  titles) from the first of English, German, French, Spanish, Dutch, Italian, or Portuguese that
-  contains text.
+- Personio gives each description in one language, so a posting's description can be missing from the
+  board's default feed. jobrake then takes it from the English feed, so the title and the
+  description can be in different languages. If neither feed has it, `description` is left out.
 - `company` is populated from Personio's subcompany field (e.g., `1KOMMA5° Berlin GmbH`) when
   configured.
 - `employment_type` slugifies Personio's contract type (`permanent`, `internship`, `fixed_term`,

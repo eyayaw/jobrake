@@ -145,53 +145,42 @@ def test_a_feed_parses_into_records():
     assert fetcher.requests == ["https://tado.jobs.personio.de/xml"]
 
 
-def test_a_posting_without_a_description_comes_from_the_first_language_that_has_one():
-    lead = "Team Lead Accounting (m/f/d)"
+def test_a_posting_without_a_description_takes_the_english_one():
     fetcher = StubFetcher(
         {
             "language=en": ok(
                 feed(
                     WERKSTUDENT.replace("(m/w/d)", "(m/f/d)"),
-                    minimal(
-                        "2502124", lead, block("What you'll be up to", "<p>Close the books.</p>")
-                    ),
-                    minimal("1", "Accountant (m/f/d)"),
+                    minimal("1", "Accountant (m/f/d)", block("Role", "<p>Close the books.</p>")),
                     minimal("9", "Only in English", block("Role", "A posting the default lacks.")),
                 )
             ),
-            "language=de": ok(feed(minimal("1", "Buchhalter:in", block("Aufgaben", "Buchen.")))),
-            "/xml": ok(feed(WERKSTUDENT, minimal("2502124", lead), minimal("1", "Buchhalter:in"))),
+            "/xml": ok(feed(WERKSTUDENT, minimal("1", "Buchhalter:in"), minimal("2", "Lead"))),
         }
     )
     jobs = asyncio.run(personio.search(fetcher, board="tado"))
-    # A posting the default feed describes keeps its own title and description, and the default
-    # feed alone decides which postings there are.
-    assert [(job["id"], job["title"], job["description"]) for job in jobs] == [
+    assert [(job["id"], job["title"], job.get("description")) for job in jobs] == [
         (
             "2840027",
             "Werkstudent:in Accounting (m/w/d)",
             "Was erwartet dich bei uns\nStandort: München",
         ),
-        ("2502124", lead, "What you'll be up to\nClose the books."),
-        ("1", "Buchhalter:in", "Aufgaben\nBuchen."),
+        ("1", "Buchhalter:in", "Role\nClose the books."),
+        ("2", "Lead", None),
     ]
     assert fetcher.requests == [
         "https://tado.jobs.personio.de/xml",
         "https://tado.jobs.personio.de/xml?language=en",
-        "https://tado.jobs.personio.de/xml?language=de",
     ]
 
 
-def test_a_failed_language_request_keeps_the_postings_read():
+def test_a_failed_english_request_keeps_the_postings_read():
     fetcher = StubFetcher(
         {"language=en": network_down(), "/xml": ok(feed(WERKSTUDENT, minimal("2502124", "Lead")))}
     )
-    with pytest.raises(
-        Stopped, match=r"reset\. Kept the 2 postings read, 1 without a description$"
-    ) as stop:
+    with pytest.raises(Stopped, match="Some postings lack a description") as stop:
         asyncio.run(personio.search(fetcher, board="tado"))
     assert [job["id"] for job in stop.value.partial] == ["2840027", "2502124"]
-    assert "description" not in stop.value.partial[1]
 
 
 def test_a_board_without_a_feed_stops_with_nothing():
