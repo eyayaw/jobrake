@@ -20,9 +20,8 @@ logger = logging.getLogger(__name__)
 
 # The endpoint the search page's script reads its results from, as INOMICS served it on 2026-11-17.
 # It answers with Drupal AJAX commands. With orderBy=relevance, trendingPage=N holds the first
-# 20 * N cards, which is how the page's "load more" button pages. In the afternoon of 2026-11-17
-# its page=N parameter served the first page for every N when sorted by date, and unsorted it
-# repeated page 0 at page 1, so pages 0 to 5 reached 92 of 112 postings.
+# 20 * N cards, which is how the page's "load more" button pages. Paging by its page=N
+# parameter repeats the first page and misses postings.
 SEARCH_URL = "https://inomics.com/ajax/filter"
 # Drupal wraps its AJAX answer in a <textarea> for a client whose Accept header puts HTML first.
 API_HEADERS = {"Accept": "application/json"}
@@ -189,10 +188,10 @@ def _parse_page(page: "BeautifulSoup") -> dict[str, Any]:
     description = page.select_one("div.post-description")
     if not blocks or description is None:
         raise TypeError("the page holds no posting block or no description")
-    # The block dated 2026/11/13 goes first. Its datePosted was the day the search card shows, the
-    # posting's last repost, on all 17 pages that carried it on 2026-11-17, and the other block's is
-    # the day the posting was entered. A posting INOMICS also lists as a scholarship has only the
-    # other block.
+    # The block that writes its date with slashes goes first, because its datePosted is the day the
+    # search card shows, the posting's last repost (measured 2026-11-17). The other block's is the
+    # day the posting was entered. A posting INOMICS also lists as a scholarship has only the other
+    # block.
     blocks.sort(key=lambda block: "/" not in str(block.get("datePosted")))
 
     def first(*path: str) -> str | None:
@@ -226,7 +225,7 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     redirect to its page of top jobs instead.
     """
     result = await fetcher.fetch(url)
-    # The redirect to the top jobs was measured 2026-12-07 on one posting.
+    # The redirect to the top jobs was measured 2026-12-07.
     if result.status in (404, 410) or split_url(result.url).path == _TOP_JOBS_PATH:
         return None
     return read_html(result, _parse_page, site="inomics")

@@ -19,7 +19,6 @@ logger = logging.getLogger(__name__)
 JOBS_URL = "https://api.reliefweb.int/v2/jobs"
 APPNAME = "JOBRAKE_RELIEFWEB_APPNAME"
 # Maximum items per request, per https://apidoc.reliefweb.int/read/response/.
-# A page of 1,000 postings took 2 s, against 0.8 s for 100 (2026-11-24).
 PAGE_SIZE = 1000
 
 
@@ -67,8 +66,7 @@ def _parse_posting(posting: dict[str, Any]) -> JobDict:
         url=(as_str(fields.get("url_alias")) or "").strip()
         or f"https://reliefweb.int/job/{posting_id}",
         title=fields.get("title"),
-        # The first organization listed. Only 1 of the 1,000 newest postings listed a second
-        # (2026-11-24).
+        # The first organization listed. A posting rarely lists a second.
         company=source.get("name"),
         company_url=as_str(source.get("homepage")),
         # The API's location for a country is its center, not where the job is, so it is left out.
@@ -143,12 +141,10 @@ async def search(
     """
     body: dict[str, object] = {
         "profile": "full",
-        # Markdown copies of the HTML fields parsed here. 1,000 postings were 3.6 MB gzipped without
-        # them and 4.7 MB with them (2026-11-24).
+        # Markdown copies of the HTML fields parsed here, left out to make the response smaller.
         "fields": {"exclude": ["body", "how_to_apply"]},
-        # The preset ReliefWeb's own search uses, which makes a keyword match what the website
-        # matches: finance found 386 postings with it, as on reliefweb.int, and 46 without
-        # (2026-11-24).
+        # The preset ReliefWeb's own search uses. Without it, a keyword matches far fewer postings
+        # than on the website (measured 2026-11-24).
         "preset": "latest",
         # The ID breaks ties between postings created in the same second, so pages stay in order.
         "sort": ["date.created:desc", "id:desc"],

@@ -148,7 +148,6 @@ async def _pages(fetcher: Fetcher, path: str) -> AsyncGenerator[tuple[list[JobDi
         if number >= pages:
             break
         number += 1
-    # The two data-scientist/new-york pages showed 37 of 43 matches on 2026-12-19.
     if shown < total:
         logger.warning(
             "Wellfound highlights only some postings per employer. Its search pages showed "

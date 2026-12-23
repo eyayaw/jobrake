@@ -25,20 +25,20 @@ EXAMPLE_BOARD = "https://careers.ey.com"
 # pages: ey.jobs2web.com, carlsberg.jobs2web.com, and zf.jobs2web.com answered 302 to
 # /deactivated-site/ (measured 2026-12-03). So no host name tells a career site from any other
 # website, and only a page does: each one calls j2w.init, which Nestlé's and BAT's career sites,
-# built another way, do not (measured 2026-11-23 on six SuccessFactors sites).
+# built another way, do not (measured 2026-11-23).
 # No top-level domain starts with a digit, so a host whose last label does is an IP address in one
 # of its number forms, such as 127.0.0.1 or 0x7f.0x1, and is refused.
 _HOST = re.compile(rf"(?:{HOST_LABEL}\.)+[a-z](?:[a-z0-9-]{{0,61}}[a-z0-9])?")
 _CAREER_SITE = re.compile(r"\bj2w\.init\(")
 # A posting's page is /job/<title slug>/<id>/, behind a brand's name on a site with several
-# brands: EY's site links /ey/, /sgv/, and /eylaw_at/ (measured 2026-11-23). A segment of dots
-# is refused, because a client resolves /job/../1/ to another address.
+# brands: EY's site links /ey/, /sgv/, and /eylaw_at/. A segment of dots is refused, because a
+# client resolves /job/../1/ to another address.
 _SEGMENT = r"(?!\.\.?/)[^/]+"
 _POSTING_PATH = re.compile(rf"(?:/{_SEGMENT})?/job/{_SEGMENT}/([0-9]+)/?")
 # A search page counts its results in a label of three numbers, the first and last result shown
 # and the count, as in "Showing 1 to 10 of 87 Jobs" over tiles. A table writes a dash for "to",
 # and the words follow the language of the visitor's session: EY's German page ended in
-# "von 1165" (measured 2026-12-03).
+# "von 1165".
 _COUNT = re.compile(r"\D*[0-9]+\D+[0-9]+\D+([0-9]+)\D*")
 # Java's Date.toString(), as in "Mon Nov 23 02:00:00 UTC 2026":
 # https://docs.oracle.com/javase/8/docs/api/java/util/Date.html#toString--
@@ -86,7 +86,7 @@ def _parse_card(item: "Tag", origin: str) -> JobDict:
         raise ValueError(f"{url!r} is not a posting URL on {origin}")
     place = item.select_one("td.colLocation .jobLocation, .section-field.location > div")
     # A row names one place and counts the others in an element of its own, as in
-    # "Berlin, BE, DE, 10117 <small>+1 more…</small>" on EY's and ZF's sites (2026-11-23).
+    # "Berlin, BE, DE, 10117 <small>+1 more…</small>" on EY's and ZF's sites.
     name = " ".join("".join(place.find_all(string=True, recursive=False)).split()) if place else ""
     return make_job(
         site="successfactors",
@@ -150,8 +150,7 @@ def _pages(
 
     async def read(offset: int) -> tuple[list["Tag"], int]:
         nonlocal total
-        # The employer sets the page size: 25 rows on four sites and 10 tiles on Carlsberg's,
-        # where num=100 changed nothing (measured 2026-11-23).
+        # The employer sets the page size, and num does not change it (measured 2026-11-23).
         result = await fetcher.fetch(f"{origin}/search/?{urlencode(params | {'startrow': offset})}")
         # A site that served a page exists, so a later 404 is a failed request.
         if result.status == 404 and not offset:
@@ -190,7 +189,7 @@ def _parse_posting(page: "BeautifulSoup") -> dict[str, Any] | None:
     shell = page.select_one(".jobDisplayShell")
     if shell is None:
         raise TypeError("the page is not a SuccessFactors posting page")
-    # Three postings that had left EY's sitemap answered 200 this way (measured 2026-12-03).
+    # A posting that has left EY's sitemap still answers 200 this way (measured 2026-12-03).
     if not shell.has_attr("itemtype"):
         return None
 
@@ -209,7 +208,7 @@ def _parse_posting(page: "BeautifulSoup") -> dict[str, Any] | None:
         "company": meta(shell, "hiringOrganization"),
         # One address per place. A place with a region comes as parts, and one without as a
         # label in streetAddress alone, such as "Diegem, BE, 1831" on EY's site and "Valby, DK"
-        # on Carlsberg's (measured 2026-12-03 on 42 postings).
+        # on Carlsberg's.
         "locations": [
             {
                 "name": meta(address, "streetAddress"),
@@ -227,9 +226,8 @@ def _parse_posting(page: "BeautifulSoup") -> dict[str, Any] | None:
 
 async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     """Fetch the posting at a URL and read its page, or None when the site reports it closed."""
-    # A card's URL answers 200 on the five sites read. A redirect is not followed: an unknown
-    # posting ID answers 302 to /errorpage/, which holds no posting (measured 2026-12-03 on EY's
-    # site).
+    # A card's URL answers 200. A redirect is not followed: an unknown posting ID answers 302 to
+    # /errorpage/, which holds no posting (measured 2026-12-03 on EY's site).
     result = await fetcher.fetch(url, follow_redirects=False)
     return read_html(result, _parse_posting, site="successfactors")
 

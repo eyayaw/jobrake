@@ -24,8 +24,7 @@ from jobrake.utils import (
 
 logger = logging.getLogger(__name__)
 
-# Workday answers a limit above 20 with HTTP 400 (measured 2026-11-14 on two career sites in
-# different Workday data centers).
+# Workday answers a limit above 20 with HTTP 400 (measured 2026-11-14).
 PAGE_SIZE = 20
 # Workday reports at most this many postings for one search, however many the site lists.
 MAX_TOTAL = 2000
@@ -34,13 +33,10 @@ EXAMPLE_BOARD = "https://zillow.wd5.myworkdayjobs.com/Zillow_Group_External"
 # A career site has a host of its own, <tenant>.wd<n>.myworkdayjobs.com/<site>,
 # or a path on a shared one, wd<n>.myworkdaysite.com/recruiting/<tenant>/<site>.
 # Both serve the API at /wday/cxs/<tenant>/<site> on the same host, and a posting's path below the
-# site is the same on both (measured 2026-11-14 on one career site of each kind).
-# The shared host of a data center serves the API of a site with a host of its own too, and names
-# each posting by the address the site's own host names it by, which is on the own host for all
-# but one (measured 2026-12-07 on 63 career sites in 14 data centers). Every request goes there,
-# because Cloudflare answered 30 of those sites' own hosts with its challenge page under HTTP 429,
-# some on their first request, while the shared host read 100 postings back to back on two of
-# them.
+# site is the same on both. The shared host of a data center also serves the API of a site with a
+# host of its own, and names its postings by the same addresses. Every request goes there, because
+# Cloudflare often challenges requests to a site's own host, some on the first request (measured
+# 2026-12-07).
 _OWN_HOST = re.compile(r"([a-z0-9-]+)\.(wd[0-9]+)\.myworkdayjobs\.com")
 _SHARED_HOST = re.compile(r"wd[0-9]+\.myworkdaysite\.com")
 _LOCALE = re.compile(r"[a-z]{2}-[A-Z]{2}")
@@ -145,7 +141,7 @@ async def _pages(
         }
         result = await fetcher.fetch(f"{api_url}/jobs", json=body)
         # A data center answers a tenant it does not have with HTTP 422, and an unknown site of
-        # one it has with 404 (measured 2026-12-07 on two data centers).
+        # one it has with 404 (measured 2026-12-07).
         if result.status == 422 and offset == 0:
             raise Stopped(unknown)
         cards, page_total = read_json(
@@ -176,7 +172,7 @@ async def _pages(
 
 def _withdrawn(text: str) -> bool:
     # A posting taken off its career site can answer 403 with errorCode S22 in the body (measured
-    # 2026-11-14 on two career sites); career-ops reads that answer the same way
+    # 2026-11-14); career-ops reads that answer the same way
     # (liveness-api.mjs in https://github.com/career-ops-hq/career-ops). Any other 403 is treated
     # as a temporary block.
     try:
@@ -261,8 +257,7 @@ def card(reference: str) -> JobDict:
     else:
         path = path.rstrip("/")
         # A browser shows a posting opened from the site's list at /details/<slug>, and the API
-        # serves that slug at /job/<slug>, naming the posting's own address (measured 2026-12-07 on
-        # one career site).
+        # serves that slug at /job/<slug>, naming the posting's own address (measured 2026-12-07).
         if path.startswith("/details/"):
             path = "/job/" + path.removeprefix("/details/")
         match = _REQUISITION.fullmatch(path) if path.startswith("/job/") else None

@@ -18,8 +18,7 @@ logger = logging.getLogger(__name__)
 # such as x@evil.com# would send the request elsewhere.
 _BOARD = re.compile(HOST_LABEL, re.IGNORECASE | re.ASCII)
 
-# The salary types measured on 62 postings of 71 boards (2026-11-15). Another type leaves the period
-# out and keeps the amounts.
+# The salary types seen in the feeds. Another type leaves out the period but keeps the amounts.
 _PERIODS = {"hourly": "HOUR", "monthly": "MONTH", "yearly": "YEAR"}
 
 # Fields only Personio carries, under the feed's own names.
@@ -98,8 +97,7 @@ def _parse_position(position: ET.Element, board: str) -> JobDict:
         department=position.findtext("department"),
         employment_type=employment_type(position.findtext("employmentType")),
         posted_at=position.findtext("createdAt"),
-        # The feed separates keywords with commas: 1,089 of the 1,153 keyword fields in 200 feeds
-        # read on 2026-11-15 held several, and the other 64 held one keyword or phrase.
+        # The feed separates keywords with commas.
         keywords=(position.findtext("keywords") or "").split(","),
         **_salary(position),
         # Employers type some of these with a trailing space, which make_job leaves in site_data.

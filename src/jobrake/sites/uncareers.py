@@ -79,8 +79,8 @@ def _pages(
                 "page": next(numbers),
                 "itemPerPage": size,
                 # Many openings share a start date, and the site orders them differently from one
-                # request to the next, so pages sorted by date repeated 11 openings of 448 and
-                # skipped 11 others (measured 2026-11-16). Job IDs are unique.
+                # request to the next, so pages sorted by date repeat some openings and skip
+                # others (measured 2026-11-16). Job IDs are unique.
                 "sortBy": "jobId",
                 "sortDirection": -1,
             },

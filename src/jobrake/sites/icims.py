@@ -32,7 +32,7 @@ EXAMPLE_POSTING = f"{EXAMPLE_BOARD}/jobs/23591/sr.-business-intelligence-analyst
 
 # A portal lives at https://<portal>.icims.com, such as main-princeton. A page includes its content
 # only with in_iframe=1. Without it the page is the employer's wrapper, whose iframe loads the
-# same address with in_iframe=1 (measured 2026-11-23 on four portals).
+# same address with in_iframe=1 (measured 2026-11-23).
 _HOST = re.compile(rf"({HOST_LABEL})\.icims\.com")
 _IN_IFRAME = {"in_iframe": 1}
 # A posting's page is /jobs/<id>/<title slug>/job. The portal ignores the slug: /jobs/10927/job
@@ -40,12 +40,11 @@ _IN_IFRAME = {"in_iframe": 1}
 # A slug of dots is refused, because a client resolves /jobs/10927/../job to another address.
 _POSTING_PATH = re.compile(r"/jobs/([0-9]+)(/(?!\.\.?/)[^/]+)?/job/?")
 _PAGE_OF = re.compile(r"Page\s+([0-9]+)\s+of\s+([0-9]+)")
-# Each employer chooses and labels its own card fields. The four portals read on 2026-11-23 all
-# kept iCIMS's label for a posting's places, in the singular on one of them. Princeton's cards
-# had no field for places on 2026-12-03.
+# Each employer chooses and labels its own card fields. iCIMS's label for a posting's places can be
+# singular or plural (measured 2026-11-23), and Princeton's cards have no field for places.
 _PLACES_LABEL = re.compile(r"Job Locations?")
 # iCIMS fills a JSON-LD value the employer left empty with this text, as in
-# hiringOrganization.name on USU's portal and streetAddress on BrightSpring's (2026-11-23).
+# hiringOrganization.name on USU's portal and streetAddress on BrightSpring's.
 _UNAVAILABLE = "UNAVAILABLE"
 
 
@@ -133,7 +132,6 @@ async def _pages(
     """
     _, origin, _ = _portal(board)
     params = {"ss": 1, **_IN_IFRAME} | ({"searchKeyword": query} if query else {})
-    # A page had 20 cards on USU's portal and 50 on two others (measured 2026-11-23).
     parse = functools.partial(_parse_card, origin=origin)
     read, size, pages, sent = 0, 0, 0, 0
     while True:

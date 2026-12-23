@@ -90,9 +90,8 @@ query JobSearch($query: JobSearchQueryInput!, $consumer: String!, $limit: Int!, 
 """
 
 # job(slug:) accepts both a posting's slug and its bare numeric ID, unlike jobById which requires
-# the scrambled ID (measured 2026-11-24 on three postings and one unknown ID). HtmlDescription and
-# ExternalUrlDescription keep their own field names, because XING refuses one alias for a String
-# and a String!.
+# the scrambled ID (measured 2026-11-24). HtmlDescription and ExternalUrlDescription keep their own
+# field names, because XING refuses one alias for a String and a String!.
 _POSTING_QUERY = f"""
 query JobPosting($slug: String!) {{
   job(slug: $slug, enableTemplateData: true, templateDataFormat: HTML,
@@ -279,12 +278,11 @@ def _query_input(query: str, location: str | None, radius: int, *, remote: bool)
     if keyword := query.strip():
         body["keywords"] = keyword
     if where := (location or "").strip():
-        # XING's own search sends radius null ("Nur in <city>"), and an omitted radius returned
-        # the same 578 postings as radius 0 for 'ingenieur' in Leipzig (2026-11-25).
+        # XING's own search sends radius null ("Nur in <city>"). An omitted radius returns the same
+        # postings as radius 0 (measured 2026-11-25).
         body["location"] = {"text": where, "radius": radius}
     if remote:
-        # Matches filter.remoteOption = FULL_REMOTE (both returned the same 285 postings, all
-        # FULL_REMOTE, on 2026-11-24).
+        # Returns the same postings as filter.remoteOption = FULL_REMOTE (measured 2026-11-24).
         body["filter"] = {"remote": True}
     return body
 
@@ -310,9 +308,8 @@ async def _pages(
 
     async for page in offset_pages(read, _parse_card, site="xing"):
         yield page
-    # Keyword searches for 'data' and 'volkswirt' reported a total of exactly 1,000, XING's
-    # bound, on 2026-11-24, while a search without keywords reported 536,204, so a total at the
-    # cap may hide more matches.
+    # XING caps the total of a keyword search at 1,000, but not of a search without keywords
+    # (measured 2026-11-24), so a total at or above the cap may hide more matches.
     if total >= MAX_RESULTS and results > MAX_RESULTS:
         logger.warning(
             "XING serves at most %d postings per search, fewer than requested. "

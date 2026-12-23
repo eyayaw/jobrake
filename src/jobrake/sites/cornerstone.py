@@ -183,7 +183,6 @@ def _parse_date(raw: object, culture: str) -> str | None:
     Cornerstone sends ``"-"`` when a posting has no expiration date. Unrecognized text passes
     through so ``make_job`` warns and omits it.
     """
-    # Henkel's board returned "-" for missing expiration dates (2026-11-24).
     text = (as_str(raw) or "").strip()
     if not text or text == "-":
         return None
@@ -301,8 +300,7 @@ async def search(
         # Both radius and postingsWithinDays must be null when unfiltered; guessed numbers
         # returned nothing (measured 2026-11-23 on the World Bank Group's board).
         "radius": None,
-        # The API filters posting age in whole days (measured 2026-11-24 on World Bank Group with
-        # 1, 2, 3, 5, 7, 10, and 14 days), so hours round up.
+        # The API filters posting age in whole days (measured 2026-11-24), so hours round up.
         "postingsWithinDays": math.ceil(max_age_hours / 24) if max_age_hours is not None else None,
         "customFieldCheckboxKeys": [],
         "customFieldDropdowns": [],
