@@ -32,7 +32,6 @@ def _parse_posting(
     Raises:
         TypeError: The posting lacks a ``shortcode`` or a ``url``.
     """
-    listed = [as_dict(place) for place in as_list(posting.get("locations"))]
     # Each place is named with Workable's own text, whose country is a name such as France,
     # so a place with a country name but no code is still kept.
     locations = [
@@ -42,14 +41,8 @@ def _parse_posting(
             "region": place.get("region"),
             "country_code": place.get("countryCode"),
         }
-        for place in listed
+        for place in map(as_dict, as_list(posting.get("locations")))
     ]
-    top = _texts(posting, ("city", "state", "country"))
-    # On the board we measured, the top-level fields repeated the first place and added none.
-    if all(_texts(place, ("city", "region", "country")) != top for place in listed):
-        city, state, _ = top
-        name = ", ".join(filter(None, top))
-        locations = [*locations, {"name": name, "city": city, "region": state}]
     education = as_str(posting.get("education"))
     return make_job(
         site="workable",

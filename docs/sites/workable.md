@@ -38,7 +38,5 @@ for every key.
 - `posted_at` is date-only and matches `date`.
 - Workable emits one entry per location for multi-site roles; jobrake collapses those into a single
   posting with all locations preserved (formatted like `Paris, Île-de-France, France`).
-- If a posting's top-level city/state/country isn't already in its locations list, jobrake appends
-  it as an extra location.
 - `workplace_type` is only ever `remote`, since Workable exposes a boolean remote flag and no
   hybrid or on-site marker.
