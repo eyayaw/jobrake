@@ -127,14 +127,12 @@ def _block_place(posting: dict[str, Any], label: str | None) -> dict[str, Any]:
     name = label or city
     if not name:
         return {}
-    # A label lists a posting's cities with commas, and jobLocation then holds the first city's
-    # address, or the list itself in addressLocality (29 pages, 2026-11-15). Only a label without
-    # a comma is taken as one city, so a single city labeled with its region, such as
-    # "Eberbach, Baden", gets no city or region either.
-    one_city = {"city": city, "region": as_str(address.get("addressRegion"))}
+    # For a posting open in several cities, the label lists them all and the address is usually the
+    # first one's.
     return {
         "name": name,
-        **(one_city if "," not in name else {}),
+        "city": city,
+        "region": as_str(address.get("addressRegion")),
         "country_code": as_str(address.get("addressCountry")),
         "latitude": finite(geo.get("latitude")),
         "longitude": finite(geo.get("longitude")),

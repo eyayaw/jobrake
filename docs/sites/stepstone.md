@@ -51,9 +51,9 @@ description, `employment_type`, and `company_url`. Every supported key is listed
 
 - `--details` can shift `posted_at` and `date` slightly: the posting page timestamps when the ad
   went online, which can be hours after the search listing's timestamp.
-- `locations` contains a single entry with StepStone's location text (for multi-city postings, all
-  cities appear in that string). With `--details`, single-city postings also populate `city` and
-  `region`.
+- `locations` contains a single entry with StepStone's location text as its `name`. `--details` adds
+  `city` and `region`. For a posting in several cities, `name` lists them all and `city` is usually
+  the first.
 - `site_data.labels` keeps StepStone's badges (`REMOTE`, `EASY_APPLY`, `NO_COVER_LETTER`, etc.).
   `REMOTE` indicates home-office eligibility, though not every eligible role includes the badge.
 - Salary fields are omitted because StepStone's API only returns its own salary estimates.

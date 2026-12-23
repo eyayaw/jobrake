@@ -221,7 +221,7 @@ def test_a_page_keeps_the_label_of_a_posting_open_in_several_cities(label, stree
     job = found["https://www.stepstone.de/job/1"]
 
     assert job is not None
-    assert job["locations"] == [{"name": name, "country_code": "DE"}]
+    assert job["locations"] == [{"name": name, "city": locality, "country_code": "DE"}]
 
 
 def test_a_page_whose_card_label_does_not_parse_names_the_place_from_its_block():
