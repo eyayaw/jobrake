@@ -547,7 +547,6 @@ def test_a_posting_page_maps_what_it_can_extract_and_omits_the_rest(page, expect
 
 
 DELFT = {"addressLocality": "Delft", "addressRegion": "ZH", "addressCountry": "NL"}
-UTRECHT = {"addressLocality": "Utrecht", "addressCountry": "NL"}
 
 
 @pytest.mark.parametrize(
@@ -596,13 +595,10 @@ UTRECHT = {"addressLocality": "Utrecht", "addressCountry": "NL"}
             id="a lone place takes the top card's name",
         ),
         pytest.param(
-            job_page(jobLocation={"address": UTRECHT})
+            job_page(jobLocation={"address": {"addressLocality": "Utrecht"}})
             + bullet("Rotterdam, South Holland, Netherlands"),
-            [
-                {"name": "Rotterdam, South Holland, Netherlands"},
-                {"name": "Utrecht, NL", "city": "Utrecht", "country_code": "NL"},
-            ],
-            id="a bullet naming another city stands apart",
+            [{"name": "Rotterdam, South Holland, Netherlands", "city": "Utrecht"}],
+            id="a lone place in another city is still one place",
         ),
     ],
 )
