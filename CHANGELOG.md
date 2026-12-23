@@ -22,6 +22,8 @@
   requirements written in braces.
 - `personio`: a posting without a description now takes it only from the English feed, not from six
   other languages too, and keeps its own title and other fields.
+- `linkedin`: a posting's page label and structured place are always read as one place. When they
+  named different cities, `--details` used to list two.
 
 ### Fixed
 

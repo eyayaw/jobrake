@@ -179,16 +179,12 @@ def _parse_posting(soup: "BeautifulSoup") -> dict[str, Any]:
     # The topcard bullets hold the place, the posting age, and the applicant count.
     # Age and count also carry the metadata class, so the plain bullet is the place.
     label = _tag_text(soup, ".topcard__flavor--bullet:not(.topcard__flavor--metadata)")
-    # Places count once normalized, so a block of empty entries holds none.
+    # The bullet names a lone place in full. Several block places keep the names of their parts.
     places = make_places(_block_places(posting))
-    # A lone block place is the place the bullet names when the bullet holds its city.
-    # A bullet that names another city stands as a place of its own, and several block places keep
-    # the names of their parts.
-    city = places[0].get("city", "") if len(places) == 1 else ""
-    if len(places) == 1 and label and city.casefold() in label.casefold():
-        places = [{**places[0], "name": label}]
-    elif len(places) < 2 and label:
-        places = [Place(name=label), *places]
+    if label and not places:
+        places = [Place(name=label)]
+    elif label and len(places) == 1:
+        places[0]["name"] = label
     # JobDict counts whole months.
     months = _number_value(_obj(posting.get("experienceRequirements")).get("monthsOfExperience"))
     from_block = {
