@@ -313,7 +313,7 @@ async def _pages(
     # Keyword searches for 'data' and 'volkswirt' reported a total of exactly 1,000, XING's
     # bound, on 2026-11-24, while a search without keywords reported 536,204, so a total at the
     # cap may hide more matches.
-    if total >= MAX_RESULTS:
+    if total >= MAX_RESULTS and results > MAX_RESULTS:
         logger.warning(
             "XING serves at most %d postings per search, fewer than requested. "
             "Split the search by place or narrow the query to reach the rest",

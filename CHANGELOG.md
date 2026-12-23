@@ -16,6 +16,8 @@
 - `academictransfer`: a search no longer waits 10 seconds between requests.
 - **Breaking:** `academictransfer`: `salary_currency` and `salary_period` are gone. The API gives
   neither, and jobrake used to assume euros per month.
+- **Breaking:** A search that gets fewer postings than the site reports now returns them with a
+  warning, and the command exits with 0. It used to stop with an error and exit with 1.
 
 ### Fixed
 

@@ -201,12 +201,18 @@ def test_a_search_that_matches_nothing_is_empty(listed):
     assert asyncio.run(successfactors.search(fetcher, board=BOARD, query="zzqq")) == []
 
 
+def test_a_search_ends_when_the_site_says_nothing_more_matches(caplog):
+    # Past its last page, JTI's site says nothing matched and lists ten postings.
+    past = page(NO_MATCH + "".join(numbered(10, 90)))
+    fetcher = PagedFetcher([table(numbered(25), shown(1, 25, 30)), past])
+    jobs = asyncio.run(successfactors.search(fetcher, board=BOARD))
+    assert ids(jobs) == [f"careers.ey.com:{n}" for n in range(25)]
+    assert "reported 30 postings but sent 25" in caplog.text
+
+
 @pytest.mark.parametrize(
     ("second", "match"),
     [
-        # Past its last page, JTI's site says nothing matched and lists ten postings.
-        (page(NO_MATCH + "".join(numbered(10, 90))), "reported 30 postings but sent an empty page"),
-        (table([], shown(26, 25, 30)), "reported 30 postings but sent an empty page"),
         # The site served the first page, so it exists.
         (not_found(), "SuccessFactors request failed: HTTP 404"),
         (table(numbered(5, 25), "Page 2"), "cannot read"),

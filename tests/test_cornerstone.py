@@ -301,15 +301,6 @@ def test_search_pages_by_page_number():
     ]
 
 
-def test_an_early_empty_page_stops_naming_the_career_site():
-    fetcher = PagedFetcher([board_html(), page(numbered(2, 1), total=10), page([], total=10)])
-    with pytest.raises(
-        Stopped, match=r"^Cornerstone site https://worldbankgroup\.csod\.com/.* 10"
-    ) as stop:
-        asyncio.run(cornerstone.search(fetcher, board=WB_BOARD, results=10))
-    assert len(stop.value.partial) == 2
-
-
 def test_a_posting_url_names_its_career_site():
     # A posting URL, a second careerSiteId, uppercase host, and omitted ?c= all work.
     posting_url = "https://PROJECTHOPE.csod.com/ux/ats/careersite/2/home/requisition/2001"

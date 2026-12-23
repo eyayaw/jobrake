@@ -131,8 +131,6 @@ def _page(page: "BeautifulSoup") -> tuple[list[JobDict], int, int]:
         # (490-8e4ed21f2ff1a6c2.js, confirmed against 619 links on 2026-12-20).
         listings.sort(key=itemgetter("liveStartAt"), reverse=True)
         cards.extend((company, posting) for posting in listings)
-    if not cards and total:
-        raise Stopped(f"Wellfound reported {total} postings but sent an empty page. Try again")
     return parse_postings(cards, _parse_card, site="wellfound"), total, int(search["pageCount"])
 
 

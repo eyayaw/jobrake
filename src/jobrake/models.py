@@ -264,8 +264,8 @@ class Stopped(Exception):
     A search or lookup that could not finish.
 
     A request failed, the site reported an error or has no such board, its response could not be
-    read, the site returned fewer postings than it reported, or a posting's details could not be
-    fetched. ``partial`` holds the records the call collected, ``[]`` when there are none.
+    read, or a posting's details could not be fetched. ``partial`` holds the records the call
+    collected, ``[]`` when there are none.
     After a failed details fetch it holds every card, filled where its posting was read, and
     ``failed`` holds the URLs of the unread postings, for the site's ``postings`` to retry.
     ``failed`` is ``[]`` after any other stop, and on a site without ``postings``.

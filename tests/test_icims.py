@@ -181,12 +181,20 @@ def test_a_search_that_matches_nothing_is_empty():
     assert asyncio.run(icims.search(fetcher, board=BOARD, query="zzqx")) == []
 
 
+# A page past the last one comes back without cards or a header.
+@pytest.mark.parametrize(
+    "second", [listing([]), listing(numbered(2), 1, 3)], ids=["empty", "repeated"]
+)
+def test_a_search_ends_at_an_empty_or_repeated_page_with_a_warning(caplog, second):
+    fetcher = PagedFetcher([listing(numbered(2), 1, 3), second])
+    jobs = asyncio.run(icims.search(fetcher, board=BOARD))
+    assert [job["id"] for job in jobs] == ["careers-usu:0", "careers-usu:1"]
+    assert "reported 3 pages but sent 1" in caplog.text
+
+
 @pytest.mark.parametrize(
     ("second", "match"),
     [
-        # A page past the last one comes back without cards or a header.
-        (listing([]), "reported 3 pages but sent an empty page for page 2"),
-        (listing(numbered(2), 1, 3), "reported 3 pages but sent page 1 for page 2"),
         (network_down(), "iCIMS request failed: connection reset"),
         # The portal served the first page, so it exists.
         (not_found(), "iCIMS request failed: HTTP 404"),
@@ -206,11 +214,6 @@ def test_a_search_cut_short_keeps_the_pages_it_read(second, match):
         # Without in_iframe=1 a portal answers with the employer's wrapper page.
         (ok("<html><body><iframe></iframe></body></html>"), "not an iCIMS search page"),
         (ok(listing(numbered(1)).replace("Page 1 of 1", "")), "which page of how many"),
-        # A search that matched nothing has no header, so an empty page with one is cut short.
-        (
-            ok(listing(numbered(1), 1, 3).replace(numbered(1)[0], "")),
-            "reported 3 pages but sent an empty page for page 1",
-        ),
     ],
 )
 def test_a_first_page_that_is_not_a_search_page_stops_the_search(first, match):

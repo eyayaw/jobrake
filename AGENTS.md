@@ -83,9 +83,9 @@ automatically.
   fail before the first request: `TypeError` for unknown, missing, or wrong-type args, and
   `ValueError` for out-of-range values, blank required strings, blank list entries, or
   site-rejected values (except live-catalog checks like UN Careers duty stations).
-- **Failures, `details`, & `postings`:** Failed requests, non-200 responses, unreadable payloads,
-  and empty pages before the reported total raise `Stopped(partial=...)`. Hitting a site's result
-  cap warns and returns normally because a rerun meets it again. Add `details` on `search` when
+- **Failures, `details`, & `postings`:** Failed requests, non-200 responses, and unreadable payloads
+  raise `Stopped(partial=...)`. A site that sends fewer postings than it reports, or that caps its
+  results, gets a warning, and the search returns what it sent. Add `details` on `search` when
   search cards lack fields the posting endpoint serves, and export `postings(fetcher, references)`
   when a posting URL alone can be read back. `postings_of` validates every reference with `card`
   before the first request. `postings` never raises `Stopped`: it keys results by the input

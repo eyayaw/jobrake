@@ -144,33 +144,19 @@ def test_a_search_with_no_matches_is_complete():
 
 
 @pytest.mark.parametrize(
-    ("pages", "where", "message", "kept", "offsets"),
+    ("pages", "where", "warning", "kept"),
     [
-        (
-            [["1", "2"], []],
-            None,
-            r"^acme reported 5 postings but sent an empty page after 2, so the result may be "
-            r"incomplete\. .* try running it again\. Kept the 2 postings collected$",
-            ["1", "2"],
-            [0, 2],
-        ),
-        (
-            [[]],
-            "acme board 'x'",
-            r"^acme board 'x' reported 5 postings but sent an empty page after 0, .* again$",
-            [],
-            [0],
-        ),
+        ([["1", "2"], []], None, "acme reported 5 postings but sent 2", ["1", "2"]),
+        ([[]], "acme board 'x'", "acme board 'x' reported 5 postings but sent 0", []),
     ],
 )
-def test_an_empty_page_before_the_reported_total_stops_with_the_postings_so_far(
-    pages, where, message, kept, offsets
+def test_an_empty_page_before_the_reported_total_ends_the_search_with_a_warning(
+    caplog, pages, where, warning, kept
 ):
-    search = Search(5, *pages)
-    with pytest.raises(Stopped, match=message) as stop:
-        search.run(results=10, where=where)
-    assert [job["id"] for job in stop.value.partial] == kept
-    assert search.offsets == offsets
+    caplog.set_level(logging.WARNING)
+    jobs = Search(5, *pages).run(results=10, where=where)
+    assert [job["id"] for job in jobs] == kept
+    assert [record.getMessage() for record in caplog.records] == [warning]
 
 
 def test_collect_closes_the_pages_it_stops_asking_for():
