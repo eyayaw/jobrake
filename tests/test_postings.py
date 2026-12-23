@@ -85,7 +85,7 @@ def test_a_filled_card_keeps_its_own_url():
         ({"locations": [DELFT]}, {"locations": []}, {"locations": [DELFT]}),
         ({"locations": [DELFT]}, {"locations": [UTRECHT]}, {"locations": [UTRECHT]}),
         # Zero is a value.
-        ({"applicants": 25}, {"applicants": 0}, {"applicants": 0}),
+        ({"experience_months": 25}, {"experience_months": 0}, {"experience_months": 0}),
         # The posting's site_data keys join the card's.
         (
             {"site_data": {"team": "Risk", "level": 2}},
@@ -203,7 +203,7 @@ def test_postings_map_a_gone_posting_to_none_and_leave_out_an_unread_one(caplog)
 
 
 def test_a_posting_whose_fields_make_job_refuses_is_left_out_and_not_cached(caplog, isolated_cache):
-    read = Reader({URL: {"applicants": "many"}})
+    read = Reader({URL: {"experience_months": "many"}})
     assert asyncio.run(postings_of(card, read)(FETCHER, [URL])) == {}
     assert f"skipping posting {URL}: the posting's fields are malformed: TypeError" in caplog.text
     assert isolated_cache.get("acme", ["1"]) == {}

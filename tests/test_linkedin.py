@@ -277,7 +277,6 @@ def test_search_details_hydrate_from_the_canonical_page():
     )
     assert jobs[0]["description"] == "Great & big role"
     assert jobs[0]["employment_type"] == "full_time"
-    assert jobs[0]["applicants"] == 200
     assert jobs[0]["title"] == "Economist"  # summary fields survive the merge
     # The page's place replaces the card's whole, so its name and parts name one city.
     assert jobs[0]["locations"] == [{"name": "Bellevue, WA", "city": "Bellevue", "region": "WA"}]
@@ -331,7 +330,7 @@ def in_en_us(page):
     return f"{page}?_l=en_US"
 
 
-def job_page(apply="offsite", applicants="Over 200 applicants", **overrides):
+def job_page(apply="offsite", **overrides):
     posting = {
         "@type": "JobPosting",
         "description": "&lt;p&gt;Great &amp;amp; big role&lt;/p&gt;",
@@ -349,7 +348,7 @@ def job_page(apply="offsite", applicants="Over 200 applicants", **overrides):
     return f"""
     <html><script type="application/ld+json">{json.dumps(posting)}</script>
     {button}
-    <figcaption class="num-applicants__caption">{applicants}</figcaption></html>"""
+    <figcaption class="num-applicants__caption">Over 200 applicants</figcaption></html>"""
 
 
 def blockless_page():
@@ -448,7 +447,6 @@ GRAPH = {
                 "employment_type": "full_time",  # unified across sites
                 "posted_at": "2026-08-05T08:04:27.000Z",  # timestamps kept whole
                 "expires_at": "2026-09-04T08:04:27.000Z",
-                "applicants": 200,
                 "salary_min": ABSENT,
                 "experience_months": ABSENT,
                 "site_data": ABSENT,
@@ -532,7 +530,6 @@ GRAPH = {
             {
                 "description": "Great & big role",
                 "apply_type": "offsite",
-                "applicants": 200,
                 "posted_at": ABSENT,
                 "employment_type": ABSENT,
                 "salary_min": ABSENT,
@@ -611,20 +608,6 @@ def test_a_posting_page_reads_the_apply_kind(apply):
     assert parsed(job_page(apply=apply))["apply_type"] == apply
 
 
-@pytest.mark.parametrize(
-    ("caption", "applicants"),
-    [  # every form seen across seven locales
-        ("Be among the first 25 applicants", 25),
-        ("Over 200 applicants", 200),
-        ("114 applicants", 114),
-        ("Wees een van de eerste 25 sollicitanten", 25),  # the prose is localized
-        ("applicants", None),
-    ],
-)
-def test_applicant_count_ignores_the_prose_around_it(caption, applicants):
-    assert parsed(job_page(applicants=caption)).get("applicants") == applicants
-
-
 def test_a_blockless_page_maps_from_its_en_us_markup_in_one_request():
     # In en-US, a page without the block has the fragment's markup, so the fragment adds nothing.
     fetcher = StubFetcher({"economist-at-acme-111": ok(en_fragment()), "jobPosting": not_found()})
@@ -693,7 +676,7 @@ def test_postings_overlap_page_reads_and_keep_reference_order(caplog):
     assert fetcher.peak == 6
     assert fetcher.requests[-1] == in_en_us(references[0])
     assert list(got) == references
-    assert all(fetched(got, ref)["applicants"] == 200 for ref in references)
+    assert all(fetched(got, ref)["description"] == "Great & big role" for ref in references)
     progress = [record.progress for record in caplog.records if hasattr(record, "progress")]
     assert progress == [(n, 8) for n in range(9)]
 

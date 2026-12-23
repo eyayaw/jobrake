@@ -94,10 +94,6 @@ jobrake linkedin search -q "data scientist" -l Netherlands --easy-apply --early-
 
 With both set, a posting must match both. Neither needs `--details`.
 
-LinkedIn's posting pages show a broader count than the filter's threshold.
-"Be among the first 25 applicants" becomes `applicants=25` in jobrake,
-so an early-applicant result can carry that value.
-
 ### Unsupported filters
 
 The guest endpoint ignores filters for workplace type (remote, hybrid, and on-site),
@@ -166,13 +162,12 @@ A search gives you each posting's `title`, `company`, `locations`, and `date`, b
 LinkedIn's search results show. For anything more, add `--details`.
 jobrake then opens each posting's page and adds what it finds there: the description, when the
 posting went up and when it closes, the employment type, the education and the experience (in
-months) it asks for, the salary range, the applicant count, and whether you apply on LinkedIn
+months) it asks for, the salary range, and whether you apply on LinkedIn
 (`apply_type` is `onsite`) or on the employer's site (`offsite`).
 Every key is in the [reference](../reference.md#fields-by-site).
 
 Some of these fields hold less than their names promise:
 
-- `applicants` stops at 200, because LinkedIn shows any larger count as "Over 200".
 - LinkedIn keeps serving postings that no longer take applications.
   When the page says so, `site_data` holds `"closed": true`, but a posting without it may be closed too.
 - A posting placed in a whole country, such as "United States" or "Netherlands",
@@ -180,6 +175,8 @@ Some of these fields hold less than their names promise:
 - With `--details`, `locations` comes from the page, with the city, region, country code, and
   coordinates. A posting open in several cities lists them all, and its search result sometimes
   shows a different one.
+- jobrake leaves out the number of applicants, because LinkedIn mostly shows texts such as "Be among
+  the first 25 applicants" or "Over 200 applicants".
 - LinkedIn does not expose workplace type, application links, or language on these pages.
 
 ### Postings you already know

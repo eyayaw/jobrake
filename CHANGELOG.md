@@ -24,6 +24,8 @@
   other languages too, and keeps its own title and other fields.
 - `linkedin`: a posting's page label and structured place are always read as one place. When they
   named different cities, `--details` used to list two.
+- **Breaking:** `linkedin`: `applicants` is gone. LinkedIn mostly shows texts such as "Be among the
+  first 25 applicants" or "Over 200 applicants", which are not counts.
 
 ### Fixed
 

@@ -44,7 +44,6 @@ it does not imply the role is remote or has no location.
 | `expires_at` | string | The posting's closing time or application deadline, in the same two forms |
 | `apply_url` | string | The application form or link |
 | `apply_type` | string | LinkedIn's apply kind as its page names it: `onsite` for its own application form, `offsite` for the employer's |
-| `applicants` | integer | The applicant count LinkedIn's page shows |
 | `experience_months` | integer | The experience the posting asks for, in whole months |
 | `education` | string | The credential the posting asks for, as the site words it |
 | `keywords` | list of strings | The terms the employer tagged the posting with, in the site's order |
@@ -107,7 +106,7 @@ Which sites fill each detail key, and whether a search fills it or only `--detai
 | `posted_at` | [AcademicTransfer](sites/academictransfer.md), [AEA JOE](sites/aea.md), [Ashby](sites/ashby.md), [Cornerstone](sites/cornerstone.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [INOMICS](sites/inomics.md), [Lever](sites/lever.md), [Personio](sites/personio.md), [ReliefWeb](sites/reliefweb.md), [SmartRecruiters](sites/smartrecruiters.md), [StepStone](sites/stepstone.md), [UN Careers](sites/uncareers.md), [Wellfound](sites/wellfound.md), [Workable](sites/workable.md), [XING](sites/xing.md) | [Adzuna](sites/adzuna.md), [Avature](sites/avature.md), [iCIMS](sites/icims.md), [LinkedIn](sites/linkedin.md), [SuccessFactors](sites/successfactors.md), [Workday](sites/workday.md) |
 | `expires_at` | [AcademicTransfer](sites/academictransfer.md), [AEA JOE](sites/aea.md), [Cornerstone](sites/cornerstone.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [ReliefWeb](sites/reliefweb.md), [StepStone](sites/stepstone.md), [UN Careers](sites/uncareers.md), [XING](sites/xing.md) | [Adzuna](sites/adzuna.md), [INOMICS](sites/inomics.md), [LinkedIn](sites/linkedin.md), [SuccessFactors](sites/successfactors.md) |
 | `apply_url` | [Ashby](sites/ashby.md), [Indeed](sites/indeed.md), [Lever](sites/lever.md), [Workable](sites/workable.md), [XING](sites/xing.md) | [AcademicTransfer](sites/academictransfer.md), [Adzuna](sites/adzuna.md), [SmartRecruiters](sites/smartrecruiters.md) |
-| `apply_type`, `applicants` | — | [LinkedIn](sites/linkedin.md) |
+| `apply_type` | — | [LinkedIn](sites/linkedin.md) |
 | `experience_months` | [Wellfound](sites/wellfound.md) | [LinkedIn](sites/linkedin.md) |
 | `education` | [Workable](sites/workable.md) | [AcademicTransfer](sites/academictransfer.md), [LinkedIn](sites/linkedin.md) |
 | `keywords` | [AEA JOE](sites/aea.md), [Personio](sites/personio.md) | [AcademicTransfer](sites/academictransfer.md) |

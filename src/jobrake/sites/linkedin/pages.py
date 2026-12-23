@@ -133,14 +133,6 @@ def _apply_type(soup: "BeautifulSoup") -> str | None:
     return None
 
 
-def _applicants(soup: "BeautifulSoup") -> int | None:
-    # The prose around it is localized, but the number is not.
-    # LinkedIn displays counts above 200 as "Over 200", so no thousands separator appears.
-    caption = soup.select_one(".num-applicants__caption")
-    found = re.search(r"\d+", caption.get_text()) if caption else None
-    return int(found.group()) if found else None
-
-
 def _block_places(posting: dict[str, Any]) -> list[dict[str, Any]]:
     """Read the parts of each schema.org ``jobLocation``, one place per entry."""
     entries = posting.get("jobLocation")
@@ -207,7 +199,7 @@ def _parse_posting(soup: "BeautifulSoup") -> dict[str, Any]:
             _obj(posting.get("educationRequirements")).get("credentialCategory")
         ),
     }
-    # Only markup supplies apply_type and applicants, or any field when the page lacks
+    # Only markup supplies apply_type, or any field when the page lacks
     # schema.org data.
     from_markup = {
         "title": _tag_text(soup, ".topcard__title"),
@@ -216,7 +208,6 @@ def _parse_posting(soup: "BeautifulSoup") -> dict[str, Any]:
         **_company(soup),
         **_salary(soup),
         "apply_type": _apply_type(soup),
-        "applicants": _applicants(soup),
         # LinkedIn keeps serving a posting that stopped taking applications and marks its top card
         # with this figure (measured 2026-10-21 on two postings).
         "site_data": {"closed": True} if soup.select_one("figure.closed-job") else None,
