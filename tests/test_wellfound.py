@@ -263,9 +263,8 @@ def test_unknown_slug_never_falls_back_to_a_broader_search(status):
     assert fetcher.followed == [False]
 
 
-@pytest.mark.parametrize("body", ["<html>Access restricted</html>", page(total=2, pages=2)])
-def test_missing_results_on_a_later_page_stop_the_search(body):
-    fetcher = PagedFetcher([page(PREMIER, pages=2, total=2), body])
+def test_missing_results_on_a_later_page_stop_the_search():
+    fetcher = PagedFetcher([page(PREMIER, pages=2, total=2), "<html>Access restricted</html>"])
     with pytest.raises(Stopped) as stopped:
         asyncio.run(wellfound.search(fetcher, remote=True))
     assert [job["id"] for job in stopped.value.partial] == ["5276420"]

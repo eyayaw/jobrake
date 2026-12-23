@@ -183,7 +183,7 @@ a failure.
 | Exit status | When                                                                                      |
 | ----------- | ----------------------------------------------------------------------------------------- |
 | 0           | The command completed, including a search that found nothing                              |
-| 1           | A request failed or a search ended short, a named posting could not be fetched, or the output could not be written |
+| 1           | A request failed, a named posting could not be fetched, or the output could not be written |
 | 2           | An argument is wrong, a site refuses its value, or the `--output` path cannot be used     |
 | 130         | Ctrl-C ended the command                                                                  |
 
@@ -245,10 +245,11 @@ dict, so calling `postings` again retries it.
 
 ### Stopped
 
-`jobrake.Stopped` is raised when a request fails, a site returns a non-200 status, or pagination
-returns an empty page before reaching the reported total. `stop.partial` contains the `JobDict`
-records collected so far (`[]` if none). Pagination can come up short if postings close mid-search,
-so rerunning may recover skipped listings.
+`jobrake.Stopped` is raised when a request fails, a site returns a non-200 status, or its response
+can't be read. `stop.partial` contains the `JobDict` records collected so far (`[]` if none).
+
+A site can also send fewer postings than it reports, for example because some closed during the
+search. jobrake then logs a warning and returns the ones it got.
 
 With `details=True`, jobrake collects the search results before fetching individual postings.
 If a page of results fails, `stop.partial` contains the results collected so far and `stop.failed`

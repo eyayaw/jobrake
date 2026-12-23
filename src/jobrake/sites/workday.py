@@ -137,13 +137,13 @@ def _parse_card(listing: dict[str, Any], site_url: str, tenant: str) -> JobDict:
 
 
 async def _pages(
-    fetcher: Fetcher, board: str, query: str, limit: int
+    fetcher: Fetcher, board: str, query: str, results: int
 ) -> AsyncGenerator[tuple[list[JobDict], int]]:
     """
     Yield each page's cards with the first page's total until the pages reach it.
 
-    Reading every page of a total of ``MAX_TOTAL`` logs a warning, because Workday reports no more
-    than that for one search.
+    Asking for more than ``MAX_TOTAL`` logs a warning when the total reaches it, because Workday
+    reports no more than that for one search.
     """
     tenant, site_url, api_url, _ = _career_site(board)
     unknown = (
@@ -154,7 +154,12 @@ async def _pages(
 
     async def read(offset: int) -> tuple[list[Any], int]:
         nonlocal total
-        body = {"appliedFacets": {}, "limit": limit, "offset": offset, "searchText": query}
+        body = {
+            "appliedFacets": {},
+            "limit": min(PAGE_SIZE, results),
+            "offset": offset,
+            "searchText": query,
+        }
         result = await fetcher.fetch(f"{api_url}/jobs", json=body)
         # A data center answers a tenant it does not have with HTTP 422, and an unknown site of
         # one it has with 404 (measured 2026-12-07 on two data centers).
@@ -178,7 +183,7 @@ async def _pages(
     where = f"Workday site {site_url}"
     async for page in offset_pages(read, parse, site="workday", where=where):
         yield page
-    if total >= MAX_TOTAL:
+    if total >= MAX_TOTAL and results > MAX_TOTAL:
         logger.warning(
             "Workday reports at most %d postings per search, fewer than requested. "
             "Narrow the search with a query to reach the rest",
@@ -259,7 +264,7 @@ async def search(
         ValueError: ``board`` is not a Workday career site URL.
     """
     logger.info("searching Workday site %s for %r", _career_site(board)[1], query)
-    pages = _pages(fetcher, board, query, min(PAGE_SIZE, results))
+    pages = _pages(fetcher, board, query, results)
     jobs = await collect("workday", pages, results)
     return await fill_details(fetcher, jobs, _detail_fields) if details else jobs
 

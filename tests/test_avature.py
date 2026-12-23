@@ -192,13 +192,6 @@ def test_a_count_that_stops_at_999_is_a_lower_bound(empty):
     assert len(asyncio.run(avature.search(fetcher, board=BOARD, results=5000))) == 1800
 
 
-@pytest.mark.parametrize("empty", PAST_THE_LAST)
-def test_an_empty_page_before_999_cuts_the_search_short(empty):
-    fetcher = PagedFetcher([CAPPED[0], empty])
-    with pytest.raises(Stopped, match="reported 999 postings but sent an empty page after 600"):
-        asyncio.run(avature.search(fetcher, board=BOARD, results=5000))
-
-
 def test_a_search_that_matches_nothing_is_empty():
     # Avature's own portal shows no count then.
     fetcher = PagedFetcher([listing([], "")])
@@ -208,9 +201,6 @@ def test_a_search_that_matches_nothing_is_empty():
 @pytest.mark.parametrize(
     ("second", "match"),
     [
-        (listing([], "1-0 of 5 results"), "reported 5 postings but sent an empty page after 2"),
-        # An empty page without a count leaves the earlier count standing.
-        (listing([], ""), "reported 5 postings but sent an empty page after 2"),
         (network_down(), "Avature request failed: connection reset"),
         # The portal served the first page, so it exists.
         (not_found(), "Avature request failed: HTTP 404"),

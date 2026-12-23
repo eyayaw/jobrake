@@ -311,6 +311,14 @@ def test_search_stops_at_the_window_cap_and_warns(caplog: pytest.LogCaptureFixtu
     assert "at most 1000 postings per search" in caplog.text
 
 
+def test_a_short_search_within_the_cap_does_not_blame_the_cap(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    fetcher = PagedFetcher([_search_page(_numbered(20, 1), 1000), _search_page([], 1000)])
+    assert len(asyncio.run(xing.search(fetcher, results=100))) == 20
+    assert "at most" not in caplog.text
+
+
 def test_malformed_cards_are_skipped() -> None:
     bad: list[dict[str, Any]] = [
         {"jobDetail": None},

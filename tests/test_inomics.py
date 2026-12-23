@@ -134,14 +134,18 @@ def test_a_search_reads_every_block_of_cards_and_sends_its_filters():
     assert fetcher.headers[0] == {"Accept": "application/json"}
 
 
-def test_a_search_keeps_the_first_results_and_stops_when_the_site_sends_fewer_than_it_counts():
+def test_a_search_keeps_the_first_results():
     fetcher = StubFetcher({"ajax/filter": ok(_answer("".join(CARDS[:2]), total=40))})
     jobs = asyncio.run(inomics.search(fetcher, results=1))
     assert [job["id"] for job in jobs] == ["1555720"]
     assert "job=job&" in fetcher.requests[0]
-    with pytest.raises(Stopped, match="counted 40 postings but sent 2") as caught:
-        asyncio.run(inomics.search(fetcher, results=30))
-    assert [job["id"] for job in caught.value.partial] == ["1555720", "1555749"]
+
+
+def test_a_search_sent_fewer_postings_than_counted_returns_them_with_a_warning(caplog):
+    fetcher = StubFetcher({"ajax/filter": ok(_answer("".join(CARDS[:2]), total=40))})
+    jobs = asyncio.run(inomics.search(fetcher, results=30))
+    assert [job["id"] for job in jobs] == ["1555720", "1555749"]
+    assert "reported 40 postings but sent 2" in caplog.text
 
 
 def test_an_answer_without_its_count_stops_the_search():

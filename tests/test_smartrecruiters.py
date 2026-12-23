@@ -9,7 +9,6 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fakes import StubFetcher, network_down, not_found, ok
 
-from jobrake import Stopped
 from jobrake.fetchkit import FetchResult
 from jobrake.sites import smartrecruiters
 
@@ -189,14 +188,6 @@ def test_an_empty_filtered_search_omits_the_misspelling_hint(caplog, options):
     caplog.set_level(logging.INFO, logger="jobrake")
     fetcher = StubFetcher({"companies/BoshGroup/postings": page([], 0)})
     assert asyncio.run(smartrecruiters.search(fetcher, board="BoshGroup", **options)) == []
-    assert "check the identifier" not in caplog.text
-
-
-def test_an_empty_first_page_before_the_total_stops_without_the_misspelling_hint(caplog):
-    caplog.set_level(logging.INFO, logger="jobrake")
-    fetcher = StubFetcher({"BoschGroup/postings": page([], 1)})
-    with pytest.raises(Stopped, match="board 'BoschGroup' reported 1 postings"):
-        asyncio.run(smartrecruiters.search(fetcher, board="BoschGroup"))
     assert "check the identifier" not in caplog.text
 
 

@@ -233,11 +233,12 @@ async def offset_pages[T](
     Yield each page of a search paged by offset, with the site's count of matches, for ``collect``.
 
     ``read`` returns the cards at an offset and the count of all matches, and ``parse`` builds a
-    record from a card. The pages end at the count or at an empty page. ``where`` names the site
-    and board in the message for a search cut short, and defaults to the site's name.
+    record from a card. The pages end at the count or at an empty page, and an empty page before
+    the count logs a warning, because a site's count can include postings it does not send.
+    ``where`` names the site and board there, and defaults to the site's name.
 
     Raises:
-        Stopped: ``read`` raised it, or an empty page came before the reported count.
+        Stopped: ``read`` raised it.
     """
     offset = 0  # cards the site has sent, malformed ones included
     while True:
@@ -250,10 +251,8 @@ async def offset_pages[T](
         if offset >= total:
             return
     if offset < total:
-        raise Stopped(
-            f"{where or site_name(site)} reported {total} postings but sent an empty page after "
-            f"{offset}, so the result may be incomplete. Postings may have closed during the "
-            "search; try running it again"
+        logging.getLogger(f"jobrake.sites.{site}").warning(
+            "%s reported %d postings but sent %d", where or site_name(site), total, offset
         )
 
 

@@ -144,8 +144,7 @@ def _pages(
     Yield each page of a career site's search with its count of results, for ``collect``.
 
     Raises:
-        Stopped: The address is not a career site's, a request failed, a page is unreadable, or
-            a page without results came before the count.
+        Stopped: The address is not a career site's, a request failed, or a page is unreadable.
     """
     params = {"q": query} | ({"locationsearch": location} if location else {})
     parse_page = functools.partial(_parse_page, origin=origin)

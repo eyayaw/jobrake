@@ -129,8 +129,7 @@ async def _pages(
     the page count times the first page's size until the last page, where it is the cards sent.
 
     Raises:
-        Stopped: The portal does not exist, a request failed, a page is unreadable, or a page
-            came back empty or out of order before the last one.
+        Stopped: The portal does not exist, a request failed, or a page is unreadable.
     """
     _, origin, _ = _portal(board)
     params = {"ss": 1, **_IN_IFRAME} | ({"searchKeyword": query} if query else {})
@@ -148,15 +147,13 @@ async def _pages(
                 f"page, such as {EXAMPLE_BOARD}/jobs/search"
             )
         cards, number, count = read_html(result, _parse_page, site="icims")
-        if not (cards or count or read):
-            return
+        # An empty page or one out of order ends the search, as asking on could go on forever.
         if not cards or number != read + 1:
-            got = f"page {number}" if cards else "an empty page"
-            raise Stopped(
-                f"iCIMS portal {origin} reported {pages or count} pages but sent {got} for page "
-                f"{read + 1}, so the result may be incomplete. Postings may have closed during "
-                "the search; try running it again"
-            )
+            if read < (pages or count):
+                logger.warning(
+                    "iCIMS portal %s reported %d pages but sent %d", origin, pages or count, read
+                )
+            return
         read, pages, size, sent = number, count, size or len(cards), sent + len(cards)
         last = read >= pages
         yield parse_postings(cards, parse, site="icims"), sent if last else pages * size

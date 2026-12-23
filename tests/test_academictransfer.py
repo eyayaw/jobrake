@@ -141,12 +141,9 @@ def test_a_search_reads_each_page_and_names_the_employers():
     ]
 
 
-def test_an_empty_page_before_the_count_stops_the_search_with_the_pages_before_it():
-    fetcher = PagedFetcher([_answer(VU, count=5), _answer(count=5)])
-    stop = "reported 5 postings but sent an empty page after 1"
-    with pytest.raises(Stopped, match=stop) as caught:
-        asyncio.run(academictransfer.search(fetcher))
-    assert caught.value.partial == [VU_CARD | {"company": None}]
+def test_a_search_without_options_asks_for_every_vacancy():
+    fetcher = PagedFetcher([_answer(VU, count=1), EMPLOYERS_ANSWER])
+    assert asyncio.run(academictransfer.search(fetcher)) == [VU_CARD]
     query = parse_qs(urlsplit(fetcher.requests[0]).query, keep_blank_values=True)
     assert "search" not in query
     assert query["limit"] == ["50"]

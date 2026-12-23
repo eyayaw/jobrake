@@ -471,13 +471,6 @@ def test_search_pages_by_offset():
     assert requested == [(0, 20), (20, 20), (25, 20)]
 
 
-def test_an_early_empty_page_stops_naming_the_career_site():
-    fetcher = PagedFetcher([page(numbered(20), total=2000), page([], total=2000)])
-    with pytest.raises(Stopped, match=f"^Workday site {BOARD} reported 2000 postings") as stop:
-        asyncio.run(workday.search(fetcher, board=BOARD, results=100))
-    assert len(stop.value.partial) == 20
-
-
 def test_the_first_pages_total_stands_and_warns_at_the_cap(caplog):
     # Workday reports at most 2000 postings per search, and a career site can report total 0 on
     # later pages.
@@ -485,6 +478,13 @@ def test_the_first_pages_total_stands_and_warns_at_the_cap(caplog):
     fetcher = PagedFetcher([page(numbered(20, n), total=0 if n else 2000) for n in starts])
     assert len(asyncio.run(workday.search(fetcher, board=BOARD, results=5000))) == 2000
     assert "Workday reports at most 2000 postings per search" in caplog.text
+
+
+def test_a_short_search_within_the_cap_does_not_blame_the_cap(caplog):
+    fetcher = PagedFetcher([page(numbered(20), total=2000), page([], total=2000)])
+    assert len(asyncio.run(workday.search(fetcher, board=BOARD, results=100))) == 20
+    assert "reported 2000 postings but sent 20" in caplog.text
+    assert "at most" not in caplog.text
 
 
 def test_a_total_below_the_cap_does_not_warn(caplog):

@@ -143,8 +143,7 @@ def _pages(
     Yield each page of a portal's search with its count of results, for ``collect``.
 
     Raises:
-        Stopped: The portal does not exist, a request failed, a page is unreadable, or an empty
-            page came before the count.
+        Stopped: The portal does not exist, a request failed, or a page is unreadable.
     """
     home = f"{portal.origin}{portal.portal}"
     # The keyword is a path segment: SearchJobs/analyst cut Bloomberg's 317 postings to 49

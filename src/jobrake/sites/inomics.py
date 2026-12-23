@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 from urllib.parse import urlencode
 
 from jobrake.fetchkit import Fetcher
-from jobrake.models import JobDict, Stopped, make_job, workplace_type
+from jobrake.models import JobDict, make_job, workplace_type
 from jobrake.sites.postings import fill_details, postings_of
 from jobrake.sites.responses import json_ld, parse_postings, read_html, read_json
 from jobrake.utils import as_dict, as_str, checked, html_text, menu_codes, parse_html, split_url
@@ -249,8 +249,7 @@ async def search(
     ``category`` takes a category of the site's Job Type menu by its name or its code, and ``jel``
     the letter of a JEL field the site's Disciplines menu lists, in any case. Each keeps the
     postings that match any of its values, and different options all apply. One request reads the
-    first ``results`` cards, and the search stops if INOMICS sends fewer than it counted, with
-    those in ``partial``. A card lacks the description and the deadline, so ``details`` fetches
+    first ``results`` cards. A card lacks the description and the deadline, so ``details`` fetches
     each posting's page with one more request.
 
     Raises:
@@ -277,11 +276,7 @@ async def search(
     cards, total = read_json(result, _cards, site="inomics")
     jobs = parse_postings(cards, _parse_card, site="inomics")[:results]
     if len(cards) < min(results, total):
-        raise Stopped(
-            f"INOMICS counted {total} postings but sent {len(cards)}, so the result may be "
-            "incomplete; try running it again",
-            partial=jobs,
-        )
+        logger.warning("INOMICS reported %d postings but sent %d", total, len(cards))
     return await fill_details(fetcher, jobs, _posting_fields) if details else jobs
 
 
