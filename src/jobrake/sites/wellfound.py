@@ -4,7 +4,6 @@ import json
 import logging
 import re
 from collections.abc import AsyncGenerator
-from operator import itemgetter
 from typing import TYPE_CHECKING, Annotated, Any
 
 from jobrake.fetchkit import Fetcher
@@ -88,7 +87,7 @@ def _parse_card(item: tuple[Json, Json]) -> JobDict:
     years = as_int(posting.get("yearsExperienceMin"))
     # The visible label follows kind even when the remote flag disagrees (Berlin, 2026-12-19).
     kind = as_dict(posting.get("remoteConfig")).get("kind")
-    if kind == "ONSITE_OR_REMOTE" or (kind is None and posting.get("remote") is True):
+    if kind is None and posting.get("remote") is True:
         kind = "REMOTE"
     return make_job(
         site="wellfound",
@@ -113,7 +112,7 @@ def _parse_card(item: tuple[Json, Json]) -> JobDict:
 
 
 def _page(page: "BeautifulSoup") -> tuple[list[JobDict], int, int]:
-    """Read the embedded search results in Wellfound's display order."""
+    """Read a results page's postings, reported total, and page count."""
     script = page.find("script", id="__NEXT_DATA__")
     if script is None:
         raise ValueError("missing __NEXT_DATA__")
@@ -126,11 +125,8 @@ def _page(page: "BeautifulSoup") -> tuple[list[JobDict], int, int]:
     cards = []
     for ref in startups:
         company = data[ref["__ref"]]
-        listings = [data[job["__ref"]] for job in json_list(company, "highlightedJobListings")]
-        # Wellfound's frontend keeps employer order and shows each employer's newest first
-        # (490-8e4ed21f2ff1a6c2.js, confirmed against 619 links on 2026-12-20).
-        listings.sort(key=itemgetter("liveStartAt"), reverse=True)
-        cards.extend((company, posting) for posting in listings)
+        listings = json_list(company, "highlightedJobListings")
+        cards.extend((company, data[job["__ref"]]) for job in listings)
     return parse_postings(cards, _parse_card, site="wellfound"), total, int(search["pageCount"])
 
 

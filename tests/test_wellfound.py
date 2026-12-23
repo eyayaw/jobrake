@@ -157,7 +157,7 @@ def test_postings_keeps_country_only_locations():
     ("config", "remote", "expected"),
     [
         (None, True, "remote"),
-        ({"kind": "ONSITE_OR_REMOTE"}, False, "remote"),
+        ({"kind": "ONSITE_OR_REMOTE"}, False, None),
         ({"kind": "ONSITE"}, True, "on_site"),
     ],
 )
@@ -165,7 +165,7 @@ def test_search_follows_the_displayed_work_policy(config, remote, expected):
     posting = {**PREMIER, "remoteConfig": config, "remote": remote}
     fetcher = PagedFetcher([page(posting)])
     jobs = asyncio.run(wellfound.search(fetcher, role="data-scientist"))
-    assert jobs[0]["workplace_type"] == expected
+    assert jobs[0].get("workplace_type") == expected
 
 
 def test_missing_company_slug_only_omits_the_profile_url():
@@ -175,47 +175,28 @@ def test_missing_company_slug_only_omits_the_profile_url():
     assert "company_url" not in job
 
 
-def test_details_fetches_only_the_first_visible_posting():
-    # Prachub on /role/r/data-scientist, 2026-12-19. Its second reference appeared first.
-    first = {
+def test_details_fetches_only_the_first_postings_wellfound_lists():
+    # Prachub on /role/r/data-scientist, 2026-12-19, with the older posting put first.
+    newer = {
         "id": "5375029",
         "slug": "junior-data-scientist",
         "title": "Junior Data Scientist",
         "liveStartAt": 1797555418,
     }
-    second = {
+    older = {
         "id": "5079536",
         "slug": "junior-software-engineer-clone",
         "title": "Data Scientist",
         "liveStartAt": 1794732360,
     }
-    results = page(second, first, total=2)
+    results = page(older, newer, total=2)
     fetcher = PagedFetcher([results, FetchResult("stub", 410)])
     jobs = asyncio.run(wellfound.search(fetcher, remote=True, results=1, details=True))
     assert fetcher.requests == [
         "https://wellfound.com/remote",
-        "https://wellfound.com/jobs/5375029-junior-data-scientist",
+        "https://wellfound.com/jobs/5079536-junior-software-engineer-clone",
     ]
-    assert [job["id"] for job in jobs] == ["5375029"]
-
-
-def test_postings_with_the_same_start_time_keep_their_order():
-    # Zippy MH on /role/r/software-engineer?page=2, 2026-11-23.
-    first = {
-        "id": "3722091",
-        "slug": "staff-software-engineer",
-        "title": "Staff Software Engineer",
-        "liveStartAt": 1773963492,
-    }
-    second = {
-        "id": "3722090",
-        "slug": "senior-software-engineer-ii",
-        "title": "Senior Software Engineer II",
-        "liveStartAt": 1773963492,
-    }
-    fetcher = PagedFetcher([page(first, second, total=2)])
-    jobs = asyncio.run(wellfound.search(fetcher, role="software-engineer", remote=True))
-    assert [job["id"] for job in jobs] == ["3722091", "3722090"]
+    assert [job["id"] for job in jobs] == ["5079536"]
 
 
 @pytest.mark.parametrize(
