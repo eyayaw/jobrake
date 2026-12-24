@@ -157,8 +157,8 @@ awk 'FNR > 1 || NR == 1' runs/*.csv > economics.csv
 ```
 
 The `awk` command drops the header row from every file after the first.
-Site-specific fields stay in `site_data`, and INOMICS rows won't include descriptions unless you
-pass `--details`.
+Site-specific fields stay in `site_data`, and INOMICS and AcademicTransfer rows won't include
+descriptions unless you pass `--details`.
 Together, `site` and `id` uniquely identify a posting if you need to deduplicate across runs.
 
 > [!TIP]
@@ -192,16 +192,16 @@ jobrake inomics search -n 500 | jq '[.[] | select(.date != null and .date >= "20
 
 ## Fetch posting details
 
-Searches on Adzuna, Avature, iCIMS, INOMICS, LinkedIn, SmartRecruiters, StepStone, SuccessFactors,
-Wellfound, Workday, and XING don't return full descriptions by default. Pass `--details`
-(`details=True`) to fetch each posting's page during the search. All other sites already include
-descriptions in search results.
+Searches on AcademicTransfer, Adzuna, Avature, iCIMS, INOMICS, LinkedIn, SmartRecruiters, StepStone,
+SuccessFactors, Wellfound, Workday, and XING don't return full descriptions by default. Pass
+`--details` (`details=True`) to fetch each posting's page during the search. All other sites already
+include descriptions in search results.
 
 If some detail fetches fail, jobrake keeps the original search summary for those postings and ends
 with [`Stopped`](#recover-from-a-stopped-search), listing the missed URLs in `.failed` so you can
-retry them with `<site> postings`. Adzuna and SuccessFactors don't have a `postings` command and
-leave `.failed` empty. Just rerun the search, and cached postings will be reused without
-refetching.
+retry them with `<site> postings`. AcademicTransfer, Adzuna, and SuccessFactors don't have a
+`postings` command and leave `.failed` empty. Just rerun the search, and cached postings will be
+reused without refetching.
 
 ### Fetch known postings
 

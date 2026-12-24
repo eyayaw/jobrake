@@ -1,83 +1,114 @@
-"""AcademicTransfer search answer parsing and paging tests."""
+"""AcademicTransfer search paging and vacancy parsing tests."""
 
 import asyncio
 import json
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from fakes import PagedFetcher
+from fakes import PagedFetcher, not_found
 
 from jobrake import Stopped
+from jobrake.fetchkit import FetchResult
 from jobrake.sites import academictransfer
 
-# A jobs page's Nuxt payload, trimmed to the entry that holds the public token, here a stand-in.
-TOKEN_PAGE = (
-    '<script type="application/json" id="__NUXT_DATA__">'
-    '[["ShallowReactive",1],{"state":2},{"$satDataApiPublicAccessToken":3},"public-token"]'
-    "</script>"
-)
+API = "https://api.academictransfer.com/api/v1/vacancies/"
+EMPLOYERS = "https://api.academictransfer.com/api/v1/organisations/"
 JOBS = "https://www.academictransfer.com/en/jobs/"
 
-# Three vacancies as the list API served them on 2026-11-17, with fields left out, each text cut to
-# its first block, and keywords to the first two. RSM's sends 0 for the salary and the weekly hours
-# it leaves out, and no organization or keywords.
-ERASMUS = {
-    "external_id": 365285,
-    "absolute_url": JOBS + "365285/tenure-track-assistant-professor-in-applied-economics-10-fte/",
-    "application_url": "https://www.mmimir.nu/track/c32ba0d1-197e-4ddf-b49a-853a8be7c20c",
-    "title": "Tenure Track Assistant Professor in Applied Economics (1.0 fte)",
-    "organisation_name": "Erasmus University Rotterdam",
-    "department_name": "",
-    "city": "Rotterdam",
-    "country_code": "NL",
+# Three vacancies as a search served them on 2026-12-23, without their excerpts and flags.
+VU = {
+    "id": 98459,
+    "external_id": 366787,
+    "absolute_url": JOBS
+    + "366787/researcher-valorisation-routes-for-equitable-medtech-innovation/",
+    "title": "Researcher Valorisation routes for equitable MedTech innovation",
+    "city": "Amsterdam",
+    "start_date": "2026-12-23T13:18:09.243329+01:00",
+    "end_date": "2027-01-10T23:59:59+01:00",
     "language_code": "en",
+    "organisation": 710,
+}
+WUR = {
+    "id": 98409,
+    "external_id": 366737,
+    "absolute_url": JOBS + "366737/senior-communicatieadviseur/",
+    "title": "Senior communicatieadviseur",
+    "city": "Wageningen",
+    "start_date": "2026-12-22T07:20:24.744268+01:00",
+    "end_date": "2027-01-18T23:59:59+01:00",
+    "language_code": "nl",
+    "organisation": 713,
+}
+UVA = {
+    "id": 98397,
+    "external_id": 366725,
+    "absolute_url": JOBS + "366725/associate-professor-international-criminal-law-02-fte/",
+    "title": "Associate Professor International Criminal Law (0.2 fte)",
+    "city": "Amsterdam",
+    "start_date": "2026-12-22T07:04:17.641822+01:00",
+    "end_date": "2027-01-24T23:59:59+01:00",
+    "language_code": "en",
+    "organisation": 676,
+}
+# The first vacancy's own answer, fetched the same day, with its texts cut short. It had no
+# keywords or department, so those are from vacancies 366743 and 40257.
+VU_DETAILS = VU | {
+    "country_code": "NL",
+    "organisation_name": "Vrije Universiteit Amsterdam",
+    "department_name": "KVI-Center for Advanced Radiation Technology",
+    "description": "The Athena Institute of Vrije Universiteit Amsterdam is looking for a "
+    "researcher for one year, starting 1 February 2027.<br><br>",
+    "requirements": "<ul> <li>a completed PhD</li> </ul>",
+    "contract_terms": "A challenging position in a socially engaged organisation.",
+    "additional_info": "<strong>Procedure</strong><br>",
+    "organisation_description": "",
+    "extra_info": "",
     "contract_type": 2,
-    "education_level": 1,
-    "min_salary": 4925,
-    "max_salary": 6682,
-    "start_date": "2026-11-04T09:00:10.440304+01:00",
-    "end_date": "2026-12-01T23:59:59+01:00",
-    "keywords": ["Applied Economics", "Health Economics"],
-    "min_weekly_hours": 38.0,
+    "education_level": 2,
+    "min_salary": 3706,
+    "max_salary": 5760,
+    "min_weekly_hours": 30.4,
     "max_weekly_hours": 38.0,
-    "description": "The Department of Applied Economics at Erasmus School of Economics (ESE), "
-    "Erasmus University Rotterdam, the Netherlands, invites applications for a tenure-track "
-    "Assistant Professor position, starting on 1 September 2027.",
-    "requirements": "<strong>What you bring</strong><br>",
-    "contract_terms": "We offer you an internationally oriented and varied job in an enthusiastic "
-    "team, with excellent working conditions in accordance with the Collective Labour Agreement "
-    "for Dutch Universities (CAO-NU).<br><br>",
-    "additional_info": "",
-    "extra_info": "<strong>Interested?</strong><br><br>",
+    "keywords": ["systemic climate risks", "climate risk assessment"],
+    "application_url": "https://mmimir.nu/t-aR1ROScYQiCUuZr4wrtzQQ",
 }
-GRONINGEN = {
-    "external_id": 365603,
-    "absolute_url": JOBS + "365603/phd-position-in-the-field-of-economic-behaviour-and-"
-    "organization/",
-    "title": "PhD position in the field of Economic Behaviour and Organization",
-    "organisation_name": "University of Groningen",
-    "department_name": "Faculty of Economics and Business",
-    "city": "Groningen",
-    "country_code": "NL",
-    "start_date": "2026-11-16T09:30:21.823667+01:00",
-}
-RSM = {
-    "external_id": 365360,
-    "absolute_url": JOBS + "365360/fully-funded-phd-positions-in-organisational-behaviour-human-"
-    "resource-management-and-sustainability-and-management-at-rotterdam-school-of-management-"
-    "erasmus-university-rsm/",
-    "title": "Fully funded PhD Positions in Organisational Behaviour, Human Resource Management "
-    "and Sustainability and Management at Rotterdam School of Management, Erasmus University (RSM)",
-    "organisation_name": "",
-    "city": "Rotterdam",
-    "country_code": "NL",
-    "min_salary": 0,
-    "max_salary": 0,
-    "start_date": "2026-11-05T17:11:23.565240+01:00",
-    "keywords": [],
-    "min_weekly_hours": 0.0,
-    "max_weekly_hours": 0.0,
-    "additional_info": "<p><strong>How to apply</strong></p>",
+# Two of their employers from the lookup, fetched the same day, without logos and addresses.
+EMPLOYERS_ANSWER = json.dumps(
+    {
+        "count": 2,
+        "next": None,
+        "previous": None,
+        "results": [
+            {
+                "id": 676,
+                "name": "UVA",
+                "translations": [
+                    {"language_code": "nl", "name": "Universiteit van Amsterdam (UvA)"},
+                    {"language_code": "en", "name": "University of Amsterdam (UvA)"},
+                ],
+            },
+            {
+                "id": 710,
+                "name": "VU",
+                "translations": [
+                    {"language_code": "nl", "name": "Vrije Universiteit Amsterdam (VU)"},
+                    {"language_code": "en", "name": "Vrije Universiteit Amsterdam (VU)"},
+                ],
+            },
+        ],
+    }
+)
+VU_CARD = {
+    "site": "academictransfer",
+    "id": "366787",
+    "url": VU["absolute_url"],
+    "title": "Researcher Valorisation routes for equitable MedTech innovation",
+    "company": "Vrije Universiteit Amsterdam (VU)",
+    "locations": [{"name": "Amsterdam", "city": "Amsterdam"}],
+    "date": "2026-12-23",
+    "language": "en",
+    "posted_at": "2026-12-23T13:18:09.243329+01:00",
+    "expires_at": "2027-01-10T23:59:59+01:00",
 }
 
 
@@ -85,79 +116,19 @@ def _answer(*vacancies: object, count: int) -> str:
     return json.dumps({"count": count, "next": None, "previous": None, "results": list(vacancies)})
 
 
-@pytest.fixture(autouse=True)
-def no_wait(monkeypatch):
-    async def sleep(seconds: float) -> None:
-        pass
-
-    monkeypatch.setattr(academictransfer.asyncio, "sleep", sleep)
-
-
-def test_a_search_maps_each_vacancy_and_waits_before_each_api_request(monkeypatch):
-    fetcher = PagedFetcher(
-        [TOKEN_PAGE, _answer(ERASMUS, GRONINGEN, count=3), _answer(RSM, count=3)]
-    )
-    waits = []
-
-    async def sleep(seconds: float) -> None:
-        waits.append((seconds, len(fetcher.requests)))
-
-    monkeypatch.setattr(academictransfer.asyncio, "sleep", sleep)
+def test_a_search_reads_each_page_and_names_the_employers():
+    fetcher = PagedFetcher([_answer(VU, WUR, count=3), _answer(UVA, count=3), EMPLOYERS_ANSWER])
     jobs = asyncio.run(
         academictransfer.search(fetcher, query=" economics ", vacancy_type="Scientific", results=3)
     )
-    assert jobs == [
-        {
-            "site": "academictransfer",
-            "id": "365285",
-            "url": ERASMUS["absolute_url"],
-            "title": "Tenure Track Assistant Professor in Applied Economics (1.0 fte)",
-            "company": "Erasmus University Rotterdam",
-            "locations": [{"name": "Rotterdam, NL", "city": "Rotterdam", "country_code": "NL"}],
-            "date": "2026-11-04",
-            "description": f"{ERASMUS['description']}\n\nWhat you bring\n\n"
-            "We offer you an internationally oriented and varied job in an enthusiastic team, with "
-            "excellent working conditions in accordance with the Collective Labour Agreement for "
-            "Dutch Universities (CAO-NU).\n\nInterested?",
-            "language": "en",
-            "employment_type": "temporary",
-            "salary_min": 4925.0,
-            "salary_max": 6682.0,
-            "salary_currency": "EUR",
-            "salary_period": "MONTH",
-            "posted_at": "2026-11-04T09:00:10.440304+01:00",
-            "expires_at": "2026-12-01T23:59:59+01:00",
-            "apply_url": "https://www.mmimir.nu/track/c32ba0d1-197e-4ddf-b49a-853a8be7c20c",
-            "education": "Doctorate",
-            "keywords": ["Applied Economics", "Health Economics"],
-            "site_data": {"min_weekly_hours": 38.0, "max_weekly_hours": 38.0},
-        },
-        {
-            "site": "academictransfer",
-            "id": "365603",
-            "url": GRONINGEN["absolute_url"],
-            "title": "PhD position in the field of Economic Behaviour and Organization",
-            "company": "University of Groningen",
-            "locations": [{"name": "Groningen, NL", "city": "Groningen", "country_code": "NL"}],
-            "date": "2026-11-16",
-            "department": "Faculty of Economics and Business",
-            "posted_at": "2026-11-16T09:30:21.823667+01:00",
-        },
-        {
-            "site": "academictransfer",
-            "id": "365360",
-            "url": RSM["absolute_url"],
-            "title": RSM["title"],
-            "company": None,
-            "locations": [{"name": "Rotterdam, NL", "city": "Rotterdam", "country_code": "NL"}],
-            "date": "2026-11-05",
-            "description": "How to apply",
-            "posted_at": "2026-11-05T17:11:23.565240+01:00",
-        },
-    ]
-    token_page, *pages = fetcher.requests
-    assert token_page == JOBS
-    assert [parse_qs(urlsplit(page).query) for page in pages] == [
+    assert jobs[0] == VU_CARD
+    assert [job["id"] for job in jobs] == ["366787", "366737", "366725"]
+    # The lookup left the second employer out.
+    assert [job["company"] for job in jobs[1:]] == [None, "University of Amsterdam (UvA)"]
+    *pages, lookup = fetcher.requests
+    assert lookup == f"{EMPLOYERS}?id=710&id=713&id=676&limit=50"
+    assert all(url.startswith(f"{API}?") for url in pages)
+    assert [parse_qs(urlsplit(url).query) for url in pages] == [
         {
             "vacancy_type": ["scientific"],
             "is_active": ["true"],
@@ -168,49 +139,139 @@ def test_a_search_maps_each_vacancy_and_waits_before_each_api_request(monkeypatc
         }
         for offset in (0, 2)
     ]
-    assert (
-        fetcher.headers[1:]
-        == [{"Authorization": "Bearer public-token", "Accept": "application/json; version=2"}] * 2
-    )
-    # robots.txt asks for 10 seconds between requests, and each wait comes after the request
-    # before it and before the next.
-    assert waits == [(10, 1), (10, 2)]
 
 
 def test_an_empty_page_before_the_count_stops_the_search_with_the_pages_before_it():
-    fetcher = PagedFetcher([TOKEN_PAGE, _answer(ERASMUS, count=5), _answer(count=5)])
+    fetcher = PagedFetcher([_answer(VU, count=5), _answer(count=5)])
     stop = "reported 5 postings but sent an empty page after 1"
     with pytest.raises(Stopped, match=stop) as caught:
         asyncio.run(academictransfer.search(fetcher))
-    assert [job["id"] for job in caught.value.partial] == ["365285"]
-    query = parse_qs(urlsplit(fetcher.requests[1]).query, keep_blank_values=True)
+    assert caught.value.partial == [VU_CARD | {"company": None}]
+    query = parse_qs(urlsplit(fetcher.requests[0]).query, keep_blank_values=True)
     assert "search" not in query
     assert query["limit"] == ["50"]
 
 
-def test_non_integer_ids_and_boolean_menu_codes_are_rejected():
-    numbered = ERASMUS | {"external_id": True}
-    string_id = ERASMUS | {"external_id": "abc"}
-    coded = ERASMUS | {"contract_type": True, "education_level": True}
-    fetcher = PagedFetcher([TOKEN_PAGE, _answer(numbered, string_id, coded, count=3)])
+def test_a_vacancy_without_an_integer_id_is_skipped():
+    malformed = [VU | {"external_id": value} for value in (True, None)]
+    fetcher = PagedFetcher([_answer(*malformed, WUR, count=3), EMPLOYERS_ANSWER])
     [job] = asyncio.run(academictransfer.search(fetcher))
-    assert job["id"] == "365285"
-    assert "employment_type" not in job
-    assert "education" not in job
+    assert job["id"] == "366737"
+
+
+def test_details_fill_each_card_and_keep_a_gone_one():
+    fetcher = PagedFetcher(
+        [_answer(VU, WUR, count=2), EMPLOYERS_ANSWER, json.dumps(VU_DETAILS), not_found()]
+    )
+    filled, gone = asyncio.run(academictransfer.search(fetcher, details=True))
+    assert filled == VU_CARD | {
+        "company": "Vrije Universiteit Amsterdam",
+        "locations": [{"name": "Amsterdam, NL", "city": "Amsterdam", "country_code": "NL"}],
+        "description": "The Athena Institute of Vrije Universiteit Amsterdam is looking for a "
+        "researcher for one year, starting 1 February 2027.\n\n"
+        "a completed PhD\n\n"
+        "A challenging position in a socially engaged organisation.\n\nProcedure",
+        "department": "KVI-Center for Advanced Radiation Technology",
+        "employment_type": "temporary",
+        "education": "University graduate",
+        "salary_min": 3706.0,
+        "salary_max": 5760.0,
+        "apply_url": "https://mmimir.nu/t-aR1ROScYQiCUuZr4wrtzQQ",
+        "keywords": ["systemic climate risks", "climate risk assessment"],
+        "site_data": {"min_weekly_hours": 30.4, "max_weekly_hours": 38.0},
+    }
+    assert (gone["id"], "description" in gone) == ("366737", False)
+    # The API takes its own ID, not the one in the posting's address.
+    assert fetcher.requests[2:] == [f"{API}98459/", f"{API}98409/"]
+
+
+def test_details_replace_the_fields_an_employer_changed_since_the_search():
+    changed = {
+        "title": "Researcher MedTech",
+        "city": "Utrecht",
+        "language_code": "nl",
+        "start_date": "2026-12-24T09:00:00+01:00",
+        "end_date": "2027-01-24T23:59:59+01:00",
+    }
+    fetcher = PagedFetcher(
+        [_answer(VU, count=1), EMPLOYERS_ANSWER, json.dumps(VU_DETAILS | changed)]
+    )
+    [job] = asyncio.run(academictransfer.search(fetcher, details=True))
+    assert job["title"] == "Researcher MedTech"
+    assert job["locations"] == [{"name": "Utrecht, NL", "city": "Utrecht", "country_code": "NL"}]
+    assert job["language"] == "nl"
+    assert (job["date"], job["posted_at"]) == ("2026-12-24", "2026-12-24T09:00:00+01:00")
+    assert job["expires_at"] == "2027-01-24T23:59:59+01:00"
+
+
+def test_details_leave_out_a_zero_salary_zero_hours_and_boolean_codes():
+    zeros = dict.fromkeys(("min_salary", "max_salary", "min_weekly_hours", "max_weekly_hours"), 0)
+    codes = {"contract_type": True, "education_level": True}
+    fetcher = PagedFetcher(
+        [_answer(VU, count=1), EMPLOYERS_ANSWER, json.dumps(VU_DETAILS | zeros | codes)]
+    )
+    [job] = asyncio.run(academictransfer.search(fetcher, details=True))
+    assert job["company"] == "Vrije Universiteit Amsterdam"
+    left_out = {"salary_min", "salary_max", "site_data", "employment_type", "education"}
+    assert not job.keys() & left_out
+
+
+def test_an_unread_posting_stops_the_search_and_asks_for_a_rerun():
+    failed = FetchResult("stub", status=500)
+    fetcher = PagedFetcher([_answer(VU, count=1), EMPLOYERS_ANSWER, failed])
+    with pytest.raises(Stopped, match="Rerun the search") as stop:
+        asyncio.run(academictransfer.search(fetcher, details=True))
+    assert stop.value.partial == [VU_CARD]
+    assert stop.value.failed == []
+
+
+def test_an_unread_employer_lookup_stops_the_search_and_keeps_its_postings():
+    fetcher = PagedFetcher([_answer(VU, count=1), FetchResult("stub", status=500)])
+    with pytest.raises(Stopped, match="Employer names may be missing") as stop:
+        asyncio.run(academictransfer.search(fetcher))
+    assert stop.value.partial == [VU_CARD | {"company": None}]
+
+
+def test_a_failed_second_lookup_keeps_the_names_of_the_first():
+    # A lookup names at most 50 employers, so the 51st needs a second one.
+    vacancies = [
+        VU | {"external_id": n, "absolute_url": f"{JOBS}{n}/", "organisation": n}
+        for n in range(1, 52)
+    ]
+    employers = [{"id": n, "name": f"Employer {n}", "translations": []} for n in range(1, 51)]
+    fetcher = PagedFetcher(
+        [
+            _answer(*vacancies, count=51),
+            json.dumps({"count": 50, "results": employers}),
+            FetchResult("stub", status=500),
+        ]
+    )
+    with pytest.raises(Stopped) as stop:
+        asyncio.run(academictransfer.search(fetcher))
+    names = [job["company"] for job in stop.value.partial]
+    assert names == [f"Employer {n}" for n in range(1, 51)] + [None]
 
 
 @pytest.mark.parametrize(
-    "payload",
+    ("translations", "company"),
     [
-        "[{}]",
-        "{",  # not JSON
-        '[{"$satDataApiPublicAccessToken": 5}]',  # an index past the payload's end
-        '[{"$satDataApiPublicAccessToken": -1}, "en-GB"]',  # devalue's index of undefined
+        ([{"language_code": "nl", "name": "Radboudumc"}], "Radboudumc"),
+        (
+            [{"language_code": "en", "name": " "}, {"language_code": "nl", "name": " Radboudumc "}],
+            "Radboudumc",
+        ),
+        ([], "UMCR"),
     ],
+    ids=["no-english-name", "blank-english-name", "no-names"],
 )
-def test_a_jobs_page_without_a_readable_token_stops_the_search_before_the_api(payload):
-    page = f'<script type="application/json" id="__NUXT_DATA__">{payload}</script>'
-    fetcher = PagedFetcher([page])
-    with pytest.raises(Stopped, match="AcademicTransfer sent a response this version cannot read"):
-        asyncio.run(academictransfer.search(fetcher))
+def test_an_employer_without_an_english_name_goes_by_the_next_best(translations, company):
+    employer = {"id": 710, "name": "UMCR", "translations": translations}
+    fetcher = PagedFetcher([_answer(VU, count=1), json.dumps({"count": 1, "results": [employer]})])
+    [job] = asyncio.run(academictransfer.search(fetcher))
+    assert job["company"] == company
+
+
+def test_a_search_without_matches_looks_up_no_employers():
+    fetcher = PagedFetcher([_answer(count=0)])
+    assert asyncio.run(academictransfer.search(fetcher)) == []
     assert len(fetcher.requests) == 1
