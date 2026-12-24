@@ -10,6 +10,17 @@
 - `--details` and `postings` now stop on every site after three postings in a row that stay refused
   with HTTP 429. Before, only LinkedIn and Workday did.
 - `workday`: a request that the bot check refuses is retried the same way.
+- **Breaking:** `academictransfer`: a search no longer includes the country, description, salary,
+  and other details, because AcademicTransfer's new API leaves them out of its results. Add
+  `--details` to fetch them with one more request per posting.
+- `academictransfer`: a search no longer waits 10 seconds between requests.
+- **Breaking:** `academictransfer`: `salary_currency` and `salary_period` are gone. The API gives
+  neither, and jobrake used to assume euros per month.
+
+### Fixed
+
+- `academictransfer`: searches work again after AcademicTransfer replaced its API
+  ([#50](https://github.com/eyayaw/jobrake/issues/50)).
 
 ## [0.41.0](https://github.com/eyayaw/jobrake/releases/tag/v0.41.0) - 2026-12-20
 

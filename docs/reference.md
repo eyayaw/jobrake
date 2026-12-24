@@ -37,7 +37,7 @@ it does not imply the role is remote or has no location.
 | `team` | string | The posting's team within that unit |
 | `employment_type` | string | The site's label as a snake_case slug, such as `full_time`, `part_time`, `contract`, or `internship` |
 | `workplace_type` | string | `remote`, `hybrid`, or `on_site` |
-| `salary_min`, `salary_max` | number | The bounds of the salary range, in `salary_currency` per `salary_period` |
+| `salary_min`, `salary_max` | number | The bounds of the salary range, in `salary_currency` per `salary_period` when the site gives them |
 | `salary_currency` | string | The currency code the site gives, such as `USD` |
 | `salary_period` | string | The time unit the amounts cover, such as `YEAR` or `HOUR` |
 | `posted_at` | string | When the posting was published or created, as an ISO 8601 timestamp, or as a calendar date where the site gives no time |
@@ -94,23 +94,24 @@ Which sites fill each detail key, and whether a search fills it or only `--detai
 
 | Key | From a search | Only with `--details` |
 | --- | --- | --- |
-| `description` | [AcademicTransfer](sites/academictransfer.md), [AEA JOE](sites/aea.md), [Ashby](sites/ashby.md), [Cornerstone](sites/cornerstone.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [Lever](sites/lever.md), [Personio](sites/personio.md), [ReliefWeb](sites/reliefweb.md), [UN Careers](sites/uncareers.md), [Workable](sites/workable.md) | [Adzuna](sites/adzuna.md), [Avature](sites/avature.md), [iCIMS](sites/icims.md), [INOMICS](sites/inomics.md), [LinkedIn](sites/linkedin.md), [SmartRecruiters](sites/smartrecruiters.md), [StepStone](sites/stepstone.md), [SuccessFactors](sites/successfactors.md), [Wellfound](sites/wellfound.md), [Workday](sites/workday.md), [XING](sites/xing.md) |
+| `description` | [AEA JOE](sites/aea.md), [Ashby](sites/ashby.md), [Cornerstone](sites/cornerstone.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [Lever](sites/lever.md), [Personio](sites/personio.md), [ReliefWeb](sites/reliefweb.md), [UN Careers](sites/uncareers.md), [Workable](sites/workable.md) | [AcademicTransfer](sites/academictransfer.md), [Adzuna](sites/adzuna.md), [Avature](sites/avature.md), [iCIMS](sites/icims.md), [INOMICS](sites/inomics.md), [LinkedIn](sites/linkedin.md), [SmartRecruiters](sites/smartrecruiters.md), [StepStone](sites/stepstone.md), [SuccessFactors](sites/successfactors.md), [Wellfound](sites/wellfound.md), [Workday](sites/workday.md), [XING](sites/xing.md) |
 | `language` | [AcademicTransfer](sites/academictransfer.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [SmartRecruiters](sites/smartrecruiters.md), [StepStone](sites/stepstone.md), [XING](sites/xing.md) | — |
 | `company_url` | [Indeed](sites/indeed.md), [ReliefWeb](sites/reliefweb.md), [Wellfound](sites/wellfound.md), [XING](sites/xing.md) | [iCIMS](sites/icims.md), [LinkedIn](sites/linkedin.md), [StepStone](sites/stepstone.md) |
 | `company_logo` | [EconJobMarket](sites/econjobmarket.md), [Indeed](sites/indeed.md), [StepStone](sites/stepstone.md), [Wellfound](sites/wellfound.md), [XING](sites/xing.md) | [LinkedIn](sites/linkedin.md) |
-| `department` | [AcademicTransfer](sites/academictransfer.md), [AEA JOE](sites/aea.md), [Ashby](sites/ashby.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Lever](sites/lever.md), [Personio](sites/personio.md), [SmartRecruiters](sites/smartrecruiters.md), [Workable](sites/workable.md) | — |
+| `department` | [AEA JOE](sites/aea.md), [Ashby](sites/ashby.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Lever](sites/lever.md), [Personio](sites/personio.md), [SmartRecruiters](sites/smartrecruiters.md), [Workable](sites/workable.md) | [AcademicTransfer](sites/academictransfer.md) |
 | `team` | [Ashby](sites/ashby.md), [Lever](sites/lever.md) | — |
-| `employment_type` | [AcademicTransfer](sites/academictransfer.md), [Adzuna](sites/adzuna.md), [Ashby](sites/ashby.md), [Indeed](sites/indeed.md), [Lever](sites/lever.md), [Personio](sites/personio.md), [ReliefWeb](sites/reliefweb.md), [SmartRecruiters](sites/smartrecruiters.md), [Wellfound](sites/wellfound.md), [Workable](sites/workable.md), [XING](sites/xing.md) | [Avature](sites/avature.md), [iCIMS](sites/icims.md), [LinkedIn](sites/linkedin.md), [StepStone](sites/stepstone.md), [Workday](sites/workday.md) |
+| `employment_type` | [Adzuna](sites/adzuna.md), [Ashby](sites/ashby.md), [Indeed](sites/indeed.md), [Lever](sites/lever.md), [Personio](sites/personio.md), [ReliefWeb](sites/reliefweb.md), [SmartRecruiters](sites/smartrecruiters.md), [Wellfound](sites/wellfound.md), [Workable](sites/workable.md), [XING](sites/xing.md) | [AcademicTransfer](sites/academictransfer.md), [Avature](sites/avature.md), [iCIMS](sites/icims.md), [LinkedIn](sites/linkedin.md), [StepStone](sites/stepstone.md), [Workday](sites/workday.md) |
 | `workplace_type` | [Ashby](sites/ashby.md), [Indeed](sites/indeed.md), [INOMICS](sites/inomics.md), [Lever](sites/lever.md), [SmartRecruiters](sites/smartrecruiters.md), [Wellfound](sites/wellfound.md), [Workable](sites/workable.md), [XING](sites/xing.md) | — |
-| `salary_min`, `salary_max`, `salary_currency`, `salary_period` | [AcademicTransfer](sites/academictransfer.md), [Ashby](sites/ashby.md), [Indeed](sites/indeed.md), [Personio](sites/personio.md), [XING](sites/xing.md) | [Adzuna](sites/adzuna.md), [LinkedIn](sites/linkedin.md), [Wellfound](sites/wellfound.md) |
+| `salary_min`, `salary_max` | [Ashby](sites/ashby.md), [Indeed](sites/indeed.md), [Personio](sites/personio.md), [XING](sites/xing.md) | [AcademicTransfer](sites/academictransfer.md), [Adzuna](sites/adzuna.md), [LinkedIn](sites/linkedin.md), [Wellfound](sites/wellfound.md) |
+| `salary_currency`, `salary_period` | [Ashby](sites/ashby.md), [Indeed](sites/indeed.md), [Personio](sites/personio.md), [XING](sites/xing.md) | [Adzuna](sites/adzuna.md), [LinkedIn](sites/linkedin.md), [Wellfound](sites/wellfound.md) |
 | `posted_at` | [AcademicTransfer](sites/academictransfer.md), [AEA JOE](sites/aea.md), [Ashby](sites/ashby.md), [Cornerstone](sites/cornerstone.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [INOMICS](sites/inomics.md), [Lever](sites/lever.md), [Personio](sites/personio.md), [ReliefWeb](sites/reliefweb.md), [SmartRecruiters](sites/smartrecruiters.md), [StepStone](sites/stepstone.md), [UN Careers](sites/uncareers.md), [Wellfound](sites/wellfound.md), [Workable](sites/workable.md), [XING](sites/xing.md) | [Adzuna](sites/adzuna.md), [Avature](sites/avature.md), [iCIMS](sites/icims.md), [LinkedIn](sites/linkedin.md), [SuccessFactors](sites/successfactors.md), [Workday](sites/workday.md) |
 | `expires_at` | [AcademicTransfer](sites/academictransfer.md), [AEA JOE](sites/aea.md), [Cornerstone](sites/cornerstone.md), [EconJobMarket](sites/econjobmarket.md), [Greenhouse](sites/greenhouse.md), [Indeed](sites/indeed.md), [ReliefWeb](sites/reliefweb.md), [StepStone](sites/stepstone.md), [UN Careers](sites/uncareers.md), [XING](sites/xing.md) | [Adzuna](sites/adzuna.md), [INOMICS](sites/inomics.md), [LinkedIn](sites/linkedin.md), [SuccessFactors](sites/successfactors.md) |
-| `apply_url` | [AcademicTransfer](sites/academictransfer.md), [Ashby](sites/ashby.md), [Indeed](sites/indeed.md), [Lever](sites/lever.md), [Workable](sites/workable.md), [XING](sites/xing.md) | [Adzuna](sites/adzuna.md), [SmartRecruiters](sites/smartrecruiters.md) |
+| `apply_url` | [Ashby](sites/ashby.md), [Indeed](sites/indeed.md), [Lever](sites/lever.md), [Workable](sites/workable.md), [XING](sites/xing.md) | [AcademicTransfer](sites/academictransfer.md), [Adzuna](sites/adzuna.md), [SmartRecruiters](sites/smartrecruiters.md) |
 | `apply_type`, `applicants` | — | [LinkedIn](sites/linkedin.md) |
 | `experience_months` | [Wellfound](sites/wellfound.md) | [LinkedIn](sites/linkedin.md) |
-| `education` | [AcademicTransfer](sites/academictransfer.md), [Workable](sites/workable.md) | [LinkedIn](sites/linkedin.md) |
-| `keywords` | [AcademicTransfer](sites/academictransfer.md), [AEA JOE](sites/aea.md), [Personio](sites/personio.md) | — |
-| `site_data` | [AcademicTransfer](sites/academictransfer.md), [Adzuna](sites/adzuna.md), [AEA JOE](sites/aea.md), [Ashby](sites/ashby.md), [EconJobMarket](sites/econjobmarket.md), [INOMICS](sites/inomics.md), [Personio](sites/personio.md), [ReliefWeb](sites/reliefweb.md), [StepStone](sites/stepstone.md), [UN Careers](sites/uncareers.md), [Wellfound](sites/wellfound.md), [XING](sites/xing.md) | [iCIMS](sites/icims.md), [LinkedIn](sites/linkedin.md) |
+| `education` | [Workable](sites/workable.md) | [AcademicTransfer](sites/academictransfer.md), [LinkedIn](sites/linkedin.md) |
+| `keywords` | [AEA JOE](sites/aea.md), [Personio](sites/personio.md) | [AcademicTransfer](sites/academictransfer.md) |
+| `site_data` | [Adzuna](sites/adzuna.md), [AEA JOE](sites/aea.md), [Ashby](sites/ashby.md), [EconJobMarket](sites/econjobmarket.md), [INOMICS](sites/inomics.md), [Personio](sites/personio.md), [ReliefWeb](sites/reliefweb.md), [StepStone](sites/stepstone.md), [UN Careers](sites/uncareers.md), [Wellfound](sites/wellfound.md), [XING](sites/xing.md) | [AcademicTransfer](sites/academictransfer.md), [iCIMS](sites/icims.md), [LinkedIn](sites/linkedin.md) |
 
 ## Command line
 
@@ -255,8 +256,8 @@ is empty. Rerun the search to try again.
 
 If a posting fails, jobrake normally tries the remaining postings before raising `Stopped`.
 `stop.partial` contains every search result, with details where available. Pass the URLs in
-`stop.failed` to `<site>.postings` to retry. Adzuna and SuccessFactors have no `postings`
-function and leave `stop.failed` empty, so rerun the search instead.
+`stop.failed` to `<site>.postings` to retry. AcademicTransfer, Adzuna, and SuccessFactors have no
+`postings` function and leave `stop.failed` empty, so rerun the search instead.
 
 Fetching stops early after three postings in a row that a site keeps refusing with HTTP 429, despite
 any [retries](../README.md#requests-and-caching). Wellfound does the same after three postings in a
@@ -303,8 +304,8 @@ For a handler that draws them, see the [guide](guide.md#show-progress).
 
 ## Configuration
 
-jobrake keeps the Adzuna, Avature, iCIMS, LinkedIn, Workday, SmartRecruiters, StepStone,
-SuccessFactors, INOMICS, Wellfound, and XING postings it fetched in one SQLite file,
+jobrake keeps the AcademicTransfer, Adzuna, Avature, iCIMS, LinkedIn, Workday, SmartRecruiters,
+StepStone, SuccessFactors, INOMICS, Wellfound, and XING postings it fetched in one SQLite file,
 `jobrake.sqlite3`, under your user cache directory: `~/Library/Caches/jobrake/` on macOS,
 `$XDG_CACHE_HOME/jobrake/` on Linux (`~/.cache/jobrake/` when that variable is unset), and
 `%LOCALAPPDATA%\jobrake\` on Windows.

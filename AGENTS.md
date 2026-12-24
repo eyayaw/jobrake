@@ -100,12 +100,10 @@ automatically.
   must honor `follow_redirects=False` (used by LinkedIn, SuccessFactors, and Wellfound). `@checked`
   wraps the fetcher in a `RetryingFetcher`: requests run at full speed until a site answers HTTP 429,
   then retry up to 3 times after `Retry-After` or 10 seconds, with 10 seconds before each later
-  request of that call. A `Retry-After` of more than a minute is not retried. Only two sites are
-  paced from the start:
-  - LinkedIn opts out of the `RetryingFetcher`: `paced_fetch` pins fabrics, paces process-wide,
-    retries 429s up to 5 times, and handles HTTPS-only LinkedIn redirects hop-by-hop. Posting-page
-    reads use 2 workers per fabric, with each concurrent call running its own pool.
-  - AcademicTransfer: waits the 10s `robots.txt` crawl delay before each API page request.
+  request of that call. A `Retry-After` of more than a minute is not retried. Only LinkedIn is paced
+  from the start, and it opts out of the `RetryingFetcher`: `paced_fetch` pins fabrics, paces
+  process-wide, retries 429s up to 5 times, and handles HTTPS-only LinkedIn redirects hop-by-hop.
+  Posting-page reads use 2 workers per fabric, with each concurrent call running its own pool.
 - **Caching:** Only the posting loop (`sites/postings.py`) uses `cache.CACHE`, transparently,
   configured via `JOBRAKE_CACHE_PATH` and `JOBRAKE_CACHE_TTL` (no per-call cache flags). Cached
   rows carry no version and pass through `make_job` on read; rows rejected by the current schema
@@ -165,8 +163,7 @@ automatically.
   fails. Assert single fields only for targeted edge cases.
 - Give each test one scenario, named for the behavior it checks. Use `@pytest.mark.parametrize`
   tables instead of `for` loops or tests that stack several stories.
-- Check external contracts against independently written values, such as the 10-second
-  AcademicTransfer crawl delay rather than `academictransfer.DELAY`; a module constant compared with
+- Check external contracts against independently written values; a module constant compared with
   itself proves only that it is wired in. Test through public functions, and call private helpers
   only for golden vectors such as `adzuna._sign`.
 - Don't assert another module's log or error wording. Assert the outcome, or a fragment the site's

@@ -212,7 +212,7 @@ See the [reference](https://github.com/eyayaw/jobrake/blob/main/docs/reference.m
 
 | Site | Search | Posting details | Requires |
 | --- | --- | --- | --- |
-| <a href="https://www.academictransfer.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/academictransfer.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/academictransfer.md">`academictransfer`</a> | The jobs page's list API, Dutch academic and research vacancies | Included in search results | — |
+| <a href="https://www.academictransfer.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/academictransfer.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/academictransfer.md">`academictransfer`</a> | The jobs page's API, Dutch academic and research vacancies | Optional and cached, one request per posting | — |
 | <a href="https://www.adzuna.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/adzuna.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/adzuna.md">`adzuna`</a> | Mobile-app API, 19 country editions | Optional and cached, one request per posting | `--country` |
 | <a href="https://www.aeaweb.org/joe/listings"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/aea.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/aea.md">`aea`</a> | JOE listings page and its XML export, every active listing | Included in search results | — |
 | <a href="https://www.ashbyhq.com"><img src="https://raw.githubusercontent.com/eyayaw/jobrake/refs/heads/main/docs/assets/sites/ashby.png" alt="" height="16"></a> <a href="https://github.com/eyayaw/jobrake/blob/main/docs/sites/ashby.md">`ashby`</a> | Public Job Posting API, one employer's board | Included in search results | `--board` |
@@ -250,8 +250,7 @@ jobrake waits as long as the site asks, or 10 seconds if it does not say, and tr
 three times. It then leaves 10 seconds between the remaining requests. If the site asks for more
 than a minute, jobrake does not retry.
 
-Two sites are paced from the start: LinkedIn, which has its own spacing and retries, and
-AcademicTransfer, with 10 seconds before each API request.
+Only LinkedIn is paced from the start, with its own spacing and retries.
 
 If a search stops early, you still get the postings collected so far.
 
