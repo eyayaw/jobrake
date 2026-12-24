@@ -46,6 +46,8 @@ automatically.
 - Local filtering or sorting of results, or translating options between sites. Return what the site
   serves.
 - Retries for failures other than HTTP 429. Pacing from the first request, unless a site requires it.
+- Cleaning up messy descriptions. `html_text` decodes twice-escaped characters for every site. Beyond
+  that, ugly text is better than lost text: do not guess what to delete or add a fix for one site.
 - Browser-based scraping or optional transport backends.
 - Backwards-compatibility shims or deprecation aliases. Remove old names on rename.
 - Speculative "just in case" code for response shapes, URL variants, or domains a site has not

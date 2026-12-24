@@ -10,6 +10,7 @@ import re
 from collections.abc import Awaitable, Callable, Collection, Mapping
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
+from html import unescape
 from types import NoneType, UnionType
 from typing import TYPE_CHECKING, Annotated, Any, NamedTuple, Union, get_args, get_origin, overload
 from urllib.parse import SplitResult, urlsplit
@@ -74,6 +75,15 @@ _INVISIBLE = re.compile("[\u00ad\u200b\u2060\ufeff\u202a-\u202e\u2066-\u2069]")
 # A browser reads a closing br tag as a line break, and html.parser drops it
 # (https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody).
 _CLOSING_BR = re.compile(r"</br\s*>", re.IGNORECASE)
+# A character that is still escaped after parsing, because the site sent it escaped twice. The
+# semicolon is required: unescape alone would also read the "&sect" in a URL's "&section=2".
+_ESCAPED = re.compile(r"&#?\w+;")
+
+
+def _decode(match: re.Match[str]) -> str:
+    """Decode an escaped character, but keep a word that only starts like one (``&region;``)."""
+    decoded = unescape(match[0])
+    return match[0] if decoded.endswith(";") and decoded != ";" else decoded
 
 
 def parse_html(html: str) -> "BeautifulSoup":
@@ -107,6 +117,8 @@ def html_text(html: str) -> str:
     elements hidden by the ``hidden`` attribute or by an inline ``display: none`` or zero
     ``opacity``, invisible characters, and empty lines are omitted. No other inline property is
     read and a stylesheet's classes are not resolved, so text hidden another way stays.
+
+    A character that the site escaped twice, such as ``&amp;amp;``, is decoded too.
     """
     if not html:
         return ""
@@ -127,7 +139,8 @@ def html_text(html: str) -> str:
         tag.insert_after("\n")
     for cell in soup.find_all(("td", "th")):
         cell.insert_after(" ")
-    text = _INVISIBLE.sub("", soup.get_text())
+    text = _ESCAPED.sub(_decode, soup.get_text())
+    text = _INVISIBLE.sub("", text)
     lines = (" ".join(line.split()) for line in text.split("\n"))
     return "\n".join(line for line in lines if line)
 

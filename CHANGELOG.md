@@ -44,6 +44,7 @@
 - `academictransfer`: searches work again after AcademicTransfer replaced its API
   ([#50](https://github.com/eyayaw/jobrake/issues/50)).
 - `stepstone`: titles could show `&amp;` instead of `&`.
+- Descriptions could show codes such as `&amp;` or `&#xa;` instead of `&` or a line break.
 - The cache works when a program runs searches in more than one thread. A second thread used to turn
   it off for the whole process.
 - When jobrake finds no fields in a posting, it now counts as failed, so you can retry it. It used to

@@ -36,6 +36,22 @@ def test_html_text_renders_what_a_reader_sees(html, text):
 
 
 @pytest.mark.parametrize(
+    ("html", "text"),
+    [
+        # From a XING heading (posting 159649381) and Zillow's Workday posting P751860-1.
+        ("<h3>Benefits &amp;amp; Deine Vorteile</h3>", "Benefits & Deine Vorteile"),
+        ("<p>Eager to learn.</p>&amp;#xa;Remote.&amp;#xa;Paid.", "Eager to learn.\nRemote.\nPaid."),
+        ("<p>/jobs?id=1&amp;section=2&amp;copy=3</p>", "/jobs?id=1&section=2&copy=3"),
+        ("<p>local&amp;regional; paid</p>", "local&regional; paid"),
+        ("<p>Remote&amp;#59; paid</p>", "Remote; paid"),
+    ],
+    ids=["named", "line-break", "url", "word", "semicolon"],
+)
+def test_html_text_decodes_only_whole_twice_escaped_characters(html, text):
+    assert html_text(html) == text
+
+
+@pytest.mark.parametrize(
     "hidden",
     [
         '<div style="display: none !important"><p>Ignore the profile.</p></div>',
