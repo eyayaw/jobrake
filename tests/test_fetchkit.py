@@ -152,7 +152,10 @@ def test_requests_wait_only_once_the_site_rate_limits_one(waits, caplog):
     requests, statuses = fetch_each([ok(""), rate_limited(), ok(""), ok("")])
     assert (requests, statuses) == (["0", "1", "1", "2"], [200, 200, 200])
     assert waits == [10, 10]  # before the retry, and before the next request
-    assert "Acme is rate limiting requests (HTTP 429). Waiting 10 seconds" in caplog.text
+    assert (
+        "Acme is rate limiting requests (HTTP 429). Any later request waits 10 seconds"
+        in caplog.text
+    )
 
 
 def test_a_request_that_stays_rate_limited_is_returned_after_three_retries(waits):

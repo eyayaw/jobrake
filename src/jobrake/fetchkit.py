@@ -186,8 +186,7 @@ class RetryingFetcher:
             if not self._slowed:
                 self._slowed = True
                 logger.warning(
-                    "%s is rate limiting requests (HTTP 429). Waiting %d seconds between requests "
-                    "from now on",
+                    "%s is rate limiting requests (HTTP 429). Any later request waits %d seconds",
                     self._site,
                     RATE_LIMIT_WAIT,
                 )
