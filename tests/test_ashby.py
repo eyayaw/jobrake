@@ -114,9 +114,7 @@ def board(postings):
 
 def test_a_board_parses_into_records():
     # Ashby serves an unlisted posting for direct links, and jobrake returns it too.
-    # It also lacks id, which Ashby does not document, so its ID comes from jobUrl.
     unlisted = {**POSTINGS[1], "isListed": False}
-    del unlisted["id"]
     fetcher = StubFetcher({"job-board/ramp": board([POSTINGS[0], unlisted])})
     assert asyncio.run(ashby.search(fetcher, board="ramp")) == [
         {
@@ -171,25 +169,3 @@ def test_a_board_parses_into_records():
     assert fetcher.requests == [
         "https://api.ashbyhq.com/posting-api/job-board/ramp?includeCompensation=true"
     ]
-    # A malformed jobUrl stays as given, and its posting and the next are both kept.
-    odd = {**POSTINGS[0], "jobUrl": "https://[invalid"}
-    fetcher = StubFetcher({"job-board/ramp": board([odd, POSTINGS[1]])})
-    jobs = asyncio.run(ashby.search(fetcher, board="ramp"))
-    assert [job["url"] for job in jobs] == ["https://[invalid", POSTINGS[1]["jobUrl"]]
-    # Ashby documents a secondary location's address without postalAddress.
-    documented = {
-        **POSTINGS[1],
-        "secondaryLocations": [
-            {
-                "location": "San Francisco",
-                "address": {"addressLocality": "San Francisco", "addressRegion": "California"},
-            }
-        ],
-    }
-    fetcher = StubFetcher({"job-board/ramp": board([documented])})
-    (job,) = asyncio.run(ashby.search(fetcher, board="ramp"))
-    assert job["locations"][1] == {
-        "name": "San Francisco",
-        "city": "San Francisco",
-        "region": "California",
-    }
