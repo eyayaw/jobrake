@@ -5,7 +5,6 @@ import logging
 import re
 import uuid
 from collections.abc import AsyncGenerator
-from html import unescape
 from typing import TYPE_CHECKING, Annotated, Any
 from urllib.parse import urlencode, urljoin
 
@@ -26,6 +25,7 @@ from jobrake.utils import (
     as_str,
     checked,
     cutoff,
+    decode_escaped,
     epoch_ms_to_iso,
     html_text,
     split_url,
@@ -83,7 +83,7 @@ def _parse_card(listing: dict[str, Any]) -> JobDict:
         id=posting_id,
         url=url,
         # The search API escapes some titles, as in "GenAI &amp; NLP".
-        title=unescape(as_str(listing.get("title")) or ""),
+        title=decode_escaped(as_str(listing.get("title")) or ""),
         company=listing.get("companyName"),
         locations=[_place(listing)],
         company_logo=as_str(listing.get("companyLogoURL")),
