@@ -85,7 +85,7 @@ def _parse_card(item: tuple[Json, Json]) -> JobDict:
     company_slug = as_str(company.get("slug"))
     seconds = as_int(posting.get("liveStartAt"))
     years = as_int(posting.get("yearsExperienceMin"))
-    # The visible label follows kind even when the remote flag disagrees (Berlin, 2026-12-19).
+    # The visible label follows kind even when the remote flag disagrees (2026-12-19).
     kind = as_dict(posting.get("remoteConfig")).get("kind")
     if kind is None and posting.get("remote") is True:
         kind = "REMOTE"

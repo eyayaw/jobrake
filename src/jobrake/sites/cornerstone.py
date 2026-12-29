@@ -43,7 +43,7 @@ EXAMPLE_BOARD = "https://worldbankgroup.csod.com/ux/ats/careersite/1/home?c=worl
 
 # A career site lives at https://<tenant>.csod.com/ux/ats/careersite/<id>/home?c=<corp>.
 # Its HTML embeds csod.context with an anonymous bearer token, the board's culture, and the
-# regional cloud API host, such as us.api.csod.com or eu-fra.api.csod.com.
+# regional cloud API host, such as us.api.csod.com or eu-fra.api.csod.com (measured 2026-11-24).
 _HOST = re.compile(rf"({HOST_LABEL})\.csod\.com")
 # The home page, or a requisition page on the same career site.
 _PATH = re.compile(
