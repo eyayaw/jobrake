@@ -420,14 +420,16 @@ def test_details_fill_the_description() -> None:
 URL = "https://www.xing.com/jobs/berlin-volkswirt-transfer-pricing-158291337"
 
 
-def test_gone_postings_map_to_none_and_keep_their_card() -> None:
-    gone_null = PagedFetcher([_search_page(CARDS[:1], 1), _posting_body(None)])
-    [kept] = asyncio.run(xing.search(gone_null, details=True))
+def test_a_gone_posting_keeps_its_card_in_a_details_search() -> None:
+    fetcher = PagedFetcher([_search_page(CARDS[:1], 1), _posting_body(None)])
+    [kept] = asyncio.run(xing.search(fetcher, details=True))
     assert "description" not in kept
     assert kept["company"] == "KPMG"
 
-    gone_unauth = PagedFetcher([_posting_body({"__typename": "UnauthorizedJob", "reason": "GONE"})])
-    assert asyncio.run(xing.postings(gone_unauth, [URL])) == {URL: None}
+
+def test_postings_maps_a_gone_posting_to_none() -> None:
+    fetcher = PagedFetcher([_posting_body({"__typename": "UnauthorizedJob", "reason": "GONE"})])
+    assert asyncio.run(xing.postings(fetcher, [URL])) == {URL: None}
 
 
 def test_a_refused_posting_counts_as_unread_in_a_details_search() -> None:
