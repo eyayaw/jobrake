@@ -133,18 +133,14 @@ def _posting_id(raw: object) -> str:
     Raises:
         TypeError: ``raw`` is not a numeric ID with an optional scrambled suffix.
     """
-    if isinstance(raw, str) and (match := _POSTING_ID.fullmatch(raw.strip())):
+    if isinstance(raw, str) and (match := _POSTING_ID.fullmatch(raw)):
         return match[1]
     raise TypeError(f"id {raw!r} is not a XING posting ID")
 
 
 def _workplace(options: object) -> WorkplaceType | None:
     """Map XING's ``remoteOptions`` when they agree on one workplace type."""
-    modes = {
-        _WORKPLACE_MAP[code]
-        for code in as_list(options)
-        if isinstance(code, str) and code in _WORKPLACE_MAP
-    }
+    modes = {_WORKPLACE_MAP[code] for code in as_list(options) if code in _WORKPLACE_MAP}
     return modes.pop() if len(modes) == 1 else None
 
 

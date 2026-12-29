@@ -178,7 +178,7 @@ def _parse_posting(soup: "BeautifulSoup") -> dict[str, Any]:
     elif label and len(places) == 1:
         places[0]["name"] = label
     # JobDict counts whole months.
-    months = _number_value(_obj(posting.get("experienceRequirements")).get("monthsOfExperience"))
+    months = _first(_obj(posting.get("experienceRequirements")).get("monthsOfExperience"))
     from_block = {
         "title": _text_value(posting.get("title")),
         "company": _text_value(org.get("name")),
@@ -243,7 +243,6 @@ def _posting_url(url: str, posting_id: str, paths: tuple[str, ...]) -> bool:
         on_linkedin(url)
         and rest is not None
         and "/" not in rest.rstrip("/")
-        and not has_dot_segment(path)
         and job_id(url) == posting_id
     )
 

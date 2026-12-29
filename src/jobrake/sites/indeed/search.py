@@ -177,20 +177,14 @@ def card(reference: str) -> JobDict:
 
 def _parse_job(job: dict[str, Any], base_url: str) -> JobDict:
     """Normalize one Indeed result into the shared job model."""
-    key = (as_str(job.get("key")) or "").strip()
+    key = as_str(job.get("key")) or ""
     loc = as_dict(job.get("location"))
     employer = as_dict(job.get("employer"))
     compensation = as_dict(job.get("compensation"))
     salary = as_dict(compensation.get("baseSalary"))
     amount = as_dict(salary.get("range"))
     exactly = finite(amount.get("value"))
-    # Employment types share the attributes bag with skills and benefits. Malformed entries,
-    # or a bag that is not a list, are ignored.
-    labels = [
-        attribute.get("label")
-        for attribute in as_list(job.get("attributes"))
-        if isinstance(attribute, dict) and isinstance(attribute.get("label"), str)
-    ]
+    labels = [as_str(as_dict(entry).get("label")) or "" for entry in as_list(job.get("attributes"))]
     company_page = as_str(employer.get("relativeCompanyPageUrl"))
     dossier = as_dict(employer.get("dossier"))
     images = as_dict(dossier.get("images"))
