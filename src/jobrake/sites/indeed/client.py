@@ -12,8 +12,6 @@ INDEED_APP_KEY = unrake(
 )
 
 API_HEADERS = {
-    "Host": "apis.indeed.com",
-    "content-type": "application/json",
     "indeed-api-key": INDEED_APP_KEY,
     "accept": "application/json",
     "indeed-locale": "en-US",
