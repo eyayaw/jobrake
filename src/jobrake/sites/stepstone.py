@@ -108,16 +108,16 @@ _OFFER_LANGUAGE = re.compile(r'"offerLanguage":"(\w+)"')
 _META_DATA = '"metaData":'
 
 
-def _card_label(html: str) -> str | None:
-    """Return the location label of the posting's search card, or None when the page lacks it."""
+def _meta_data(html: str) -> dict[str, Any]:
+    """Return the posting's ``metaData`` object, or ``{}`` when the page lacks it."""
     start = html.find(_META_DATA)
     if start < 0:
-        return None
+        return {}
     try:
         meta, _ = json.JSONDecoder().raw_decode(html, start + len(_META_DATA))
     except ValueError:
-        return None
-    return as_str(as_dict(meta).get("location"))
+        return {}
+    return as_dict(meta)
 
 
 def _block_place(posting: dict[str, Any], label: str | None) -> dict[str, Any]:
@@ -150,6 +150,7 @@ def _parse_posting(posting: dict[str, Any], html: str) -> dict[str, Any]:
     card, and a search card's fields give way to the page's.
     """
     organization = as_dict(posting.get("hiringOrganization"))
+    meta = _meta_data(html)
     language = _OFFER_LANGUAGE.search(html)
     # The block names the employer's page by its path, such as /cmp/en/TUEV-SUED-AG-54474/work.html.
     company_path = (as_str(organization.get("url")) or "").strip()
@@ -158,7 +159,7 @@ def _parse_posting(posting: dict[str, Any], html: str) -> dict[str, Any]:
         "company": as_str(organization.get("name")),
         "company_url": urljoin("https://www.stepstone.de", company_path) if company_path else None,
         "company_logo": as_str(organization.get("logo")),
-        "locations": [_block_place(posting, _card_label(html))],
+        "locations": [_block_place(posting, as_str(meta.get("location")))],
         "description": html_text(as_str(posting.get("description")) or ""),
         "employment_type": employment_type(as_str(posting.get("employmentType"))),
         "language": language[1] if language else None,
