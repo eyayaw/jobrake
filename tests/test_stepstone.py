@@ -61,7 +61,8 @@ POSTING = (
     '<script type="application/ld+json">{"@type": "JobPosting", "title": "Data Scientist",'
     ' "employmentType": "FULL_TIME", "datePosted": "2026-11-14T14:03:07.607Z",'
     ' "validThrough": "2026-11-29T13:50:48.89Z",'
-    ' "hiringOrganization": {"name": "KBV", "url": "/cmp/en/TUEV-SUED-AG-54474/work.html"},'
+    ' "hiringOrganization": {"name": "KBV", "url": "/cmp/en/TUEV-SUED-AG-54474/work.html",'
+    ' "logo": "https://www.stepstone.de/logo/kbv.gif"},'
     ' "jobLocation": {"address": {"streetAddress": "Leipziger Stra\\u00dfe 35",'
     ' "addressLocality": "Wiesbaden", "addressCountry": "DE"},'
     ' "geo": {"latitude": 50.09116, "longitude": 8.28064}},'
@@ -199,25 +200,34 @@ def test_details_fill_the_description_and_employment_type() -> None:
 
 def test_postings_builds_a_whole_record_from_a_url_with_no_card() -> None:
     fetcher = StubFetcher({"/job/14569042": ok(POSTING)})
-    found = asyncio.run(stepstone.postings(fetcher, ["https://www.stepstone.de/job/14569042"]))
-    job = found["https://www.stepstone.de/job/14569042"]
-
-    assert job is not None
-    assert job["company"] == "KBV"
-    # The page names the employer's page by its path.
-    assert job["company_url"] == "https://www.stepstone.de/cmp/en/TUEV-SUED-AG-54474/work.html"
-    assert job["locations"] == [
-        {
-            "name": "Wiesbaden",
-            "city": "Wiesbaden",
-            "country_code": "DE",
-            "latitude": 50.09116,
-            "longitude": 8.28064,
+    url = "https://www.stepstone.de/job/14569042"
+    assert asyncio.run(stepstone.postings(fetcher, [url])) == {
+        url: {
+            "site": "stepstone",
+            "id": "14569042",
+            "url": url,
+            "title": "Data Scientist",
+            "company": "KBV",
+            "locations": [
+                {
+                    "name": "Wiesbaden",
+                    "city": "Wiesbaden",
+                    "country_code": "DE",
+                    "latitude": 50.09116,
+                    "longitude": 8.28064,
+                }
+            ],
+            "date": "2026-11-14",
+            "description": "Join us today",
+            "employment_type": "full_time",
+            "language": "de",
+            # The page names the employer's page by its path.
+            "company_url": "https://www.stepstone.de/cmp/en/TUEV-SUED-AG-54474/work.html",
+            "company_logo": "https://www.stepstone.de/logo/kbv.gif",
+            "posted_at": "2026-11-14T14:03:07.607Z",
+            "expires_at": "2026-11-29T13:50:48.89Z",
         }
-    ]
-    assert job["language"] == "de"
-    assert job["date"] == "2026-11-14"
-    assert job["description"] == "Join us today"
+    }
 
 
 @pytest.mark.parametrize(

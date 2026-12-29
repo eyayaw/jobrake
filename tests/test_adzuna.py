@@ -314,32 +314,68 @@ def test_details_read_get_ad_and_leave_a_predicted_salary_out() -> None:
 
 
 def test_details_read_a_direct_link_page_and_ignore_its_mislabeled_salary() -> None:
-    _, [job] = _details_search(CARDS[1:2], {"/jobs/details/5960371925": ok(DIRECT_HTML)})
-    assert job["description"] == "Support the global coffee sector."
-    assert "salary_min" not in job
-    assert job["date"] == "2026-11-10"
-    assert job["site_data"] == {"category": "Scientific & QA", "contract_type": "permanent"}
-    assert job["locations"] == [
+    # Only the page can fill the other fields.
+    card = {key: CARDS[1][key] for key in ("id", "direct_link")}
+    _, jobs = _details_search([card], {"/jobs/details/5960371925": ok(DIRECT_HTML)})
+    assert jobs == [
         {
-            "name": "Finsbury, Central London, GB",
-            "city": "Finsbury",
-            "region": "Central London",
-            "country_code": "GB",
-            "latitude": 51.523729,
-            "longitude": -0.114816,
+            "site": "adzuna",
+            "id": "5960371925",
+            "url": "https://www.adzuna.co.uk/jobs/details/5960371925",
+            "title": "Economist",
+            "company": "Cameron Clarke Associates",
+            "locations": [
+                {
+                    "name": "Finsbury, Central London, GB",
+                    "city": "Finsbury",
+                    "region": "Central London",
+                    "country_code": "GB",
+                    "latitude": 51.523729,
+                    "longitude": -0.114816,
+                }
+            ],
+            "date": "2026-11-10",
+            "description": "Support the global coffee sector.",
+            "employment_type": "full_time",
+            "posted_at": "2026-11-10T10:12:00",
+            "expires_at": "2026-12-07T20:48:12",
+            "site_data": {"category": "Scientific & QA"},
         }
     ]
 
 
 def test_details_read_the_yearly_salary_adzuna_works_out_from_a_monthly_one() -> None:
-    _, [job] = _details_search(CARDS[2:], {"id=5960462755": ok(json.dumps(AD_ADVERTISED))})
-    assert job["description"] == "Research and statistics on the coffee economy."
-    assert job["salary_min"] == 42000.0
-    assert job["salary_max"] == 48000.0
-    assert job["salary_currency"] == "GBP"
-    assert job["salary_period"] == "YEAR"
-    assert job["apply_url"] == "https://click.appcast.io/t/example?utm_source=adzuna"
-    assert job["site_data"] == {"category": "Scientific & QA Jobs", "source": "CV-Library"}
+    # Only the ad can fill the other fields.
+    card = {key: CARDS[2][key] for key in ("id", "tracker_hash")}
+    _, jobs = _details_search([card], {"id=5960462755": ok(json.dumps(AD_ADVERTISED))})
+    assert jobs == [
+        {
+            "site": "adzuna",
+            "id": "5960462755",
+            "url": "https://www.adzuna.co.uk/jobs/land/ad/5960462755",
+            "title": "Economist",
+            "company": "International Coffee Organisation",
+            "locations": [
+                {
+                    "name": "London",
+                    "country_code": "GB",
+                    "latitude": 51.503378,
+                    "longitude": -0.139134,
+                }
+            ],
+            "date": "2026-11-10",
+            "description": "Research and statistics on the coffee economy.",
+            "employment_type": "full_time",
+            "salary_min": 42000.0,
+            "salary_max": 48000.0,
+            "salary_currency": "GBP",
+            "salary_period": "YEAR",
+            "posted_at": "2026-11-10T15:40:23",
+            "expires_at": "2026-12-08T00:43:59",
+            "apply_url": "https://click.appcast.io/t/example?utm_source=adzuna",
+            "site_data": {"category": "Scientific & QA Jobs", "source": "CV-Library"},
+        }
+    ]
 
 
 def test_details_read_a_land_link_and_fall_back_to_the_edition() -> None:
