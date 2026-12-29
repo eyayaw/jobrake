@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 SEARCH_URL = "https://www.aeaweb.org/joe/listings"
 LISTING_URL = "https://www.aeaweb.org/joe/listing.php?JOE_ID={id}"
 # One page holds every listing of a search, so it shows each listing's posted date, which the export
-# lacks. The cycle of 2026-11-17 listed 774.
+# lacks. A cycle lists far fewer.
 PAGE_SIZE = 5000
 # The page's Section/Type menu, as it listed the sections on 2026-11-17.
 SECTIONS = {

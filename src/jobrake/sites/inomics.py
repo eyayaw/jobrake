@@ -95,8 +95,7 @@ def _cards(commands: list[dict[str, Any]]) -> tuple[list["Tag"], int]:
         TypeError: The answer lacks the count.
         KeyError: A command lacks its data.
     """
-    # A search that matches nothing answers with no commands at all (measured 2026-12-07 on a
-    # nonsense keyword and on textsearch=labor with country=DE).
+    # A search that matches nothing answers with no commands at all (measured 2026-12-07).
     if commands == []:
         return [], 0
     count = next((c["data"] for c in commands if c.get("selector") == "#filter-count-number"), None)
@@ -178,7 +177,6 @@ def _parse_page(page: "BeautifulSoup") -> dict[str, Any]:
     Read a posting page into a whole record's fields.
 
     The page carries one or two schema.org blocks, and the first non-empty value of a field wins.
-    One block dates the posting as 2026/11/13, and the other dates it in ISO 8601.
     The blocks' descriptions are excerpts, so the description is the page's own text.
 
     Raises:
@@ -222,10 +220,9 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     Fetch the posting page at a URL and read it, or None when INOMICS reports the posting gone.
 
     An unknown ID answers 404 and a removed posting 410. A posting INOMICS no longer lists can
-    redirect to its page of top jobs instead.
+    redirect to its page of top jobs instead (measured 2026-12-07).
     """
     result = await fetcher.fetch(url)
-    # The redirect to the top jobs was measured 2026-12-07.
     if result.status in (404, 410) or split_url(result.url).path == _TOP_JOBS_PATH:
         return None
     return read_html(result, _parse_page, site="inomics")

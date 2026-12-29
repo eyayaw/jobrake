@@ -39,8 +39,7 @@ logger = logging.getLogger(__name__)
 BASE = "https://wellfound.com"
 _HOSTS = {"wellfound.com", "www.wellfound.com"}
 _POSTING = re.compile(r"/jobs/([0-9]+)-[a-z0-9-]+/?")
-# Cloudflare answers requests from data center IPs with a challenge under HTTP 403
-# (observed on a Hetzner VPS on 2026-12-20).
+# Cloudflare answers requests from data center IPs with a challenge under HTTP 403.
 _CHALLENGED = (
     "Wellfound's bot check refused the request (HTTP 403), as it can from a data center IP. "
     "Try from a home connection or wait and try again"

@@ -14,8 +14,7 @@ from jobrake.utils import as_dict, as_int, as_list, as_str, checked, html_text
 
 logger = logging.getLogger(__name__)
 
-# The endpoints the careers.un.org search page calls, as Chrome showed on 2026-11-16. They are
-# undocumented and answer without authentication.
+# The undocumented endpoints careers.un.org's search page calls (2026-11-16), without sign-in.
 SEARCH_URL = "https://careers.un.org/api/public/opening/jo/list/filteredV2/en"
 CATALOG_URL = "https://careers.un.org/api/public/opening/jo-filter/list/en"
 OPENING_URL = "https://careers.un.org/jobSearchDescription/{id}?language=en"

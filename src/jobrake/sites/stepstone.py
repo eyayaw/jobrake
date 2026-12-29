@@ -186,8 +186,7 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     """
     Fetch the posting at a URL and read its page, or None when StepStone reports it gone.
 
-    A closed posting answers 410 and an unknown ID 404. The page carries a whole record, so a search
-    result gains the fields its card lacks and a ``postings`` call needs only the URL.
+    A closed posting answers 410 and an unknown ID 404.
     """
     result = await fetcher.fetch(url)
     if result.status in (404, 410):
@@ -266,12 +265,9 @@ async def search(
     """
     Find postings in Germany.
 
-    ``query`` searches titles and keywords, ``location`` is a German city or postal code, and
-    ``radius`` widens the search around it. ``max_age_hours`` keeps postings posted within that
-    many hours, and ``remote`` those StepStone lists as fully remote. StepStone mixes postings
-    outside the radius into the results, each card naming its ``section`` in ``site_data``.
-    A card lacks the description, the employment type, and the company URL, so ``details`` fetches
-    each posting's page with one more request.
+    StepStone mixes postings outside the radius into the results, each card naming its ``section``
+    in ``site_data``. A card lacks the description, the employment type, and the company URL, so
+    ``details`` fetches each posting's page with one more request.
     """
     query, where = query.strip(), location.strip() if location else None
     logger.info("searching StepStone for %r in %r", query, where or "Germany")

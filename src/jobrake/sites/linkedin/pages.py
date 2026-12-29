@@ -199,7 +199,7 @@ def _parse_posting(soup: "BeautifulSoup") -> dict[str, Any]:
             _obj(posting.get("educationRequirements")).get("credentialCategory")
         ),
     }
-    # Only markup supplies apply_type, or any field when the page lacks
+    # Only markup supplies apply_type and site_data, or any field when the page lacks
     # schema.org data.
     from_markup = {
         "title": _tag_text(soup, ".topcard__title"),

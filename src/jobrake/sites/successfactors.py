@@ -22,10 +22,8 @@ EXAMPLE_BOARD = "https://careers.ey.com"
 
 # SuccessFactors' Career Site Builder serves a career site on the employer's own domain, such as
 # careers.ey.com. The domain is a DNS alias of <tenant>.jobs2web.com, but that host serves no
-# pages: ey.jobs2web.com, carlsberg.jobs2web.com, and zf.jobs2web.com answered 302 to
-# /deactivated-site/ (measured 2026-12-03). So no host name tells a career site from any other
-# website, and only a page does: each one calls j2w.init, which Nestlé's and BAT's career sites,
-# built another way, do not (measured 2026-11-23).
+# pages and redirects to /deactivated-site/ (measured 2026-12-03). So no host name tells a career
+# site from any other website, and only a page does: each one calls j2w.init.
 # No top-level domain starts with a digit, so a host whose last label does is an IP address in one
 # of its number forms, such as 127.0.0.1 or 0x7f.0x1, and is refused.
 _HOST = re.compile(rf"(?:{HOST_LABEL}\.)+[a-z](?:[a-z0-9-]{{0,61}}[a-z0-9])?")
@@ -123,9 +121,8 @@ def _parse_page(page: "BeautifulSoup", origin: str) -> tuple[list["Tag"], int]:
         raise Stopped(
             f"{origin} uses SuccessFactors' newer job search, which jobrake does not support"
         )
-    # A page that says nothing matched has a #noresults element: EY's and Carlsberg's for a
-    # query without matches (measured 2026-12-03), and EY's and JTI's past the last page
-    # (2026-11-23).
+    # A page that says nothing matched has a #noresults element, for a query without matches and
+    # past the last page.
     if page.select_one("#noresults"):
         return [], 0
     label = page.select_one(".paginationLabel, #tile-search-results-label")
