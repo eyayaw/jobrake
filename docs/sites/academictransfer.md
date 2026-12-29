@@ -115,9 +115,10 @@ required education, salary range, application URL, keywords, and weekly hours to
 
 ## Requests
 
-A search looks up the employers' names, usually with one more request. `--details` sends one more
-request for each vacancy, and [cached](../../README.md#requests-and-caching) vacancies are not
-fetched again.
+A search looks up the employers' names at the end, usually with one more request. If that lookup
+fails, or AcademicTransfer refuses the search with HTTP 429, postings may have no `company`.
+`--details` sends one more request for each vacancy, and
+[cached](../../README.md#requests-and-caching) vacancies are not fetched again.
 
 There is no `postings` command, because the API identifies a vacancy by a number that its web
 address does not include. If some vacancies could not be fetched, rerun the search.
