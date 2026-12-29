@@ -168,6 +168,85 @@ def test_search_follows_the_displayed_work_policy(config, remote, expected):
     assert jobs[0].get("workplace_type") == expected
 
 
+# Trimmed from /role/r/data-scientist and /jobs/364814-data-scientist on 2026-12-19.
+CHOICE = {
+    "id": "364814",
+    "slug": "data-scientist",
+    "title": "Data Scientist",
+    "jobType": "full-time",
+    "locationNames": ["Hong Kong", "United Kingdom"],
+    "remote": True,
+    "remoteConfig": {"kind": "ONSITE_OR_REMOTE", "wfhFlexible": False},
+    "liveStartAt": 1677565286,
+}
+CHOICE_POSTING = {
+    "@type": "JobPosting",
+    "title": "Data Scientist",
+    "hiringOrganization": {"name": "SnagR"},
+    "employmentType": "FULL_TIME",
+    "jobLocationType": "TELECOMMUTE",
+    "jobLocation": [
+        {"address": {"addressCountry": "Hong Kong"}},
+        {"address": {"addressCountry": "United Kingdom"}},
+    ],
+    "description": "<p>What we're looking for</p>",
+    "datePosted": "2023-02-28T06:21:26Z",
+}
+
+
+def choice_page(policy):
+    label = '<span class="text-md font-semibold">Remote Work Policy</span>'
+    shown = f"<div>{label}<p>{policy}</p></div>" if policy else ""
+    script = f'<script type="application/ld+json">{json.dumps(CHOICE_POSTING)}</script>'
+    return f'<a href="/company/snagr-1">SnagR</a>{script}{shown}'
+
+
+def test_details_leave_out_the_workplace_of_an_office_or_remote_posting():
+    fetcher = PagedFetcher([page(CHOICE), choice_page("Onsite or remote")])
+    jobs = asyncio.run(wellfound.search(fetcher, role="data-scientist", details=True))
+    assert jobs == [
+        {
+            "site": "wellfound",
+            "id": "364814",
+            "url": "https://wellfound.com/jobs/364814-data-scientist",
+            "title": "Data Scientist",
+            "company": "SnagR",
+            "company_url": "https://wellfound.com/company/snagr-1",
+            "locations": [{"name": "Hong Kong"}, {"name": "United Kingdom"}],
+            "date": "2023-02-28",
+            "posted_at": "2023-02-28T06:21:26Z",
+            "description": "What we're looking for",
+            "employment_type": "full_time",
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    ("policy", "expected"),
+    [
+        ("Remote only", "remote"),
+        # /jobs/5375986, a remote posting, shows no policy.
+        (None, "remote"),
+        ("Onsite or remote", None),
+        # Search results can flag an office posting as remote, too.
+        ("In office<!-- --> - WFH flexibility", None),
+    ],
+)
+def test_postings_follow_the_displayed_work_policy(policy, expected):
+    url = "https://wellfound.com/jobs/364814-data-scientist"
+    job = asyncio.run(wellfound.postings(PagedFetcher([choice_page(policy)]), [url]))[url]
+    assert job is not None
+    assert job.get("workplace_type") == expected
+
+
+def test_a_posting_that_is_not_remote_and_shows_no_policy_has_no_workplace():
+    url = "https://wellfound.com/jobs/364814-data-scientist"
+    office = choice_page(None).replace('"jobLocationType": "TELECOMMUTE", ', "")
+    job = asyncio.run(wellfound.postings(PagedFetcher([office]), [url]))[url]
+    assert job is not None
+    assert "workplace_type" not in job
+
+
 def test_missing_company_slug_only_omits_the_profile_url():
     fetcher = PagedFetcher([page(PREMIER, company={"name": "Premier.ag"})])
     [job] = asyncio.run(wellfound.search(fetcher, remote=True))
