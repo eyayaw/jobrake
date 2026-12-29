@@ -5,6 +5,7 @@ import asyncio
 import atexit
 import errno
 import inspect
+import io
 import json
 import logging
 import os
@@ -195,11 +196,20 @@ def _write_stdout(text: str) -> int | None:
         ``1`` when the write fails, a closed pipe included. ``None`` otherwise.
     """
     try:
+        # Before Python 3.15, stdout takes the locale's encoding, and one character it lacks would
+        # lose the whole output. Write UTF-8 as 3.15 does, unless the user set the encoding or UTF-8
+        # mode.
+        if isinstance(sys.stdout, io.TextIOWrapper) and not (
+            os.environ.get("PYTHONIOENCODING") or os.environ.get("PYTHONUTF8")
+        ):
+            # Without errors, reconfigure would reset the error handler to strict.
+            sys.stdout.reconfigure(encoding="utf-8", errors=sys.stdout.errors)
         sys.stdout.write(text)
         # Flush now: when the output fits the pipe buffer, a closed pipe would otherwise surface at
         # interpreter exit, past this handler.
         sys.stdout.flush()
-    # A UnicodeEncodeError comes from a stdout encoding a user set, as PYTHONIOENCODING=ascii does.
+    # A UnicodeEncodeError comes from a lone surrogate, or from a stdout encoding a user set, as
+    # PYTHONIOENCODING=ascii does.
     except (OSError, UnicodeEncodeError) as error:
         # A closed pipe means the downstream reader (e.g. `jobrake ... | head`) stopped early, which
         # needs no message. Restoring the default SIGPIPE action would work only on Unix and would

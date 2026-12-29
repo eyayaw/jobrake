@@ -373,15 +373,24 @@ class _FullDisk(io.StringIO):
         raise OSError(28, "No space left on device")
 
 
+def _ascii_stdout():
+    return io.TextIOWrapper(io.BytesIO(), encoding="ascii")
+
+
 @pytest.mark.parametrize(
-    ("stdout", "error"),
+    ("stdout", "setting", "error"),
     [
-        (_FullDisk, "[Errno 28] No space left on device"),
-        # PYTHONIOENCODING=ascii sets such a stdout, which cannot encode the É in JOBS.
-        (lambda: io.TextIOWrapper(io.BytesIO(), encoding="ascii"), "'ascii' codec can't encode"),
+        (_FullDisk, None, "[Errno 28] No space left on device"),
+        # Either setting can give an ASCII stdout, which cannot encode the É in JOBS.
+        (_ascii_stdout, ("PYTHONIOENCODING", "ascii"), "'ascii' codec can't encode"),
+        (_ascii_stdout, ("PYTHONUTF8", "0"), "'ascii' codec can't encode"),
     ],
 )
-def test_a_stdout_write_error_reports_and_fails(stdout, error, run_cli, monkeypatch, caplog):
+def test_a_stdout_write_error_reports_and_fails(
+    stdout, setting, error, run_cli, monkeypatch, caplog
+):
+    if setting:
+        monkeypatch.setenv(*setting)
     monkeypatch.setattr(sys, "stdout", stdout())
     assert run_cli() == 1
     assert f"could not write stdout: {error}" in caplog.text
@@ -394,6 +403,35 @@ def _child_env(tmp_path):
         "PYTHONPATH": os.pathsep.join(filter(None, (tests, os.environ.get("PYTHONPATH")))),
         "JOBRAKE_CACHE_PATH": str(tmp_path / "jobrake.sqlite3"),
     }
+
+
+@pytest.mark.parametrize(
+    ("settings", "encoding"), [({}, "utf-8"), ({"PYTHONIOENCODING": "cp1250"}, "cp1250")]
+)
+def test_stdout_is_utf8_in_any_locale_unless_the_user_sets_an_encoding(
+    tmp_path, settings, encoding
+):
+    # A real process, because Python picks stdout's encoding at startup. CI has no Latin-1 locale,
+    # so the C locale with UTF-8 mode off stands in: it gives ASCII, or the ANSI code page on
+    # Windows, on every Python version.
+    code = (
+        "import fakesite, sys\n"
+        "from jobrake import cli, sites\n"
+        "sites.SITES['fakesite'] = fakesite\n"
+        "sys.argv = ['jobrake', 'fakesite', 'places', '\\u0141\\xf3d\\u017a']\n"
+        "raise SystemExit(cli.main())\n"
+    )
+    env = _child_env(tmp_path) | {"LC_ALL": "C"}
+    for name in ("PYTHONIOENCODING", "PYTHONUTF8"):
+        env.pop(name, None)
+    done = subprocess.run(
+        [sys.executable, "-X", "utf8=0", "-c", code],
+        env=env | settings,
+        capture_output=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout.decode(encoding)) == [{"id": "1", "name": "Łódź"}]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")

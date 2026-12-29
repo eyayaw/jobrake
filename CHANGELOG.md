@@ -56,6 +56,9 @@
   it off for the whole process.
 - When jobrake finds no fields in a posting, it now counts as failed, so you can retry it. It used to
   come back blank and stay in the cache, for a week by default.
+- On Python 3.12 to 3.14, output to stdout is UTF-8 in every locale, as on 3.15. Before, one
+  character that the locale's encoding lacks lost the whole output. `PYTHONIOENCODING`
+  still overrides it.
 
 ## [0.41.0](https://github.com/eyayaw/jobrake/releases/tag/v0.41.0) - 2026-12-20
 
