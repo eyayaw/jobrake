@@ -243,24 +243,30 @@ async def offset_pages[T](
     ``read`` returns the cards at an offset and the count of all matches, and ``parse`` builds a
     record from a card. The pages end at the count or at an empty page, and an empty page before
     the count logs a warning, because a site's count can include postings it does not send.
-    ``where`` names the site and board there, and defaults to the site's name.
+    ``where`` names the site and board in messages, and defaults to the site's name.
 
     Raises:
-        Stopped: ``read`` raised it.
+        Stopped: ``read`` raised it, or the site reported matches and sent none jobrake can read.
     """
     offset = 0  # cards the site has sent, malformed ones included
+    found = False
     while True:
         cards, total = await read(offset)
         if not cards:
             break
         offset += len(cards)
+        jobs = parse_postings(cards, parse, site=site)
+        found = found or bool(jobs)
         # A posting released between two requests shifts the cards, so a page can repeat one.
-        yield parse_postings(cards, parse, site=site), total
+        yield jobs, total
         if offset >= total:
-            return
+            break
+    where = where or site_name(site)
+    if total > 0 and not found:
+        raise nothing_read(where, f"{total} postings")
     if offset < total:
         logging.getLogger(f"jobrake.sites.{site}").warning(
-            "%s reported %d postings but sent %d", where or site_name(site), total, offset
+            "%s reported %d postings but sent %d", where, total, offset
         )
 
 

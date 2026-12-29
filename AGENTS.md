@@ -87,13 +87,13 @@ automatically.
   site-rejected values (except live-catalog checks like UN Careers duty stations).
 - **Failures, `details`, & `postings`:** Failed requests, non-200 responses, and unreadable payloads
   raise `Stopped(partial=...)`. A site that sends fewer postings than it reports, or that caps its
-  results, gets a warning, and the search returns what it sent. Add `details` on `search` when
-  search cards lack fields the posting endpoint serves, and export `postings(fetcher, references)`
-  when a posting URL alone can be read back. `postings_of` validates every reference with `card`
-  before the first request. `postings` never raises `Stopped`: it keys results by the input
-  references, maps gone postings to `None`, and omits failed references. Details searches put unread
-  URLs in `Stopped.failed` when the site exports `postings`, so `postings` can retry them even if a
-  later search drops them.
+  results, gets a warning, and the search returns what it sent. One that reports postings but sends
+  none jobrake can read raises `Stopped`. Add `details` on `search` when search cards lack fields
+  the posting endpoint serves, and export `postings(fetcher, references)` when a posting URL alone
+  can be read back. `postings_of` validates every reference with `card` before the first request.
+  `postings` never raises `Stopped`: it keys results by the input references, maps gone postings to
+  `None`, and omits failed references. Details searches put unread URLs in `Stopped.failed` when the
+  site exports `postings`, so `postings` can retry them even if a later search drops them.
 - **Detail merging:** When `--details` merges a fetched posting into a search card, the posting
   wins for every field with a value (not `None` or `[]`; `site_data` merges key-by-key) while the
   card keeps its `site`, `id`, and `url`. `readable_url` rejects a search card whose URL `card` does
