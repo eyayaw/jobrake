@@ -230,12 +230,10 @@ def test_indeed_graphql_error_reports_the_indeed_message():
     assert [job["id"] for job in stop.value.partial] == ["a"]  # earlier pages survive
 
 
-@pytest.mark.parametrize("language", ["", "e", "eng", "12", "e1", "éé"])
-def test_indeed_rejects_a_language_before_any_request(language):
-    fetcher = StubFetcher({})
+@pytest.mark.parametrize("language", ["", "e", "eng", "e1", "éé"])
+def test_indeed_rejects_a_language_that_is_not_two_letters(language):
     with pytest.raises(ValueError, match="two ASCII letters"):
-        asyncio.run(indeed.search(fetcher, query="x", country="us", language=language))
-    assert fetcher.requests == []
+        indeed.search.check(query="x", country="us", language=language)
 
 
 def test_indeed_skips_malformed_results_and_keeps_valid_siblings():

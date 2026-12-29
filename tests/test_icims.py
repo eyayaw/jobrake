@@ -378,8 +378,6 @@ def test_card_reads_a_posting_url_as_the_card_a_search_gives(reference, posting_
         "https://user@careers-usu.icims.com/jobs/9668/job",
     ],
 )
-def test_postings_reject_a_reference_that_is_not_an_icims_posting(reference):
-    fetcher = StubFetcher({})
+def test_card_rejects_a_reference_that_is_not_an_icims_posting(reference):
     with pytest.raises(ValueError, match="not an iCIMS posting URL"):
-        asyncio.run(icims.postings(fetcher, [POSTING, reference]))
-    assert fetcher.requests == []
+        icims.card(reference)

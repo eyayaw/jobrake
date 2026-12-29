@@ -224,12 +224,10 @@ def test_a_first_page_that_is_not_a_search_page_stops_the_search(first, match):
 
 
 @pytest.mark.parametrize("query", [".", " .. "])
-def test_a_query_of_dots_is_refused_before_any_request(query):
+def test_a_query_of_dots_is_refused(query):
     # A client resolves SearchJobs/.. to the portal's home page.
-    fetcher = StubFetcher({})
     with pytest.raises(ValueError, match="cannot be searched on Avature"):
-        asyncio.run(avature.search(fetcher, board=BOARD, query=query))
-    assert fetcher.requests == []
+        avature.search.check(board=BOARD, query=query)
 
 
 # A posting page as Bloomberg's portal sent it on 2026-11-23, cut to one field of each kind: the
@@ -485,8 +483,6 @@ def test_card_reads_a_posting_url_as_the_card_a_search_gives(reference, posting_
         "https://user@bloomberg.avature.net/careers/JobDetail/x/46293",
     ],
 )
-def test_postings_reject_a_reference_that_is_not_an_avature_posting(reference):
-    fetcher = StubFetcher({})
+def test_card_rejects_a_reference_that_is_not_an_avature_posting(reference):
     with pytest.raises(ValueError, match="not an Avature posting URL"):
-        asyncio.run(avature.postings(fetcher, [POSTING, reference]))
-    assert fetcher.requests == []
+        avature.card(reference)

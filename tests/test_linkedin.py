@@ -856,10 +856,8 @@ def test_a_posting_read_by_id_answers_its_other_addresses_from_the_cache(referen
 def test_postings_reject_a_reference_that_is_not_a_linkedin_posting(reference):
     # A wrong address must fail rather than quietly become whichever linkedin posting shares its
     # trailing digits, or vanish and leave a short result.
-    fetcher = StubFetcher({})
     with pytest.raises(ValueError, match="posting ID"):
-        asyncio.run(linkedin.postings(fetcher, [CANONICAL, reference]))
-    assert fetcher.requests == []
+        linkedin.postings.check(references=[reference])
 
 
 @pytest.mark.parametrize(

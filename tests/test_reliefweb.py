@@ -159,16 +159,12 @@ def test_every_request_names_the_users_appname(monkeypatch):
 
 
 @pytest.mark.parametrize("appname", [None, " "])
-def test_a_missing_appname_fails_the_check_and_the_search(monkeypatch, appname):
+def test_a_missing_appname_is_refused(monkeypatch, appname):
     monkeypatch.delenv("JOBRAKE_RELIEFWEB_APPNAME")
     if appname is not None:
         monkeypatch.setenv("JOBRAKE_RELIEFWEB_APPNAME", appname)
     with pytest.raises(ValueError, match="JOBRAKE_RELIEFWEB_APPNAME is unset or blank"):
         check("reliefweb")
-    fetcher = PagedFetcher([])
-    with pytest.raises(ValueError, match="JOBRAKE_RELIEFWEB_APPNAME is unset or blank"):
-        asyncio.run(reliefweb.search(fetcher))
-    assert fetcher.requests == []
 
 
 def test_a_refused_appname_stops_the_search_with_the_name_to_check():

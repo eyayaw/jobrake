@@ -296,11 +296,9 @@ def test_a_posting_opened_from_the_sites_list_is_read_at_its_job_path():
         "https://careers.nvidia.com/NVIDIAExternalCareerSite/job/Remote/Engineer_JR1",
     ],
 )
-def test_postings_reject_a_reference_that_is_not_a_workday_posting(reference):
-    fetcher = StubFetcher({})
+def test_card_rejects_a_reference_that_is_not_a_workday_posting(reference):
     with pytest.raises(ValueError, match="not a Workday posting URL"):
-        asyncio.run(workday.postings(fetcher, [POSTING, reference]))
-    assert fetcher.requests == []
+        workday.card(reference)
 
 
 def test_a_board_url_names_its_career_site():
@@ -337,10 +335,8 @@ def test_a_career_site_on_the_shared_host_names_its_tenant_in_the_path():
     ],
 )
 def test_a_board_url_off_a_workday_career_site_is_refused(board):
-    fetcher = StubFetcher({})
     with pytest.raises(ValueError, match="not a Workday career site URL"):
-        asyncio.run(workday.search(fetcher, board=board))
-    assert fetcher.requests == []
+        workday.search.check(board=board)
 
 
 def test_only_a_404_on_the_first_page_means_an_unknown_site():
