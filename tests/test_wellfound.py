@@ -313,6 +313,11 @@ def test_search_stops_at_page_count_and_warns_about_unlisted_matches(caplog):
     assert "2 of 3" in caplog.text
 
 
+def test_a_search_with_matches_but_no_listed_posting_stops():
+    with pytest.raises(Stopped, match="reported 4 postings but sent none"):
+        asyncio.run(wellfound.search(PagedFetcher([page(total=4)]), remote=True))
+
+
 @pytest.mark.parametrize("status", [303, 404])
 def test_unknown_slug_never_falls_back_to_a_broader_search(status):
     fetcher = PagedFetcher(
