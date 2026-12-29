@@ -192,12 +192,10 @@ def test_an_empty_filtered_search_omits_the_misspelling_hint(caplog, options):
 
 
 def test_a_malformed_card_is_skipped():
-    bad_place = {"latitude": "north", "longitude": "1e999"}
-    malformed = [{**CARDS[0], "id": None}, "not a card", {**CARDS[1], "location": bad_place}]
+    malformed = [{**CARDS[0], "id": None}, "not a card", CARDS[1]]
     fetcher = StubFetcher({"BoschGroup/postings": page(malformed, 3)})
     (job,) = asyncio.run(smartrecruiters.search(fetcher, board="BoschGroup"))
     assert job["id"] == "744000158108729"
-    assert job["locations"] == []
 
 
 @pytest.mark.parametrize(

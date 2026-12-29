@@ -2,7 +2,14 @@
 
 import pytest
 
-from jobrake.utils import bare_host, epoch_ms_to_iso, has_dot_segment, html_text, split_url
+from jobrake.utils import (
+    bare_host,
+    epoch_ms_to_iso,
+    has_dot_segment,
+    html_text,
+    parse_number,
+    split_url,
+)
 
 URL = "https://acme.test/1"
 
@@ -103,6 +110,26 @@ def test_epoch_ms_to_iso_drops_with_a_warning_what_cannot_be_milliseconds(caplog
         caplog.clear()
         assert epoch_ms_to_iso(value, name="posted_at", url=URL) is None
         assert f"posted_at {value!r} of {URL} {message}" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("value", "number"),
+    [
+        (42000, 42000),
+        (-0.139134, -0.139134),
+        ("2410.00", 2410.0),
+        (" 0 ", 0.0),
+        ("", None),
+        ("2,410", None),
+        ("nan", None),
+        ("1e999", None),
+        (float("inf"), None),
+        (True, None),
+        (None, None),
+    ],
+)
+def test_parse_number_reads_finite_numbers_and_numeric_text(value, number):
+    assert parse_number(value) == number
 
 
 @pytest.mark.parametrize(
