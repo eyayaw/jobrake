@@ -180,12 +180,12 @@ a failure.
 
 ### Exit statuses
 
-| Exit status | When                                                                                      |
-| ----------- | ----------------------------------------------------------------------------------------- |
-| 0           | The command completed, including a search that found nothing                              |
-| 1           | A request failed, a named posting could not be fetched, or the output could not be written |
-| 2           | An argument is wrong, a site refuses its value, or the `--output` path cannot be used     |
-| 130         | Ctrl-C ended the command                                                                  |
+| Exit status | When                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------- |
+| 0           | The command completed, including a search that found nothing                          |
+| 1           | A request failed, a response could not be read, or the output could not be written    |
+| 2           | An argument is wrong, a site refuses its value, or the `--output` path cannot be used |
+| 130         | Ctrl-C ended the command                                                              |
 
 When a `search` or `postings` command exits 1, it still writes whatever postings it collected and
 logs the failure to stderr. If it collected nothing, it writes nothing. An empty JSON array (`[]`)
