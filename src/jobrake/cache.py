@@ -95,6 +95,14 @@ def _one_thread_at_a_time[**P, R](
     return locked
 
 
+def _record(stored: str) -> JobDict | None:
+    """Return a stored record, or None if it no longer fits ``JobDict``."""
+    try:
+        return make_job(**json.loads(stored))
+    except TypeError:
+        return None
+
+
 class Cache:
     """
     Store whole ``JobDict`` records in one SQLite table, keyed by site and posting ID.
@@ -197,17 +205,12 @@ class Cache:
                 " WHERE site = ? AND id IN (SELECT value FROM json_each(?)) AND stored_at >= ?",
                 [site, json.dumps(ids), time.time() - self.ttl],
             ).fetchall()
-            found: dict[str, JobDict] = {}
-            rejected = 0
-            for posting_id, stored in rows:
-                try:
-                    found[posting_id] = make_job(**json.loads(stored))
-                except TypeError:
-                    rejected += 1
+            records = {posting_id: _record(stored) for posting_id, stored in rows}
         except (ValueError, sqlite3.Error) as error:
             self._fail(error)
             return {}
-        if rejected:
+        found = {posting_id: record for posting_id, record in records.items() if record}
+        if rejected := len(records) - len(found):
             rows = f"{rejected} {'row' if rejected == 1 else 'rows'}"
             logger.debug(
                 "cache: %s for %s did not fit JobDict and will be fetched again",
