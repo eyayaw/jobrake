@@ -2,6 +2,10 @@
 
 ## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.41.0...HEAD)
 
+### Added
+
+- `academictransfer`: `--function-type` filters by job type.
+
 ### Changed
 
 - When a site answers HTTP 429, jobrake now waits as long as the site asks, or 10 seconds if it does

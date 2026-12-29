@@ -149,6 +149,27 @@ def test_a_search_without_options_asks_for_every_vacancy():
     assert query["limit"] == ["50"]
 
 
+def test_filters_send_each_value_as_its_own_parameter():
+    fetcher = PagedFetcher([_answer(VU, count=2), _answer(UVA, count=2), EMPLOYERS_ANSWER])
+    asyncio.run(academictransfer.search(fetcher, function_type=["phd", " 22 ", "Postdoc"]))
+    queries = [parse_qs(urlsplit(url).query) for url in fetcher.requests[:2]]
+    # Both pages are filtered.
+    assert [query["offset"] for query in queries] == [["0"], ["1"]]
+    for query in queries:
+        assert query["function_types"] == ["9", "22", "6"]
+
+
+@pytest.mark.parametrize(
+    ("options", "match"),
+    [
+        ({"function_type": ["Dean"]}, "unknown AcademicTransfer function type 'Dean'"),
+    ],
+)
+def test_a_filter_value_the_api_would_match_to_nothing_is_refused(options, match):
+    with pytest.raises(ValueError, match=match):
+        academictransfer.search.check(**options)
+
+
 def test_a_vacancy_without_an_integer_id_is_skipped():
     malformed = [VU | {"external_id": value} for value in (True, None)]
     fetcher = PagedFetcher([_answer(*malformed, WUR, count=3), EMPLOYERS_ANSWER])
