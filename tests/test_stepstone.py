@@ -220,6 +220,27 @@ def test_postings_builds_a_whole_record_from_a_url_with_no_card() -> None:
     assert job["description"] == "Join us today"
 
 
+@pytest.mark.parametrize(
+    ("work_type", "expected"),
+    [
+        # The workType of postings 14660809, 14687027, 14754154, and 14690657 (2026-11-15), and of
+        # 14937242 (2026-12-29). The JSON-LD of all five says FULL_TIME.
+        ("Full Time", "full_time"),
+        ("Full Time, Home office possible", "full_time"),
+        ("Full Time, Home office possible, Part time", None),
+        ("", None),
+        ("Home office possible, Part time", "part_time"),
+    ],
+)
+def test_employment_type_is_the_one_working_time_the_page_lists(work_type, expected) -> None:
+    url = "https://www.stepstone.de/job/14754154"
+    page = POSTING.replace('"workType":"Full Time"', f'"workType":"{work_type}"')
+    job = asyncio.run(stepstone.postings(StubFetcher({"/job/14754154": ok(page)}), [url]))[url]
+
+    assert job is not None
+    assert job.get("employment_type") == expected
+
+
 def test_a_blank_employer_address_leaves_company_url_out() -> None:
     url = "https://www.stepstone.de/job/14569042"
     page = POSTING.replace("/cmp/en/TUEV-SUED-AG-54474/work.html", " ")

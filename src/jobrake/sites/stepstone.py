@@ -103,9 +103,10 @@ def _parse_card(listing: dict[str, Any]) -> JobDict:
 
 # JobAdContent, a JS literal elsewhere on the page, carries what the schema.org block omits: the
 # posting's own language, and in its first metaData object the location label of the posting's
-# search card (checked 2026-11-15).
+# search card and its working times (checked 2026-11-15).
 _OFFER_LANGUAGE = re.compile(r'"offerLanguage":"(\w+)"')
 _META_DATA = '"metaData":'
+_WORKING_TIMES = {"Full Time", "Part time"}
 
 
 def _meta_data(html: str) -> dict[str, Any]:
@@ -118,6 +119,19 @@ def _meta_data(html: str) -> dict[str, Any]:
     except ValueError:
         return {}
     return as_dict(meta)
+
+
+def _working_time(meta: dict[str, Any]) -> str | None:
+    """
+    Return the one working time ``workType`` lists, or None when it lists both or neither.
+
+    ``workType`` is a list such as "Full Time, Home office possible, Part time". The schema.org
+    block's ``employmentType`` is no substitute: it also says FULL_TIME when ``workType`` lists
+    both, neither, or "Home office possible, Part time".
+    """
+    labels = (as_str(meta.get("workType")) or "").split(", ")
+    times = [label for label in labels if label in _WORKING_TIMES]
+    return times[0] if len(times) == 1 else None
 
 
 def _block_place(posting: dict[str, Any], label: str | None) -> dict[str, Any]:
@@ -161,7 +175,7 @@ def _parse_posting(posting: dict[str, Any], html: str) -> dict[str, Any]:
         "company_logo": as_str(organization.get("logo")),
         "locations": [_block_place(posting, as_str(meta.get("location")))],
         "description": html_text(as_str(posting.get("description")) or ""),
-        "employment_type": employment_type(as_str(posting.get("employmentType"))),
+        "employment_type": employment_type(_working_time(meta)),
         "language": language[1] if language else None,
         "posted_at": as_str(posting.get("datePosted")),
         "expires_at": as_str(posting.get("validThrough")),
