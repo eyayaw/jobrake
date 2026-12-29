@@ -16,9 +16,9 @@ from jobrake.utils import (
     as_str,
     checked,
     cutoff,
-    finite,
     has_dot_segment,
     html_text,
+    parse_number,
     split_url,
 )
 
@@ -31,16 +31,6 @@ POSTING_URL = "https://jobs.smartrecruiters.com/{company}/{id}"
 # /BoschGroup/744000158197889-product-expert.
 _POSTING_PATH = re.compile(r"/([^/]+)/([0-9]+)(?:-[^/]*)?/?")
 PAGE_SIZE = 100  # the largest limit the API accepts
-
-
-def _coordinate(value: object) -> float | None:
-    """Return a coordinate SmartRecruiters sends as text, or None if it is not a finite number."""
-    if not isinstance(value, str):
-        return None
-    try:
-        return finite(float(value))
-    except ValueError:
-        return None
 
 
 def _parse_card(listing: dict[str, Any]) -> JobDict:
@@ -63,8 +53,8 @@ def _parse_card(listing: dict[str, Any]) -> JobDict:
         "city": location.get("city"),
         "region": location.get("region"),
         "country_code": location.get("country"),
-        "latitude": _coordinate(location.get("latitude")),
-        "longitude": _coordinate(location.get("longitude")),
+        "latitude": parse_number(location.get("latitude")),
+        "longitude": parse_number(location.get("longitude")),
     }
     return make_job(
         site="smartrecruiters",

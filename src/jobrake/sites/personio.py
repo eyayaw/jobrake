@@ -10,7 +10,7 @@ from typing import Annotated, Any
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job
 from jobrake.sites.responses import parse_postings, read_xml
-from jobrake.utils import HOST_LABEL, checked, finite, html_text
+from jobrake.utils import HOST_LABEL, checked, html_text, parse_number
 
 logger = logging.getLogger(__name__)
 
@@ -46,19 +46,12 @@ def _positions(root: ET.Element) -> list[ET.Element]:
     return root.findall("position")
 
 
-def _amount(text: str | None) -> float | None:
-    try:
-        return finite(float(text or ""))
-    except ValueError:
-        return None
-
-
 def _salary(position: ET.Element) -> dict[str, Any]:
     if (salary := position.find("salaryInformation")) is None:
         return {}
     return {
-        "salary_min": _amount(salary.findtext("min")),
-        "salary_max": _amount(salary.findtext("max")),
+        "salary_min": parse_number(salary.findtext("min")),
+        "salary_max": parse_number(salary.findtext("max")),
         "salary_currency": salary.findtext("currencyCode"),
         "salary_period": _PERIODS.get(salary.findtext("type") or ""),
     }

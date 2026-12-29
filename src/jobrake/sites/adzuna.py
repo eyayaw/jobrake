@@ -30,8 +30,8 @@ from jobrake.utils import (
     as_list,
     as_str,
     checked,
-    finite,
     html_text,
+    parse_number,
     split_url,
     unrake,
 )
@@ -193,18 +193,6 @@ class _Session:
         return await fetcher.fetch(url, headers=headers)
 
 
-def _number(value: object) -> float | None:
-    """Parse a JSON number or numeric string into a finite float, or return None."""
-    if (number := finite(value)) is not None:
-        return number
-    if isinstance(value, str):
-        try:
-            return finite(float(value.strip()))
-        except ValueError:
-            return None
-    return None
-
-
 def _ad_salary(ad: dict[str, Any], edition: _Edition) -> dict[str, Any]:
     """Read the advertised salary of a ``get_ad`` posting, leaving Adzuna's estimate out."""
     if ad.get("salary_is_predicted"):
@@ -213,7 +201,7 @@ def _ad_salary(ad: dict[str, Any], edition: _Edition) -> dict[str, Any]:
     # (measured 2026-11-24). A search card carries only the employer's text, salary_raw, which
     # mixes periods, units, and other numbers too freely to parse.
     low, high = (
-        value if (value := _number(ad.get(key))) is not None and value > 0 else None
+        value if (value := parse_number(ad.get(key))) is not None and value > 0 else None
         for key in ("salary_min", "salary_max")
     )
     if low is None and high is None:
@@ -310,7 +298,7 @@ def _ad_place(ad: dict[str, Any], edition: _Edition) -> list[dict[str, Any]]:
     names = (ad.get("location_raw"), *(entry.get("name") for entry in entries))
     if not (name := next(filter(None, map(_text, names)), None)):
         return []
-    points = ((_number(entry.get("lat")), _number(entry.get("lng"))) for entry in entries)
+    points = ((parse_number(entry.get("lat")), parse_number(entry.get("lng"))) for entry in entries)
     lat, lng = next((point for point in points if None not in point), (None, None))
     return [{"name": name, "country_code": edition.country, "latitude": lat, "longitude": lng}]
 
@@ -361,8 +349,8 @@ def _direct_place(posting: dict[str, Any], edition: _Edition) -> list[dict[str, 
             "city": city,
             "region": region,
             "country_code": country or edition.country,
-            "latitude": _number(geo.get("latitude")),
-            "longitude": _number(geo.get("longitude")),
+            "latitude": parse_number(geo.get("latitude")),
+            "longitude": parse_number(geo.get("longitude")),
         }
     ]
 

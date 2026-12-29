@@ -377,6 +377,16 @@ def finite(value: object) -> float | None:
     return as_int(value)
 
 
+def parse_number(value: object) -> float | None:
+    """Return a finite number that a site sends as a JSON number or as text, or None."""
+    if isinstance(value, str):
+        try:
+            value = float(value)
+        except ValueError:
+            return None
+    return finite(value)
+
+
 def split_url(text: str) -> SplitResult:
     """
     Split stripped text as ``urlsplit`` does, or return an empty split for text it refuses.
