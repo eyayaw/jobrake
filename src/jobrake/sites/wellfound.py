@@ -16,6 +16,7 @@ from jobrake.sites.responses import (
     json_ld,
     json_list,
     json_page,
+    nothing_read,
     parse_postings,
     read_html,
 )
@@ -147,6 +148,8 @@ async def _pages(fetcher: Fetcher, path: str) -> AsyncGenerator[tuple[list[JobDi
         if number >= pages:
             break
         number += 1
+    if total and not shown:
+        raise nothing_read("Wellfound", f"{total} postings")
     if shown < total:
         logger.warning(
             "Wellfound highlights only some postings per employer. Its search pages showed "
