@@ -13,6 +13,7 @@ from jobrake.sites.responses import collect, json_ld, parse_postings, read_html
 from jobrake.utils import (
     HOST_LABEL,
     as_dict,
+    as_list,
     as_str,
     bare_host,
     checked,
@@ -171,12 +172,9 @@ def _parse_posting(posting: dict[str, Any]) -> dict[str, Any]:
     and one of its business units on others.
     """
     organization = as_dict(posting.get("hiringOrganization"))
-    # One address per place, in the order of the search card's places. A JSON-LD property with
-    # one value may hold it without a list.
-    places = posting.get("jobLocation")
+    # One address per place, in the order of the search card's places.
     addresses = [
-        as_dict(as_dict(place).get("address"))
-        for place in (places if isinstance(places, list) else [places])
+        as_dict(as_dict(place).get("address")) for place in as_list(posting.get("jobLocation"))
     ]
     return {
         "title": _given(posting.get("title")),

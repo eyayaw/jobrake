@@ -135,8 +135,7 @@ def _working_time(meta: dict[str, Any]) -> str | None:
 
 def _block_place(posting: dict[str, Any], label: str | None) -> dict[str, Any]:
     """Read the schema.org ``jobLocation`` as a place named by the card's ``label``."""
-    location = posting.get("jobLocation")
-    location = as_dict(location[0] if isinstance(location, list) and location else location)
+    location = as_dict(posting.get("jobLocation"))
     address, geo = as_dict(location.get("address")), as_dict(location.get("geo"))
     city = as_str(address.get("addressLocality"))
     name = label or city

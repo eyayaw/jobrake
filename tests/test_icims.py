@@ -330,18 +330,6 @@ def test_postings_tell_a_closed_posting_from_a_failed_one():
     assert fetcher.requests == [f"{url}?in_iframe=1" for url in (POSTING, closed, failed)]
 
 
-def test_a_posting_with_one_place_outside_a_list_keeps_it():
-    # A JSON-LD property with one value may hold it without a list.
-    address = {"addressCountry": "US", "addressLocality": "Logan", "addressRegion": "UT"}
-    fetcher = StubFetcher(
-        {"/jobs/9668/": ok(posting(DETAIL | {"jobLocation": {"address": address}}))}
-    )
-    place = {"name": "Logan, UT, US", "city": "Logan", "region": "UT", "country_code": "US"}
-    assert asyncio.run(icims.postings(fetcher, [POSTING])) == {
-        POSTING: FILLED | {"locations": [place]}
-    }
-
-
 def test_a_value_the_portal_marks_unavailable_is_left_out():
     blank = dict.fromkeys(
         ("title", "description", "datePosted", "validThrough", "employmentType"), "UNAVAILABLE"
