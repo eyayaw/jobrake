@@ -48,6 +48,9 @@ description, `employment_type`, and `company_url`. Every supported key is listed
 - `locations` contains a single entry with StepStone's location text as its `name`. `--details` adds
   `city` and `region`. For a posting in several cities, `name` lists them all and `city` is usually
   the first.
+- `employment_type` is the working time, `full_time` or `part_time`. It is omitted when StepStone
+  lists both or neither, and it doesn't tell you the kind of contract: a full-time apprenticeship is
+  `full_time`.
 - `site_data.labels` keeps StepStone's badges (`REMOTE`, `EASY_APPLY`, `NO_COVER_LETTER`, etc.).
   `REMOTE` indicates home-office eligibility, though not every eligible role includes the badge.
 - Salary fields are omitted because StepStone's API only returns its own salary estimates.

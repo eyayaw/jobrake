@@ -44,6 +44,9 @@
 - `academictransfer`: searches work again after AcademicTransfer replaced its API
   ([#50](https://github.com/eyayaw/jobrake/issues/50)).
 - `stepstone`: titles could show `&amp;` instead of `&`.
+- `stepstone`: `employment_type` is the working time shown on the posting page, and is left out when
+  the page lists both full-time and part-time or neither. It used to say `full_time` for those
+  postings and for some part-time ones.
 - Descriptions could show codes such as `&amp;` or `&#xa;` instead of `&` or a line break.
 - The cache works when a program runs searches in more than one thread. A second thread used to turn
   it off for the whole process.
