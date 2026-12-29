@@ -188,16 +188,10 @@ def _visible_fields(posting: dict[str, Any]) -> dict[str, Any]:
         "workplace_type": _workplace(posting.get("remoteOptions")),
         # XING's app shows advertised salaries as yearly gross amounts (Android app strings
         # JOBS_SEARCH_AI_EARN_MORE_DIALOG_SALARY_RANGE / JOB_PREFERENCES_*, checked 2026-11-24).
-        **(
-            {
-                "salary_min": low,
-                "salary_max": high,
-                "salary_currency": as_str(salary.get("currency")),
-                "salary_period": "YEAR",
-            }
-            if low is not None or high is not None
-            else {}
-        ),
+        "salary_min": low,
+        "salary_max": high,
+        "salary_currency": as_str(salary.get("currency")),
+        "salary_period": None if low is None and high is None else "YEAR",
         "posted_at": as_str(posting.get("refreshedAt")),
         "expires_at": as_str(posting.get("activeUntil")),
         "apply_url": as_str(as_dict(posting.get("application")).get("url")),
@@ -253,10 +247,10 @@ def _unpack_posting(payload: Json, url: str) -> dict[str, Any] | None:
         raise Stopped(f"XING refused {url} ({reason})")
     if kind != "VisibleJob":
         raise TypeError(f"job is a {kind!r}, not a VisibleJob")
-    fields = _visible_fields(posting) | {"description": _description(posting.get("description"))}
-    if canonical := as_str(posting.get("url")):
-        fields["url"] = canonical
-    return fields
+    return _visible_fields(posting) | {
+        "url": as_str(posting.get("url")),
+        "description": _description(posting.get("description")),
+    }
 
 
 async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:

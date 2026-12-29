@@ -134,7 +134,6 @@ def _parse_card(card: "Tag") -> JobDict:
     badge = card.select_one("span.type-badge")
     # A hybrid or remote posting's card says "(Hybrid)" or "(Remote)" there.
     attendance = card.select_one("li.attendance")
-    mode = attendance.get_text(strip=True).strip("()") if attendance else None
     return make_job(
         site="inomics",
         id=match[1],
@@ -144,7 +143,7 @@ def _parse_card(card: "Tag") -> JobDict:
         locations=[{"name": ", ".join(parts), "city": parts[0] if len(parts) > 1 else None}],
         # 16-11-2026 becomes 2026-11-16.
         posted_at="-".join(reversed(str(posted["content"]).split("-"))) if posted else None,
-        workplace_type=workplace_type(mode),
+        workplace_type=workplace_type(attendance.get_text() if attendance else None),
         site_data={"types": badge.get_text(strip=True).split(", ") if badge else None},
     )
 

@@ -96,10 +96,10 @@ def _build_query(
     max_age_hours: int | None,
     cursor: str | None,
     *,
-    company_ids: list[str] | None = None,
-    remote: bool = False,
-    language: str | None = None,
-    attributes: list[str] | None = None,
+    company_ids: list[str] | None,
+    remote: bool,
+    language: str | None,
+    attributes: list[str] | None,
 ) -> str:
     """Build an Indeed query with a cursor-bound page size of 100."""
     filters = []

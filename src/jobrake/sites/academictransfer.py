@@ -9,7 +9,7 @@ from typing import Annotated, Any, NamedTuple
 from urllib.parse import urlencode
 
 from jobrake.fetchkit import Fetcher
-from jobrake.models import JobDict, Stopped, employment_type, make_job
+from jobrake.models import JobDict, Stopped, make_job
 from jobrake.sites.postings import Reader, fill_details
 from jobrake.sites.responses import (
     Json,
@@ -31,7 +31,7 @@ EMPLOYERS_URL = "https://api.academictransfer.com/api/v1/organisations/"
 PAGE_SIZE = 50
 # The jobs page's tabs: academic, non-academic, and all vacancies.
 VACANCY_TYPES = ("scientific", "non_scientific", "all")
-# The labels the site's script gives the API's codes (2026-11-17).
+# The labels the site's script gives the API's codes (2026-11-17), contract types as slugs.
 FUNCTION_TYPES = {
     "9": "PhD",
     "22": "PhD scholarship",
@@ -56,7 +56,7 @@ FUNCTION_TYPES = {
     "13": "Paramedical care",
     "5": "Patient care: other",
 }
-_CONTRACT_TYPES = {1: "Permanent", 2: "Temporary"}
+_CONTRACT_TYPES = {1: "permanent", 2: "temporary"}
 _EDUCATION_LEVELS = {
     1: "Doctorate",
     2: "University graduate",
@@ -139,9 +139,7 @@ def _parse_details(vacancy: dict[str, Any]) -> dict[str, Any]:
         "company": vacancy.get("organisation_name"),
         "department": as_str(vacancy.get("department_name")),
         "description": "\n\n".join(filter(None, (html_text(text) for text in sections if text))),
-        "employment_type": employment_type(
-            _CONTRACT_TYPES.get(as_int(vacancy.get("contract_type")))
-        ),
+        "employment_type": _CONTRACT_TYPES.get(as_int(vacancy.get("contract_type"))),
         "education": _EDUCATION_LEVELS.get(as_int(vacancy.get("education_level"))),
         "salary_min": _given(vacancy.get("min_salary")),
         "salary_max": _given(vacancy.get("max_salary")),

@@ -109,9 +109,7 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     that belongs to another board.
     """
     company, posting_id = urlsplit(url).path.strip("/").split("/")
-    result = await fetcher.fetch(
-        f"{API_URL}/{quote(company, safe='')}/postings/{quote(posting_id, safe='')}"
-    )
+    result = await fetcher.fetch(f"{API_URL}/{quote(company, safe='')}/postings/{posting_id}")
     if result.status == 404:
         return None
     return read_json(result, _parse_posting, site="smartrecruiters")
