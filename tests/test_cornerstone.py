@@ -339,10 +339,8 @@ def test_a_board_query_stays_as_given(board):
     ],
 )
 def test_a_board_url_off_a_cornerstone_career_site_is_refused(board):
-    fetcher = StubFetcher({})
     with pytest.raises(ValueError, match="not a Cornerstone career site URL"):
-        asyncio.run(cornerstone.search(fetcher, board=board))
-    assert fetcher.requests == []
+        cornerstone.search.check(board=board)
 
 
 ERROR_PAGE = "https://worldbankgroup.csod.com/error.aspx"

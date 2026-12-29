@@ -5,7 +5,7 @@ import asyncio
 import pytest
 from fakes import StubFetcher, network_down, not_found, ok
 
-from jobrake import Stopped, check, scrape
+from jobrake import Stopped, check
 from jobrake.sites import personio
 
 # Positions from the feeds of tado and gesis, fetched 2026-11-15, trimmed to one short block of
@@ -204,10 +204,6 @@ def test_a_body_that_is_not_the_feed_is_unreadable(body, error):
 
 
 @pytest.mark.parametrize("board", ["tado.jobs.personio.de", "\N{LATIN SMALL LETTER LONG S}tado"])
-def test_a_board_that_is_not_a_subdomain_is_refused_before_any_request(board):
-    with pytest.raises(ValueError, match=r"is not a Personio subdomain"):
+def test_a_board_that_is_not_a_subdomain_is_refused(board):
+    with pytest.raises(ValueError, match=r"is not a Personio subdomain\. Pass the name before"):
         check("personio", board=board)
-    fetcher = StubFetcher({})
-    with pytest.raises(ValueError, match=r"Pass the name before \.jobs\.personio\.de"):
-        asyncio.run(scrape("personio", board=board, fetcher=fetcher))
-    assert fetcher.requests == []

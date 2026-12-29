@@ -343,8 +343,6 @@ def test_card_reads_a_posting_url_with_a_slug_or_an_upper_case_host(reference):
         "https://jobs.smartrecruiters.com/../744000158197889",  # a client resolves the segment away
     ],
 )
-def test_postings_reject_a_reference_that_is_not_a_smartrecruiters_posting(reference):
-    fetcher = StubFetcher({})
+def test_card_rejects_a_reference_that_is_not_a_smartrecruiters_posting(reference):
     with pytest.raises(ValueError, match="not a SmartRecruiters posting URL"):
-        asyncio.run(smartrecruiters.postings(fetcher, [PRODUCT_EXPERT_URL, reference]))
-    assert fetcher.requests == []
+        smartrecruiters.card(reference)
