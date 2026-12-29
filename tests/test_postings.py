@@ -64,13 +64,6 @@ class Reader:
         return page
 
 
-def test_a_filled_card_keeps_its_own_url():
-    # A posting can name another address for itself, such as its page under a new title slug.
-    read = Reader({URL: {"url": RENAMED, "description": "Text"}})
-    [job] = asyncio.run(fill_details(FETCHER, [listed()], read))
-    assert (job["url"], job["description"]) == (URL, "Text")
-
-
 TEXT = {"description": "Text"}
 
 
@@ -151,8 +144,9 @@ def test_the_cached_posting_excludes_card_fields(isolated_cache):
     assert isolated_cache.get("acme", ["1"]) == {"1": record(url=RENAMED, description="Text")}
 
 
-def test_a_cached_posting_fills_a_card_as_a_fresh_read_does(clear_cache):
+def test_a_cached_posting_fills_a_card_as_a_fresh_read_does(isolated_cache):
     found = listed(title="Economist", locations=[DELFT], site_data={"team": "Risk"})
+    # A posting can name another address for itself, such as its page under a new title slug.
     fields = {"url": RENAMED, "description": "Text", "locations": [], "site_data": {"level": 3}}
     read = Reader({URL: fields})
     # postings reads the posting first, so the search card is filled from the cache.
@@ -160,7 +154,8 @@ def test_a_cached_posting_fills_a_card_as_a_fresh_read_does(clear_cache):
     cached = asyncio.run(fill_details(FETCHER, [found], read))
     assert read.urls == [URL]
     assert cached == [{**found, "description": "Text", "site_data": {"team": "Risk", "level": 3}}]
-    clear_cache()
+    isolated_cache.close()
+    isolated_cache.path.unlink()
     assert asyncio.run(fill_details(FETCHER, [found], read)) == cached
     assert read.urls == [URL, URL]
 
