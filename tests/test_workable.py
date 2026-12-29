@@ -113,6 +113,9 @@ def test_a_board_parses_into_records():
     assert fetcher.requests == [
         "https://apply.workable.com/api/v1/widget/accounts/huggingface?details=true"
     ]
+
+
+def test_a_posting_repeated_per_place_comes_back_once_with_each_place():
     # Workable repeats a posting open in several places once per place, under one shortcode.
     place = {
         "country": "United Kingdom",
