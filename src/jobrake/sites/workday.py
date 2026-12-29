@@ -35,7 +35,7 @@ EXAMPLE_BOARD = "https://zillow.wd5.myworkdayjobs.com/Zillow_Group_External"
 # Both serve the API at /wday/cxs/<tenant>/<site> on the same host, and a posting's path below the
 # site is the same on both. The shared host of a data center also serves the API of a site with a
 # host of its own, and names its postings by the same addresses. Every request goes there, because
-# Cloudflare often challenges requests to a site's own host, some on the first request (measured
+# Cloudflare often challenges requests to a site's own host, sometimes from the first one (measured
 # 2026-12-07).
 _OWN_HOST = re.compile(r"([a-z0-9-]+)\.(wd[0-9]+)\.myworkdayjobs\.com")
 _SHARED_HOST = re.compile(r"wd[0-9]+\.myworkdaysite\.com")

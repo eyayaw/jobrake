@@ -186,7 +186,7 @@ def _parse_posting(page: "BeautifulSoup") -> dict[str, Any] | None:
     shell = page.select_one(".jobDisplayShell")
     if shell is None:
         raise TypeError("the page is not a SuccessFactors posting page")
-    # A posting that has left EY's sitemap still answers 200 this way (measured 2026-12-03).
+    # A closed posting can still answer 200, with this page (measured 2026-12-03).
     if not shell.has_attr("itemtype"):
         return None
 

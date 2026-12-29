@@ -199,8 +199,8 @@ def _parse_posting(soup: "BeautifulSoup") -> dict[str, Any]:
             _obj(posting.get("educationRequirements")).get("credentialCategory")
         ),
     }
-    # Only markup supplies apply_type and site_data, or any field when the page lacks
-    # schema.org data.
+    # Only the markup has apply_type and the closed mark. It also fills any field the schema.org
+    # block lacks.
     from_markup = {
         "title": _tag_text(soup, ".topcard__title"),
         "company": _tag_text(soup, "a.topcard__org-name-link"),

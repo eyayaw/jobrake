@@ -517,7 +517,7 @@ async def search(
     shared: dict[str, Any] = {
         key: text for key, text in (("q", query.strip()), ("w", place)) if text
     }
-    # Adzuna treats a place without d as d=0 (measured 2026-11-25).
+    # Without d, Adzuna searches the place itself, as with d=0 (measured 2026-11-25).
     if radius is not None:
         shared["d"] = round(radius / 1.609344) if edition.miles else radius
     if max_age_hours is not None:
