@@ -124,7 +124,7 @@ FILLED = {
     "title": "Networking Architect",
     "company": None,
     "locations": [{"name": "US, CA, Santa Clara", "country_code": "US"}],
-    "date": "2026-10-27",  # the start date, a day before the card's "Posted Today"
+    "date": "2026-10-27",
     "description": "NVIDIA Networking leads.\nWhat you will do:",
     "employment_type": "full_time",
     "posted_at": "2026-10-27",

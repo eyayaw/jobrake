@@ -220,7 +220,8 @@ def test_a_first_page_that_is_not_a_search_page_stops_the_search(first, match):
 
 
 # A posting page's JSON-LD as USU's portal sent it on 2026-11-23, trimmed to the fields jobrake
-# reads. The description is cut short, and two more places follow in the card's order. USU's portal leaves the organization's name empty.
+# reads. The description is cut short, and two more places follow in the card's order. USU's portal
+# leaves the organization's name empty.
 DETAIL = {
     "@type": "JobPosting",
     "title": "Energy Engineering Professor",
