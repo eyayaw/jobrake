@@ -148,6 +148,13 @@ def test_a_search_sent_fewer_postings_than_counted_returns_them_with_a_warning(c
     assert "reported 40 postings but sent 2" in caplog.text
 
 
+@pytest.mark.parametrize("cards", ["", _card("/unknown/1", "Postdoc Job", "")])
+def test_a_count_without_a_readable_card_stops_the_search(cards):
+    fetcher = StubFetcher({"ajax/filter": ok(_answer(cards, total=40))})
+    with pytest.raises(Stopped, match="reported 40 postings but sent none"):
+        asyncio.run(inomics.search(fetcher))
+
+
 def test_an_answer_without_its_count_stops_the_search():
     answer = [{"command": "insert", "selector": "#block-venice-content", "data": ""}]
     fetcher = StubFetcher({"ajax/filter": ok(json.dumps(answer))})

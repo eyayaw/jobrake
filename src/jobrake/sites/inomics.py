@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, make_job, workplace_type
 from jobrake.sites.postings import fill_details, postings_of
-from jobrake.sites.responses import json_ld, parse_postings, read_html, read_json
+from jobrake.sites.responses import json_ld, nothing_read, parse_postings, read_html, read_json
 from jobrake.utils import as_dict, as_str, checked, html_text, menu_codes, parse_html, split_url
 
 if TYPE_CHECKING:
@@ -270,6 +270,8 @@ async def search(
     result = await fetcher.fetch(f"{SEARCH_URL}?{urlencode(params)}", headers=API_HEADERS)
     cards, total = read_json(result, _cards, site="inomics")
     jobs = parse_postings(cards, _parse_card, site="inomics")[:results]
+    if total and not jobs:
+        raise nothing_read("INOMICS", f"{total} postings")
     if len(cards) < min(results, total):
         logger.warning("INOMICS reported %d postings but sent %d", total, len(cards))
     return await fill_details(fetcher, jobs, _posting_fields) if details else jobs
