@@ -179,6 +179,12 @@ def _posting(page: "BeautifulSoup") -> dict[str, Any]:
     pay = as_dict(posting.get("baseSalary"))
     amount = as_dict(pay.get("value"))
     experience = as_dict(posting.get("experienceRequirements"))
+    # TELECOMMUTE also marks postings that let you choose the office. The policy shown on the page
+    # tells them apart, and is missing where the search result has no remoteConfig either.
+    policy = page.select_one('span:-soup-contains-own("Remote Work Policy") + p')
+    remote = posting.get("jobLocationType") == "TELECOMMUTE" and (
+        policy is None or policy.get_text().startswith("Remote only")
+    )
     return {
         "title": posting["title"],
         "company": employer["name"],
@@ -188,7 +194,7 @@ def _posting(page: "BeautifulSoup") -> dict[str, Any]:
         "posted_at": as_str(posting.get("datePosted")),
         "description": html_text(posting["description"]),
         "employment_type": employment_type(as_str(posting.get("employmentType"))),
-        "workplace_type": "remote" if posting.get("jobLocationType") == "TELECOMMUTE" else None,
+        "workplace_type": "remote" if remote else None,
         "experience_months": as_int(experience.get("monthsOfExperience")),
         "salary_min": finite(amount.get("minValue")),
         "salary_max": finite(amount.get("maxValue")),
