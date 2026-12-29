@@ -98,18 +98,23 @@ def test_html_text_drops_invisible_characters_and_keeps_joiners(character):
     assert html_text(character.join(text)) == text
 
 
-def test_epoch_ms_to_iso_drops_with_a_warning_what_cannot_be_milliseconds(caplog):
+def test_epoch_ms_to_iso_reads_milliseconds_and_keeps_none(caplog):
     assert epoch_ms_to_iso(1717200000000, name="posted_at", url=URL) == "2024-06-01T00:00:00+00:00"
     assert epoch_ms_to_iso(None, name="posted_at", url=URL) is None
     assert caplog.text == ""
-    for value, message in (
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
         ("not a timestamp", "is not epoch milliseconds"),
         (1717200000, "resolves before 2000, so it looks like epoch seconds"),  # 1970-01-20
         (1e18, "is not epoch milliseconds"),  # past what datetime can represent
-    ):
-        caplog.clear()
-        assert epoch_ms_to_iso(value, name="posted_at", url=URL) is None
-        assert f"posted_at {value!r} of {URL} {message}" in caplog.text
+    ],
+)
+def test_epoch_ms_to_iso_drops_with_a_warning_what_cannot_be_milliseconds(value, message, caplog):
+    assert epoch_ms_to_iso(value, name="posted_at", url=URL) is None
+    assert f"posted_at {value!r} of {URL} {message}" in caplog.text
 
 
 @pytest.mark.parametrize(

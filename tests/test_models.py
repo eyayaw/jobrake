@@ -44,7 +44,7 @@ def test_workplace_type_reads_the_sites_labels_and_nothing_else():
     assert "workplace_type" not in make_job(site="x", id="1", url="u", workplace_type="anywhere")
 
 
-def test_site_data_keeps_the_fields_with_a_value_and_rejects_another_shape():
+def test_site_data_keeps_the_fields_with_a_value():
     fields = {
         "team": "Data",
         "levels": [],
@@ -57,13 +57,9 @@ def test_site_data_keeps_the_fields_with_a_value_and_rejects_another_shape():
         "open": False,
     }
     assert "site_data" not in make_job(site="x", id="1", url="u", site_data={"team": None})
-    # A cache row of another shape must fail here, so the cache reads it as a miss.
-    for malformed in (["Data"], {1: "Data"}):
-        with pytest.raises(TypeError):
-            make_job(site="x", id="1", url="u", site_data=malformed)
 
 
-def test_keywords_drop_blank_entries_and_reject_another_shape():
+def test_keywords_drop_blank_entries():
     # Personio employers type "finance ,mittelstand", and a trailing comma leaves an empty entry.
     keywords = ["finance ", "mittelstand", ""]
     assert make_job(site="x", id="1", url="u", keywords=keywords)["keywords"] == [
@@ -71,9 +67,6 @@ def test_keywords_drop_blank_entries_and_reject_another_shape():
         "mittelstand",
     ]
     assert "keywords" not in make_job(site="x", id="1", url="u", keywords=[" "])
-    for malformed in ("finance,mittelstand", [1]):
-        with pytest.raises(TypeError):
-            make_job(site="x", id="1", url="u", keywords=malformed)
 
 
 def test_job_dict_keeps_summary_keys_and_omits_unavailable_detail():
@@ -133,27 +126,38 @@ def test_a_timestamp_that_is_not_iso_8601_is_left_out_with_a_warning(caplog):
     assert "expires_at 'next spring' of u is not" in caplog.text
 
 
-def test_make_job_rejects_a_record_outside_job_dict():
-    # A cached row from an older field set must fail here rather than reach callers.
-    with pytest.raises(TypeError, match="headcount"):
-        make_job(site="linkedin", id="1", url="u", headcount=4)
-    for identity in ({"id": "1"}, {"id": 1, "url": "u"}, {"id": " ", "url": "u"}):
-        with pytest.raises(TypeError, match="must be a nonblank string"):
-            make_job(site="linkedin", **identity)
-    # So must a row whose detail has another type, which a parser would have left out.
-    for name, value in [
-        ("experience_months", "36"),
-        ("experience_months", True),
-        ("experience_months", 1.5),
-        ("workplace_type", ["remote"]),
-        ("salary_min", math.nan),
-        ("salary_max", "100000"),
-        ("department", ["Data"]),
-        ("description", 5),
-    ]:
-        with pytest.raises(TypeError, match=f"job field {name} must be"):
-            make_job(site="linkedin", id="1", url="u", **{name: value})
-    assert make_job(site="linkedin", id="1", url="u", salary_min=50000)["salary_min"] == 50000
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"headcount": 4}, "headcount"),
+        ({"url": None}, "must be a nonblank string"),
+        ({"id": 1}, "must be a nonblank string"),
+        ({"id": " "}, "must be a nonblank string"),
+        ({"experience_months": "36"}, "job field experience_months must be"),
+        ({"experience_months": True}, "job field experience_months must be"),
+        ({"experience_months": 1.5}, "job field experience_months must be"),
+        ({"workplace_type": ["remote"]}, "job field workplace_type must be"),
+        ({"salary_min": math.nan}, "job field salary_min must be"),
+        ({"salary_max": "100000"}, "job field salary_max must be"),
+        ({"department": ["Data"]}, "job field department must be"),
+        ({"description": 5}, "job field description must be"),
+        ({"site_data": ["Data"]}, "job field site_data must be"),
+        ({"site_data": {1: "Data"}}, "job field site_data must be"),
+        ({"keywords": "finance,mittelstand"}, "job field keywords must be"),
+        ({"keywords": [1]}, "job field keywords must be"),
+        ({"locations": "Berlin"}, "job field locations must be"),
+        ({"locations": ["Berlin"]}, "a place must be a dict"),
+        ({"locations": [{"name": "Berlin", "zip": "10115"}]}, "not a place field: zip"),
+    ],
+)
+def test_make_job_rejects_a_record_outside_job_dict(fields, message):
+    # A cached row of another shape must fail here, so the cache reads it as a miss.
+    with pytest.raises(TypeError, match=message):
+        make_job(**{"site": "x", "id": "1", "url": "u"} | fields)
+
+
+def test_a_whole_number_salary_is_kept():
+    assert make_job(site="x", id="1", url="u", salary_min=50000)["salary_min"] == 50000
 
 
 def test_stopped_keeps_its_partial_across_processes():
@@ -163,7 +167,7 @@ def test_stopped_keeps_its_partial_across_processes():
     assert (str(stop), stop.partial) == ("HTTP 429", [job])
 
 
-def test_a_place_keeps_what_the_site_gives_and_a_malformed_one_is_rejected():
+def test_a_place_keeps_what_the_site_gives():
     locations = [
         {"city": " Berlin ", "country_code": "de", "latitude": 52.5},
         {"name": "Berlin, DE", "city": "Berlin", "country_code": "DE", "latitude": 52.5},  # again
@@ -194,7 +198,3 @@ def test_a_place_keeps_what_the_site_gives_and_a_malformed_one_is_rejected():
     ]
     # A cache row passes through make_job again, so a record must read back as it was written.
     assert make_job(**job) == job
-    # A cache row of another shape must fail here, so the cache reads it as a miss.
-    for malformed in ("Berlin", ["Berlin"], [{"name": "Berlin", "zip": "10115"}]):
-        with pytest.raises(TypeError):
-            make_job(site="x", id="1", url="u", locations=malformed)
