@@ -6,7 +6,7 @@ import re
 from collections.abc import AsyncGenerator
 from html import unescape
 from typing import TYPE_CHECKING, Annotated, Any, NamedTuple
-from urllib.parse import parse_qs, quote, urljoin
+from urllib.parse import parse_qs, quote
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job
@@ -93,7 +93,7 @@ def _parse_card(found: tuple["Tag", str], origin: str) -> JobDict:
     link = item.select_one("h3 a[href]")
     if link is None:
         raise TypeError("the card has no posting link")
-    href = split_url(urljoin(served, str(link["href"])))
+    href = split_url(str(link["href"]))
     if href.hostname != split_url(served).hostname:
         raise ValueError(f"the card links to {href.hostname}, not to its portal")
     place = item.select_one(".list-item-location")

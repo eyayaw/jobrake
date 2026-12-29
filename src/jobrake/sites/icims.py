@@ -1,11 +1,10 @@
 """An employer's iCIMS career portal."""
 
-import functools
 import logging
 import re
 from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING, Annotated, Any
-from urllib.parse import urlencode, urljoin
+from urllib.parse import urlencode
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job
@@ -79,9 +78,9 @@ def _card_places(item: "Tag") -> list[dict[str, str]]:
     return []
 
 
-def _parse_card(item: "Tag", origin: str) -> JobDict:
+def _parse_card(item: "Tag") -> JobDict:
     """
-    Build a record from one ``li.iCIMS_JobCardItem`` of a search page on the portal at ``origin``.
+    Build a record from one ``li.iCIMS_JobCardItem`` of a search page.
 
     Raises:
         TypeError: The card has no link.
@@ -92,7 +91,7 @@ def _parse_card(item: "Tag", origin: str) -> JobDict:
         raise TypeError("the card has no posting link")
     title = link.select_one("h3")
     fields = {"title": tag_text(title) if title else None, "locations": _card_places(item)}
-    return make_job(**card(urljoin(origin, str(link["href"]))) | fields)
+    return make_job(**card(str(link["href"])) | fields)
 
 
 def _parse_page(page: "BeautifulSoup") -> tuple[list["Tag"], int, int]:
@@ -132,7 +131,6 @@ async def _pages(
     """
     _, origin, _ = _portal(board)
     params = {"ss": 1, **_IN_IFRAME} | ({"searchKeyword": query} if query else {})
-    parse = functools.partial(_parse_card, origin=origin)
     read, size, pages, sent = 0, 0, 0, 0
     while True:
         # The pager's own links drop the keyword, but a URL with both pages a keyword search
@@ -154,7 +152,7 @@ async def _pages(
             return
         read, pages, size, sent = number, count, size or len(cards), sent + len(cards)
         last = read >= pages
-        yield parse_postings(cards, parse, site="icims"), sent if last else pages * size
+        yield parse_postings(cards, _parse_card, site="icims"), sent if last else pages * size
         if last:
             return
 

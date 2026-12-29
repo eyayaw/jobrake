@@ -145,13 +145,6 @@ def test_a_card_reads_its_places_only_under_the_job_location_label(label, locati
     assert asyncio.run(icims.search(fetcher, board=BOARD)) == [CARD | {"locations": locations}]
 
 
-def test_a_card_link_relative_to_the_portal_names_its_posting():
-    relative = numbered(1)[0].replace(BOARD, "")
-    fetcher = StubFetcher({"/jobs/search": ok(listing([relative]))})
-    (job,) = asyncio.run(icims.search(fetcher, board=BOARD))
-    assert (job["id"], job["url"]) == ("careers-usu:0", f"{BOARD}/jobs/0/engineer/job")
-
-
 def test_a_card_without_a_posting_link_is_skipped():
     unlinked = '<li class="iCIMS_JobCardItem"><h3>Engineer</h3></li>'
     elsewhere = numbered(1)[0].replace("/job?", "/apply?")
