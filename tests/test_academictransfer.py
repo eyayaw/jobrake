@@ -98,6 +98,25 @@ EMPLOYERS_ANSWER = json.dumps(
         ],
     }
 )
+# Two of the employers a lookup of "leiden university" found on 2026-12-29, trimmed the same way.
+LEIDEN = [
+    {
+        "id": 359,
+        "name": "LEI",
+        "translations": [
+            {"language_code": "en", "name": "Leiden University"},
+            {"language_code": "nl", "name": "Universiteit Leiden"},
+        ],
+    },
+    {
+        "id": 376,
+        "name": "LUMC",
+        "translations": [
+            {"language_code": "en", "name": "Leiden University Medical Center (LUMC)"},
+            {"language_code": "nl", "name": "Leids Universitair Medisch Centrum (LUMC)"},
+        ],
+    },
+]
 VU_CARD = {
     "site": "academictransfer",
     "id": "366787",
@@ -151,23 +170,45 @@ def test_a_search_without_options_asks_for_every_vacancy():
 
 def test_filters_send_each_value_as_its_own_parameter():
     fetcher = PagedFetcher([_answer(VU, count=2), _answer(UVA, count=2), EMPLOYERS_ANSWER])
-    asyncio.run(academictransfer.search(fetcher, function_type=["phd", " 22 ", "Postdoc"]))
+    asyncio.run(
+        academictransfer.search(
+            fetcher, function_type=["phd", " 22 ", "Postdoc"], company_ids=["710", "676"]
+        )
+    )
     queries = [parse_qs(urlsplit(url).query) for url in fetcher.requests[:2]]
     # Both pages are filtered.
     assert [query["offset"] for query in queries] == [["0"], ["1"]]
     for query in queries:
         assert query["function_types"] == ["9", "22", "6"]
+        assert query["organisation"] == ["710", "676"]
 
 
 @pytest.mark.parametrize(
     ("options", "match"),
     [
         ({"function_type": ["Dean"]}, "unknown AcademicTransfer function type 'Dean'"),
+        ({"company_ids": ["UvA"]}, "academictransfer companies NAME"),
     ],
 )
 def test_a_filter_value_the_api_would_match_to_nothing_is_refused(options, match):
     with pytest.raises(ValueError, match=match):
         academictransfer.search.check(**options)
+
+
+def test_a_company_lookup_gives_each_employer_number_and_english_name():
+    fetcher = PagedFetcher([json.dumps({"count": 2, "results": LEIDEN})])
+    assert asyncio.run(academictransfer.companies(fetcher, " Leiden University ")) == [
+        {"id": "359", "name": "Leiden University"},
+        {"id": "376", "name": "Leiden University Medical Center (LUMC)"},
+    ]
+    assert fetcher.requests == [f"{EMPLOYERS}?search=Leiden+University&limit=50"]
+
+
+def test_a_company_lookup_with_more_matches_than_it_shows_warns(caplog):
+    # A search for "university" counted 112 employers on 2026-12-29.
+    fetcher = PagedFetcher([json.dumps({"count": 112, "results": LEIDEN})])
+    assert len(asyncio.run(academictransfer.companies(fetcher, "university"))) == 2
+    assert "Use a longer name" in caplog.text
 
 
 def test_a_vacancy_without_an_integer_id_is_skipped():

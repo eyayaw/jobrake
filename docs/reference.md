@@ -117,6 +117,7 @@ The options several sites share and the output formats are in the [README](../RE
 
 | Site                                                     | Commands                                          |
 | -------------------------------------------------------- | ------------------------------------------------- |
+| [`academictransfer`](sites/academictransfer.md)          | `search`, `companies`                             |
 | [`indeed`](sites/indeed.md)                              | `search`, `places`, `companies`, `attributes`     |
 | [`linkedin`](sites/linkedin.md)                          | `search`, `postings`, `places`, `companies`       |
 | [`avature`](sites/avature.md), [`icims`](sites/icims.md), [`inomics`](sites/inomics.md), [`smartrecruiters`](sites/smartrecruiters.md), [`stepstone`](sites/stepstone.md), [`wellfound`](sites/wellfound.md), [`workday`](sites/workday.md), [`xing`](sites/xing.md) | `search`, `postings` |
@@ -144,6 +145,7 @@ A failed request or unreadable response raises `Stopped` in a library call, and 
 
 | Command                                       | Library function                                               |
 | --------------------------------------------- | -------------------------------------------------------------- |
+| `jobrake academictransfer companies <name>`   | `jobrake.sites.academictransfer.companies(fetcher, name)`      |
 | `jobrake indeed places <name> -c <code>`      | `jobrake.sites.indeed.places(fetcher, name, country=...)`      |
 | `jobrake indeed companies <name> -c <code>`   | `jobrake.sites.indeed.companies(fetcher, name, country=...)`   |
 | `jobrake indeed attributes <query> -c <code>` | `jobrake.sites.indeed.attributes(fetcher, query, country=...)` |

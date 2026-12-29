@@ -77,10 +77,17 @@ def _validate(
     *,
     vacancy_type: str,
     function_type: list[str] | None,
+    company_ids: list[str] | None,
     **_: object,
 ) -> None:
     _codes("vacancy type", VACANCY_TYPES, [vacancy_type])
     _codes("function type", FUNCTION_TYPES, function_type)
+    for company in company_ids or []:
+        if not (company.isascii() and company.isdigit()):
+            raise ValueError(
+                f"company ID {company!r} must use digits 0-9, such as '710'. "
+                "Find IDs with 'jobrake academictransfer companies NAME'"
+            )
 
 
 def _given(value: object) -> float | None:
@@ -228,6 +235,7 @@ async def search(
     query: Annotated[str, "job title or keywords"] = "",
     vacancy_type: Annotated[str, "vacancy category: scientific, non_scientific, or all"] = "all",
     function_type: Annotated[list[str] | None, "job type, e.g., 9 or PhD"] = None,
+    company_ids: Annotated[list[str] | None, "AcademicTransfer employer numbers"] = None,
     results: Annotated[int, "maximum number of postings"] = 100,
     details: Annotated[bool, "fetch each posting for its description and other details"] = False,
 ) -> list[JobDict]:
@@ -236,21 +244,23 @@ async def search(
 
     ``vacancy_type`` takes the jobs page's tab: ``scientific`` for academic vacancies,
     ``non_scientific`` for the others, or ``all``. ``function_type`` takes the API's job types by
-    code or label, and keeps the vacancies that match any of them.
+    code or label, and ``company_ids`` takes employer numbers from :func:`companies`. Each keeps the
+    vacancies that match any of its values, and different options all apply.
 
     ``details`` fetches each posting for its country, description, salary, and other fields with one
     more request. The API reads a posting by an ID only a search gives, so ``Stopped.failed`` stays
     empty, and a rerun of the search retries the unread postings.
 
     Raises:
-        ValueError: ``vacancy_type`` is not one of the tabs, or ``function_type`` names no job
-            type.
+        ValueError: ``vacancy_type`` is not one of the tabs, ``function_type`` names no job type, or
+            a company ID uses characters other than digits 0-9.
     """
     [kind] = _codes("vacancy type", VACANCY_TYPES, [vacancy_type])
     params: dict[str, Any] = {"vacancy_type": kind, "is_active": "true", "ordering": "-start_date"}
     if keyword := query.strip():
         params["search"] = keyword
     params["function_types"] = _codes("function type", FUNCTION_TYPES, function_type)
+    params["organisation"] = company_ids or []
     logger.info("searching AcademicTransfer for %r", query)
     meta: dict[str, _CardMeta] = {}
     pages = _pages(fetcher, params, min(PAGE_SIZE, results), meta)
@@ -273,4 +283,33 @@ async def search(
     return jobs
 
 
-__all__ = ["search"]
+@checked
+async def companies(
+    fetcher: Fetcher, name: Annotated[str, "employer name, e.g., 'Leiden University'"]
+) -> list[dict[str, str]]:
+    """
+    Find employers by name.
+
+    Each is an ``{"id", "name"}`` dict, and ``id`` is an employer number that ``search`` takes in
+    ``company_ids``. An empty list means AcademicTransfer knows no such employer. A name that
+    matches more than ``PAGE_SIZE`` employers returns the first ``PAGE_SIZE``, with a warning.
+    """
+    query = urlencode({"search": name.strip(), "limit": PAGE_SIZE})
+    result = await fetcher.fetch(f"{EMPLOYERS_URL}?{query}")
+    names, total = read_json(
+        result,
+        lambda body: (_employer_names(body), json_page(body, "results", "count")[1]),
+        site="academictransfer",
+    )
+    if total > PAGE_SIZE:
+        logger.warning(
+            "AcademicTransfer knows %d employers matching %r, and only the first %d are shown. "
+            "Use a longer name to narrow them down",
+            total,
+            name,
+            PAGE_SIZE,
+        )
+    return [{"id": str(number), "name": text} for number, text in names.items() if text]
+
+
+__all__ = ["companies", "search"]
