@@ -18,6 +18,9 @@
 - **Breaking:** `academictransfer`: a search no longer includes the country, description, salary,
   and other details, because AcademicTransfer's new API leaves them out of its results. Add
   `--details` to fetch them with one more request per posting.
+- `academictransfer`: `company` is the employer's English name in a search, such as
+  `University of Twente (UT)`. With `--details` it is still the name in the vacancy, such as
+  `Universiteit Twente`.
 - `academictransfer`: a search no longer waits 10 seconds between requests.
 - `academictransfer`: employer names now take separate requests. When a later page of a search
   fails, the postings already found keep their employer names, or the error says that names may be
