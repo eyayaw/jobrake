@@ -1,6 +1,5 @@
 """SQLite cache of fetched postings as whole ``JobDict`` records."""
 
-import contextlib
 import functools
 import json
 import logging
@@ -158,8 +157,7 @@ class Cache:
             return
         # Closing rolls back this call's transaction, and the first read or write after the pause
         # opens the database again.
-        with contextlib.suppress(sqlite3.Error):
-            self.close()
+        self.close()
         self._paused_until = time.monotonic() + LOCK_PAUSE
         logger.warning(
             "cache %s is locked by another connection, so jobrake skips it for %d seconds",
@@ -169,8 +167,7 @@ class Cache:
 
     def _give_up(self, error: Exception) -> None:
         self._broken = True
-        with contextlib.suppress(sqlite3.Error):
-            self.close()
+        self.close()
         logger.warning(
             "cache disabled (%s): %s. Delete that file if it is damaged, or set "
             "JOBRAKE_CACHE_PATH to another path",
@@ -207,7 +204,7 @@ class Cache:
                     found[posting_id] = make_job(**json.loads(stored))
                 except TypeError:
                     rejected += 1
-        except (ValueError, OSError, sqlite3.Error) as error:
+        except (ValueError, sqlite3.Error) as error:
             self._fail(error)
             return {}
         if rejected:
@@ -240,7 +237,7 @@ class Cache:
                 ),
             )
             conn.commit()
-        except (OSError, sqlite3.Error, TypeError, ValueError) as error:
+        except (sqlite3.Error, TypeError, ValueError) as error:
             self._fail(error)
 
 
