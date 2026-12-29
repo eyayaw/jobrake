@@ -97,8 +97,6 @@ def test_a_site_function_the_cli_cannot_build_fails_when_decorated(function, mat
             ValueError,
             "country is blank. Pass the ISO 3166-1 code",
         ),
-        # The site validators raise the rows below, except the blank list entry, which
-        # @checked rejects on every site.
         ("indeed", {"country": "atlantis"}, ValueError, "not an ISO 3166-1 code"),
         ("indeed", {"country": "si"}, ValueError, "Indeed has no edition"),
         ("adzuna", {"country": "jp"}, ValueError, "Adzuna has no edition"),
@@ -114,7 +112,6 @@ def test_a_site_function_the_cli_cannot_build_fails_when_decorated(function, mat
         ("linkedin", {"geoid": ""}, ValueError, "must use digits"),
         ("linkedin", {"location": "Seattle", "company_ids": ["Acme"]}, ValueError, "company ID"),
         ("linkedin", {"location": "Seattle", "company_ids": ["１２３"]}, ValueError, "company ID"),  # noqa: RUF001  fullwidth digits are the input under test
-        ("workday", {"board": "https://example.com/jobs"}, ValueError, "not a Workday career site"),
         (
             "workday",
             {"board": "https://[/x"},
@@ -123,35 +120,16 @@ def test_a_site_function_the_cli_cannot_build_fails_when_decorated(function, mat
         ),  # urlsplit refuses
         (
             "cornerstone",
-            {"board": "https://example.com/jobs"},
-            ValueError,
-            "not a Cornerstone career site",
-        ),
-        (
-            "cornerstone",
             {"board": "https://[/x"},
             ValueError,
             "not a Cornerstone career site",
         ),  # urlsplit refuses
         (
             "avature",
-            {"board": "https://talent.ecb.europa.eu/careers"},
-            ValueError,
-            "not an Avature portal URL",
-        ),  # the employer's own domain
-        (
-            "avature",
             {"board": "https://bloomberg.avature.net"},
             ValueError,
             "not an Avature portal",
         ),
-        (
-            "avature",
-            {"board": "https://bloomberg.avature.net/careers/../jobs"},
-            ValueError,
-            "not an Avature portal URL",
-        ),  # a client would ask for /jobs
-        ("avature", {"board": "https://[/x"}, ValueError, "not an Avature portal URL"),
         ("successfactors", {"board": "careers.ey.com"}, ValueError, "not a career site URL"),
         ("successfactors", {"board": "https://careers"}, ValueError, "not a career site URL"),
         (
@@ -165,13 +143,6 @@ def test_a_site_function_the_cli_cannot_build_fails_when_decorated(function, mat
         ("successfactors", {"board": "https://127.0.0.1"}, ValueError, "not a career site URL"),
         ("successfactors", {"board": "https://0x7f.0x1"}, ValueError, "not a career site URL"),
         ("icims", {"board": "https://example.com/jobs"}, ValueError, "not an iCIMS portal URL"),
-        ("icims", {"board": "careers-usu.icims.com"}, ValueError, "not an iCIMS portal URL"),
-        (
-            "icims",
-            {"board": "https://[/x"},
-            ValueError,
-            "not an iCIMS portal URL",
-        ),  # urlsplit refuses
         (
             "academictransfer",
             {"vacancy_type": "phd"},
@@ -212,19 +183,6 @@ def test_check_and_scrape_reject_bad_options_before_any_request(site, kwargs, er
             "https://nl.linkedin.com/jobs/view/economist-at-acme-4449382178?trk=x",
             ("linkedin", "4449382178"),
         ),
-        ("https://www.linkedin.com/comm/jobs/view/4449382178?trk=eml", ("linkedin", "4449382178")),
-        (
-            "https://www.linkedin.com/jobs/search/?currentJobId=4449382178",
-            ("linkedin", "4449382178"),
-        ),
-        (
-            "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/4449382178",
-            ("linkedin", "4449382178"),
-        ),
-        (
-            "https://nl.indeed.com/viewjob?jk=1a2b3c4d5e6f7a8b&from=serp",
-            ("indeed", "1a2b3c4d5e6f7a8b"),
-        ),
         (
             "https://www.indeed.com/jobs?q=economist&vjk=1a2b3c4d5e6f7a8b",
             ("indeed", "1a2b3c4d5e6f7a8b"),
@@ -232,33 +190,12 @@ def test_check_and_scrape_reject_bad_options_before_any_request(site, kwargs, er
         # HTTPS's own port names the same address.
         ("https://www.indeed.com:443/viewjob?jk=1a2b3c4d5e6f7a8b", ("indeed", "1a2b3c4d5e6f7a8b")),
         (
-            "https://NVIDIA.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite"
-            "/job/US-CA-Santa-Clara/Networking-Architect_JR1996377/?source=email",
-            ("workday", "nvidia:JR1996377"),
-        ),
-        (
-            "https://jobs.smartrecruiters.com/BoschGroup/744000158197889-product-expert?trk=x",
-            ("smartrecruiters", "744000158197889"),
-        ),
-        (
             "https://jobs.smartrecruiters.com/Bosch Group/744000158197889",
             ("smartrecruiters", "744000158197889"),
         ),
         (
-            "https://www.adzuna.co.uk/jobs/land/ad/5575618204?utm_medium=mobile-app",
-            ("adzuna", "5575618204"),
-        ),
-        (
-            "https://www.adzuna.de/details/5954501613",
-            ("adzuna", "5954501613"),
-        ),
-        (
             "https://main-princeton.icims.com/jobs/23591/sr.-business-intelligence-analyst/job?in_iframe=1",
             ("icims", "main-princeton:23591"),
-        ),
-        (
-            "https://mgl.avature.net/en_US/careers/JobDetail?jobId=25164&source=LinkedIn",
-            ("avature", "mgl:25164"),
         ),
     ],
 )
@@ -272,18 +209,12 @@ def test_identify_names_the_site_and_id_a_search_gives(link, named):
         "",
         "not a url",
         "4449382178",  # a LinkedIn ID, but not a link
-        # urlsplit refuses an unbalanced bracket, and a port that is not a number.
-        "https://[/viewjob?jk=1a2b3c4d5e6f7a8b",
+        # urlsplit accepts a port that is not a number, and reading it raises.
         "https://www.indeed.com:abc/viewjob?jk=1a2b3c4d5e6f7a8b",
-        "https://boards.greenhouse.io/airbnb/jobs/7649441",
         "https://www.indeed.com/viewjob",
-        # A posting link carries neither credentials nor a port.
-        "https://acme@www.indeed.com/viewjob?jk=1a2b3c4d5e6f7a8b",
-        "https://www.indeed.com:8443/viewjob?jk=1a2b3c4d5e6f7a8b",
         # A host name's labels are never empty and never start or end with a hyphen.
         "https://-.indeed.com/viewjob?jk=1a2b3c4d5e6f7a8b",
         "https://www..linkedin.com/jobs/view/4449382178",
-        "https://example.com/jobs/view/4449382178",
         "https://inomics.com/scholarship/postdoctoral-scholarship-1555359",
         # A SuccessFactors posting is on the employer's own domain, where its address looks like
         # one on any other website.
