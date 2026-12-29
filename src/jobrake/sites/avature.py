@@ -4,7 +4,6 @@ import functools
 import logging
 import re
 from collections.abc import AsyncGenerator
-from html import unescape
 from typing import TYPE_CHECKING, Annotated, Any, NamedTuple
 from urllib.parse import parse_qs, quote
 
@@ -18,6 +17,7 @@ from jobrake.utils import (
     as_str,
     bare_host,
     checked,
+    decode_escaped,
     has_dot_segment,
     html_text,
     split_url,
@@ -204,7 +204,7 @@ def _parse_posting(page: "BeautifulSoup") -> dict[str, Any]:
     def meta(name: str) -> str | None:
         tag = page.select_one(f'meta[property="og:{name}"]')
         # Some portals (like Bloomberg) escape og: values twice, so Beautiful Soup leaves "&amp;".
-        return (unescape(str(tag.get("content", ""))).strip() or None) if tag else None
+        return (decode_escaped(str(tag.get("content", ""))).strip() or None) if tag else None
 
     # Maximus' page has a JobPosting in place of the Open Graph tags and the detail sections.
     posting = next(iter(json_ld(page, {"JobPosting"})), {})

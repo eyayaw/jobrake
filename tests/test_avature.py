@@ -327,6 +327,16 @@ def test_a_double_escaped_ampersand_in_the_posting_title_is_decoded():
     )
 
 
+def test_a_plain_ampersand_in_the_posting_title_is_kept():
+    # Decoding it again would read &reg as a registered sign.
+    page = DETAIL.replace(
+        "Product Analyst - Data Quality Analytics", "Einkauf&amp;regionaler Vertrieb"
+    )
+    posting = asyncio.run(avature.postings(PagedFetcher([page]), [POSTING]))[POSTING]
+    assert posting is not None
+    assert posting["title"] == "Einkauf&regionaler Vertrieb"
+
+
 def test_postings_fetch_each_posting_once_and_key_it_by_reference():
     copied = "http://BLOOMBERG.avature.net/careers/JobDetail/46293/?source=LinkedIn#apply"
     closed, failed = f"{BOARD}/JobDetail/x/46291", f"{BOARD}/JobDetail?jobId=2"
