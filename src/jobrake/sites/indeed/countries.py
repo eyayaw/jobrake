@@ -20,20 +20,17 @@ _EDITIONS = {
 _SUBDOMAINS = {"gb": "uk", "my": "malaysia", "us": "www"}
 
 
-def indeed_domain(country: str) -> tuple[str, str]:
+def indeed_domain(country: str) -> str:
     """
-    Resolve an ISO 3166-1 alpha-2 code, in either case, to an Indeed edition.
-
-    Returns:
-        The website subdomain and uppercase API country code.
+    Return the website subdomain of the Indeed edition with an ISO 3166-1 alpha-2 code.
 
     Raises:
         ValueError: No Indeed edition has the code.
     """
-    code = country.strip().lower()
+    code = country.lower()
     if code not in _EDITIONS:
         raise ValueError(
             f"Indeed has no edition for {country!r}. Pass the code of one: "
             f"{' '.join(sorted(_EDITIONS))}"
         )
-    return _SUBDOMAINS.get(code, code), code.upper()
+    return _SUBDOMAINS.get(code, code)
