@@ -24,13 +24,12 @@ LINK = re.compile(r"\]\(([^)\s]+)\)|href=\"([^\"]+)\"")
 # The README links to the repository by absolute URL, so it also reads right off GitHub.
 REPO = "https://github.com/eyayaw/jobrake/blob/main/"
 FENCE = re.compile(r"^```(?:sh|bash|console)\n(.*?)^```", re.MULTILINE | re.DOTALL)
-SHELL_ENDS = {"|", "||", "&&", ";", ">", ">>", "<", "&"}
+SHELL_ENDS = {"|"}
 
 
 def _slug(heading: str) -> str:
     """Return the anchor GitHub gives a heading."""
-    text = re.sub(r"[`*_]|\[([^]]*)\]\([^)]*\)", r"\1", heading.strip()).lower()
-    return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
 
 
 def _anchors(path: Path) -> set[str]:
@@ -91,7 +90,7 @@ def _commands(doc: Path) -> list[str]:
     for block in FENCE.findall(text):
         for raw in block.replace("\\\n", " ").splitlines():
             line = raw.strip().removeprefix("$ ").removeprefix("uvx ")
-            if line.startswith("jobrake ") and "..." not in line:  # "jobrake ..." is a placeholder
+            if line.startswith("jobrake "):
                 found.append(line)
     return found
 
@@ -114,8 +113,6 @@ def test_an_example_command_passes_its_checks(doc, capsys):
         except SystemExit as stop:  # -h exits 0 after printing the help
             if stop.code:
                 pytest.fail(f"{doc.name}: {line!r} exits {stop.code}: {capsys.readouterr().err}")
-            continue
-        if not getattr(args, "site", None):  # jobrake -h or --version
             continue
         function = getattr(SITES[args.site], args.command)
         options = {name: vars(args)[name] for name in site_options(function) if name in vars(args)}

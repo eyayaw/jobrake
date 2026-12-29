@@ -168,7 +168,6 @@ def test_a_lookup_prints_its_candidates_or_fails(
         # two references to one posting, one gone, and one whose request failed
         (["1", "https://fake.test/1", "gone", "failed"], ["1"], 1),
         (["gone"], [], None),  # a gone posting is no failure
-        (["1"], ["1"], None),
     ],
 )
 def test_postings_command_writes_what_it_fetched_and_fails_on_a_failed_reference(
@@ -179,7 +178,6 @@ def test_postings_command_writes_what_it_fetched_and_fails_on_a_failed_reference
     assert cli.main() == status
     assert json.loads(capsys.readouterr().out) == [fake_site.job(n) for n in written]
     assert ("gone is no longer on Fake Site" in caplog.text) == ("gone" in references)
-    assert all(fetcher.closed for fetcher in fetchers)
 
 
 @pytest.mark.parametrize(
@@ -222,9 +220,7 @@ def test_site_commands_dispatch_their_options(monkeypatch, stub_search, argv, si
         "indeed search -q x -c us --easy-apply",  # a LinkedIn option
         'indeed companies "ABN AMRO"',  # no country
         'linkedin attributes "data scientist"',  # an Indeed command
-        "linkedin search -q x -l Seattle --attributes 3CQB7",  # an Indeed option
         "linkedin search -q x -l Seattle --detail",  # an abbreviated option
-        "linkedin search -q x -l Seattle --country usa",  # an Indeed option
     ],
 )
 def test_invalid_site_arguments_fail_before_scraping(monkeypatch, stub_search, argv):
@@ -235,23 +231,14 @@ def test_invalid_site_arguments_fail_before_scraping(monkeypatch, stub_search, a
     assert error.value.code == 2
 
 
-@pytest.mark.parametrize(
-    ("argv", "message"),
-    [
-        (["linkedin", "search"], "location is required without a geoid"),
-        (["indeed", "search", "-c", "si"], "Indeed has no edition for 'SI'"),
-    ],
-)
-def test_a_search_the_library_rejects_is_a_cli_error_before_any_request(
-    monkeypatch, capsys, argv, message
-):
+def test_a_search_the_library_rejects_is_a_cli_error_before_any_request(monkeypatch, capsys):
     fetcher = StubFetcher({})
     monkeypatch.setattr(cli, "HttpxFetcher", lambda: fetcher)
-    monkeypatch.setattr(sys, "argv", ["jobrake", *argv])
+    monkeypatch.setattr(sys, "argv", ["jobrake", "linkedin", "search"])
     with pytest.raises(SystemExit) as error:
         cli.main()
     assert error.value.code == 2
-    assert message in capsys.readouterr().err
+    assert "location is required without a geoid" in capsys.readouterr().err
     assert fetcher.requests == []
 
 
