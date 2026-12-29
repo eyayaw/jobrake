@@ -9,9 +9,9 @@
 
 ### Changed
 
-- When a site answers HTTP 429, jobrake now waits as long as the site asks, or 10 seconds if it does
-  not say, and tries again up to three times. It then leaves 10 seconds between the remaining
-  requests. If the site asks for more than a minute, jobrake does not retry.
+- When a site other than LinkedIn answers HTTP 429, jobrake now waits as long as the site asks, or 10
+  seconds if it does not say, and tries again up to three times. It then leaves 10 seconds between
+  the remaining requests. If the site asks for more than a minute, jobrake does not retry.
 - `--details` and `postings` now stop on every site after three postings in a row that stay refused
   with HTTP 429. Before, only LinkedIn and Workday did.
 - `workday`: a request that the bot check refuses is retried the same way.
@@ -33,8 +33,9 @@
   other languages too, and keeps its own title and other fields.
 - `linkedin`: a posting's page label and structured place are always read as one place. When they
   named different cities, `--details` used to list two.
-- **Breaking:** `linkedin`: `applicants` is gone. LinkedIn mostly shows texts such as "Be among the
-  first 25 applicants" or "Over 200 applicants", which are not counts.
+- **Breaking:** The `applicants` field and its CSV column are gone. Only `linkedin` filled it, and
+  LinkedIn mostly shows texts such as "Be among the first 25 applicants" or "Over 200 applicants",
+  which are not counts.
 - `avature`: descriptions keep the labeled facts on the posting page, such as a location or a
   reference number.
 - `icims`: `--details` returns `expires_at`. It is probably iCIMS's default, one year after posting,
