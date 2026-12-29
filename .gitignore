@@ -1,10 +1,7 @@
 .DS_Store
 results*.json
-.venv/
 __pycache__/
 *.egg-info/
-.ruff_cache/
-.pytest_cache/
 dist/
 
 _*.md
