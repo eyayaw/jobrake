@@ -125,5 +125,5 @@ address does not include. If some vacancies could not be fetched, rerun the sear
 
 ## Terms
 
-AcademicTransfer's [`robots.txt`](https://www.academictransfer.com/robots.txt) asks for 10 seconds
+AcademicTransfer's [`robots.txt`](https://api.academictransfer.com/robots.txt) asks for 10 seconds
 between requests.
