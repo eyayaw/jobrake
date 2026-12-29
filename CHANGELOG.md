@@ -14,6 +14,9 @@
   and other details, because AcademicTransfer's new API leaves them out of its results. Add
   `--details` to fetch them with one more request per posting.
 - `academictransfer`: a search no longer waits 10 seconds between requests.
+- `academictransfer`: employer names now take separate requests. When a later page of a search
+  fails, the postings already found keep their employer names, or the error says that names may be
+  missing.
 - **Breaking:** `academictransfer`: `salary_currency` and `salary_period` are gone. The API gives
   neither, and jobrake used to assume euros per month.
 - **Breaking:** A search that gets fewer postings than the site reports now returns them with a
