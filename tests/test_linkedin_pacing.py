@@ -389,8 +389,8 @@ def test_waiters_take_a_new_turn_when_discovery_starts(monkeypatch, clock, nearl
 
 def test_a_canceled_wait_leaves_the_fabric_free(clock, nearly_full):
     async def cancel():
-        # One request sends at once, two wait.
-        requests = await clock.start(*(paced(nearly_full) for _ in range(3)))
+        # One request sends at once, a full window of them waits.
+        requests = await clock.start(*(paced(nearly_full) for _ in range(1 + client.REQUESTS)))
         for request in requests:
             request.cancel()
         await asyncio.gather(*requests, return_exceptions=True)
@@ -398,7 +398,7 @@ def test_a_canceled_wait_leaves_the_fabric_free(clock, nearly_full):
         await clock.elapse()
         return [request.cancelled() for request in requests]
 
-    assert asyncio.run(cancel()) == [False, True, True]
+    assert asyncio.run(cancel()) == [False] + [True] * client.REQUESTS
     # The canceled waiters spent no capacity, so a later request goes out with the next window.
     assert nearly_full.sends == [0.0, client.WINDOW]
 

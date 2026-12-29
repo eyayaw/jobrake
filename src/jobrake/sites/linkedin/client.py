@@ -117,9 +117,7 @@ class Fabrics:
         waits = {}
         for name in self.known.keys() | self.history.keys() | {None}:
             times = sorted(self.history.get(name, []) + (unknown if name is not None else []))
-            waits[name] = (
-                max(0.0, times[-REQUESTS] + WINDOW - now) if len(times) >= REQUESTS else 0.0
-            )
+            waits[name] = times[-REQUESTS] + WINDOW - now if len(times) >= REQUESTS else 0.0
         fresh = [name for name in self.known if name not in tried]
         if self.discovering() and not (tried and fresh):
             wait = max(self.next_turn - now, *waits.values())
@@ -164,9 +162,9 @@ class Fabrics:
             self.unpinned = 0
         if fabric and fabric != pinned:
             # An unpinned or rerouted request still spent this fabric's budget.
-            # Out-of-order replies must keep its window chronological.
+            # A late reply must not move the fabric's latest send back.
             self.sent[fabric] = max(self.sent.get(fabric, -inf), sent)
-            self.history[fabric] = sorted([*self.history.get(fabric, []), sent])
+            self.history[fabric] = [*self.history.get(fabric, []), sent]
             if pinned is None:
                 self.history[None] = [
                     stamp for stamp in self.history.get(None, []) if stamp != sent
