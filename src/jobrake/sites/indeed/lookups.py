@@ -42,15 +42,15 @@ _KINDS: dict[str, tuple[str, dict[str, Any]]] = {
 async def _suggestions(
     fetcher: Fetcher, kind: str, name: str, country: str
 ) -> list[dict[str, str]]:
-    """
-    Ask an edition's search-box autocomplete for ``kind`` suggestions, keeping Indeed's order.
-
-    Raises:
-        ValueError: The country edition is unknown.
-    """
+    """Ask an edition's search-box autocomplete for ``kind`` suggestions, in Indeed's order."""
     id_key, extra = _KINDS[kind]
-    _, code = indeed_domain(country)
-    params = {"query": name.strip(), "country": code, "language": "en", "count": 10, "rich": "true"}
+    params = {
+        "query": name.strip(),
+        "country": country,
+        "language": "en",
+        "count": 10,
+        "rich": "true",
+    }
     url = f"{AUTOCOMPLETE_URL}/{kind}?{urlencode(params | extra)}"
     result = await fetcher.fetch(url, headers=AUTOCOMPLETE_HEADERS)
 
@@ -140,10 +140,9 @@ async def attributes(
     Raises:
         ValueError: Indeed has no edition for the country.
     """
-    _, code = indeed_domain(country)
     result = await fetcher.fetch(
         API_URL,
-        headers={**API_HEADERS, "indeed-co": code},
+        headers={**API_HEADERS, "indeed-co": country},
         json={"query": ATTRIBUTES_QUERY.format(query=json.dumps(query.strip()))},
     )
     return read_json(result, _attribute_codes, site="indeed")
