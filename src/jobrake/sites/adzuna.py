@@ -336,8 +336,7 @@ def _parse_ad(ad: dict[str, Any], edition: _Edition) -> dict[str, Any]:
 
 def _direct_place(posting: dict[str, Any], edition: _Edition) -> list[dict[str, Any]]:
     """Read the schema.org ``jobLocation``, or ``[]`` when it names no city or region."""
-    loc = posting.get("jobLocation")
-    loc = as_dict(loc[0] if isinstance(loc, list) and loc else loc)
+    loc = as_dict(posting.get("jobLocation"))
     address, geo = as_dict(loc.get("address")), as_dict(loc.get("geo"))
     city, region = _text(address.get("addressLocality")), _text(address.get("addressRegion"))
     if not (city or region):
