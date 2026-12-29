@@ -8,6 +8,7 @@ other fields:
 ```sh
 jobrake academictransfer search -n 2000 -o academictransfer.jsonl
 jobrake academictransfer search -q economics --vacancy-type scientific -n 10 --details
+jobrake academictransfer search --function-type PhD Postdoc
 ```
 
 ```python
@@ -27,6 +28,42 @@ jobs = asyncio.run(
 `--vacancy-type` matches the tabs on AcademicTransfer's jobs page: `scientific` for academic roles,
 `non_scientific` for support and administrative roles, or `all` (the default).
 If you want the entire active board, bump `--results` up (for example `-n 2000`).
+
+`--function-type` filters by AcademicTransfer's job types, by code or label:
+
+| Code  | Job type                                           |
+| ----- | -------------------------------------------------- |
+| `9`   | PhD                                                |
+| `22`  | PhD scholarship                                    |
+| `6`   | Postdoc                                            |
+| `121` | Lecturer                                           |
+| `122` | Assistant professor                                |
+| `123` | Associate professor                                |
+| `124` | Professor                                          |
+| `18`  | Research, development, innovation                  |
+| `19`  | Education                                          |
+| `2`   | Technical and laboratory                           |
+| `16`  | IT                                                 |
+| `4`   | Policy and staff                                   |
+| `20`  | Management                                         |
+| `8`   | HRM                                                |
+| `10`  | Marketing and communications                       |
+| `11`  | Finance                                            |
+| `21`  | Legal staff                                        |
+| `3`   | Support staff (clerical, administrative, facility) |
+| `7`   | Medical staff (resident, specialist, consultant)   |
+| `1`   | Nursing and care                                   |
+| `13`  | Paramedical care                                   |
+| `5`   | Patient care: other                                |
+
+`PhD` and `PhD scholarship` are separate types, so ask for both to see every PhD position. A vacancy
+can have several types.
+
+Several values match vacancies of any of those types:
+
+```sh
+jobrake academictransfer search --function-type PhD "PhD scholarship"
+```
 
 ## Fields
 

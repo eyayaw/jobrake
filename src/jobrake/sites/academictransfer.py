@@ -32,6 +32,30 @@ PAGE_SIZE = 50
 # The jobs page's tabs: academic, non-academic, and all vacancies.
 VACANCY_TYPES = ("scientific", "non_scientific", "all")
 # The labels the site's script gives the API's codes (2026-11-17).
+FUNCTION_TYPES = {
+    "9": "PhD",
+    "22": "PhD scholarship",
+    "6": "Postdoc",
+    "121": "Lecturer",
+    "122": "Assistant professor",
+    "123": "Associate professor",
+    "124": "Professor",
+    "18": "Research, development, innovation",
+    "19": "Education",
+    "2": "Technical and laboratory",
+    "16": "IT",
+    "4": "Policy and staff",
+    "20": "Management",
+    "8": "HRM",
+    "10": "Marketing and communications",
+    "11": "Finance",
+    "21": "Legal staff",
+    "3": "Support staff (clerical, administrative, facility)",
+    "7": "Medical staff (resident, specialist, consultant)",
+    "1": "Nursing and care",
+    "13": "Paramedical care",
+    "5": "Patient care: other",
+}
 _CONTRACT_TYPES = {1: "Permanent", 2: "Temporary"}
 _EDUCATION_LEVELS = {
     1: "Doctorate",
@@ -49,8 +73,14 @@ _SECTIONS = ("description", "requirements", "contract_terms", "additional_info",
 _codes = partial(menu_codes, "AcademicTransfer")
 
 
-def _validate(*, vacancy_type: str, **_: object) -> None:
+def _validate(
+    *,
+    vacancy_type: str,
+    function_type: list[str] | None,
+    **_: object,
+) -> None:
     _codes("vacancy type", VACANCY_TYPES, [vacancy_type])
+    _codes("function type", FUNCTION_TYPES, function_type)
 
 
 def _given(value: object) -> float | None:
@@ -127,7 +157,7 @@ def _pages(
     """
 
     async def read(offset: int) -> tuple[list[Any], int]:
-        page = urlencode(params | {"offset": offset, "limit": limit})
+        page = urlencode(params | {"offset": offset, "limit": limit}, doseq=True)
         result = await fetcher.fetch(f"{VACANCIES_URL}?{page}")
         return read_json(
             result, lambda body: json_page(body, "results", "count"), site="academictransfer"
@@ -197,6 +227,7 @@ async def search(
     *,
     query: Annotated[str, "job title or keywords"] = "",
     vacancy_type: Annotated[str, "vacancy category: scientific, non_scientific, or all"] = "all",
+    function_type: Annotated[list[str] | None, "job type, e.g., 9 or PhD"] = None,
     results: Annotated[int, "maximum number of postings"] = 100,
     details: Annotated[bool, "fetch each posting for its description and other details"] = False,
 ) -> list[JobDict]:
@@ -204,18 +235,22 @@ async def search(
     List active vacancies, newest first.
 
     ``vacancy_type`` takes the jobs page's tab: ``scientific`` for academic vacancies,
-    ``non_scientific`` for the others, or ``all``. ``details`` fetches each posting for its
-    country, description, salary, and other fields with one more request. The API reads a posting by
-    an ID only a search gives, so ``Stopped.failed`` stays empty, and a rerun of the search retries
-    the unread postings.
+    ``non_scientific`` for the others, or ``all``. ``function_type`` takes the API's job types by
+    code or label, and keeps the vacancies that match any of them.
+
+    ``details`` fetches each posting for its country, description, salary, and other fields with one
+    more request. The API reads a posting by an ID only a search gives, so ``Stopped.failed`` stays
+    empty, and a rerun of the search retries the unread postings.
 
     Raises:
-        ValueError: ``vacancy_type`` is not one of the tabs.
+        ValueError: ``vacancy_type`` is not one of the tabs, or ``function_type`` names no job
+            type.
     """
     [kind] = _codes("vacancy type", VACANCY_TYPES, [vacancy_type])
     params: dict[str, Any] = {"vacancy_type": kind, "is_active": "true", "ordering": "-start_date"}
     if keyword := query.strip():
         params["search"] = keyword
+    params["function_types"] = _codes("function type", FUNCTION_TYPES, function_type)
     logger.info("searching AcademicTransfer for %r", query)
     meta: dict[str, _CardMeta] = {}
     pages = _pages(fetcher, params, min(PAGE_SIZE, results), meta)
