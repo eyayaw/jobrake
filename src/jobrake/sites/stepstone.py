@@ -204,37 +204,6 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     return read_html(result, parse, site="stepstone")
 
 
-def _params(
-    query: str,
-    location: str | None,
-    radius: int,
-    max_age_hours: int | None,
-    install_id: str,
-    *,
-    remote: bool,
-) -> dict[str, Any]:
-    """Return the query parameters every page of a search shares, all but its offset and limit."""
-    params: dict[str, Any] = {
-        "itemsSection": "main",
-        "radius": radius,
-        "appname": "STST",
-        "client": "ANDROID",
-        "installId": install_id,
-        "country": "de",
-        "language": "de",
-    }
-    if query:
-        params["what"] = query
-    if location:
-        params["where"] = location
-    if since := cutoff(max_age_hours):
-        params["sinceDate"] = int(since.timestamp() * 1000)
-    if remote:
-        # The web search's "Nur Home-Office" filter, applied by the API too (measured 2026-11-15).
-        params["workFromHome"] = 1
-    return params
-
-
 def _pages(
     fetcher: Fetcher, shared: dict[str, Any], limit: int
 ) -> AsyncGenerator[tuple[list[JobDict], int]]:
@@ -271,7 +240,24 @@ async def search(
     """
     query, where = query.strip(), location.strip() if location else None
     logger.info("searching StepStone for %r in %r", query, where or "Germany")
-    shared = _params(query, where, radius, max_age_hours, str(uuid.uuid4()), remote=remote)
+    shared: dict[str, Any] = {
+        "itemsSection": "main",
+        "radius": radius,
+        "appname": "STST",
+        "client": "ANDROID",
+        "installId": str(uuid.uuid4()),
+        "country": "de",
+        "language": "de",
+    }
+    if query:
+        shared["what"] = query
+    if where:
+        shared["where"] = where
+    if since := cutoff(max_age_hours):
+        shared["sinceDate"] = int(since.timestamp() * 1000)
+    if remote:
+        # The web search's "Nur Home-Office" filter, applied by the API too (measured 2026-11-15).
+        shared["workFromHome"] = 1
     jobs = await collect("stepstone", _pages(fetcher, shared, min(PAGE_SIZE, results)), results)
     return await fill_details(fetcher, jobs, _posting_fields) if details else jobs
 

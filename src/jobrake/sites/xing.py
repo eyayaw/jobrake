@@ -34,7 +34,6 @@ API_HEADERS = {
     "Accept-Language": "en",
     "Authorization": f'APIKEY api_key="{APP_KEY}"',
 }
-CONSUMER = "jobs_search_android"
 # XING rejects limit > 20 ("Limit cannot be > 20") and limit + offset > 1000
 # ("Window size (limit + offset) cannot be > 1000"), measured 2026-11-24.
 PAGE_SIZE = 20
@@ -297,7 +296,7 @@ async def _pages(
         nonlocal total
         variables = {
             "query": query_input,
-            "consumer": CONSUMER,
+            "consumer": "jobs_search_android",
             "limit": min(PAGE_SIZE, results, MAX_RESULTS - offset),
             "offset": offset,
         } | ({"since": since} if since else {})
