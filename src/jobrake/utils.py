@@ -86,6 +86,11 @@ def _decode(match: re.Match[str]) -> str:
     return match[0] if decoded.endswith(";") and decoded != ";" else decoded
 
 
+def decode_escaped(text: str) -> str:
+    """Decode the characters a plain text still holds escaped, such as ``&amp;``."""
+    return _ESCAPED.sub(_decode, text)
+
+
 def parse_html(html: str) -> "BeautifulSoup":
     """Parse an HTML string with the standard-library parser."""
     from bs4 import BeautifulSoup  # noqa: PLC0415  deferred for CLI startup
@@ -139,8 +144,7 @@ def html_text(html: str) -> str:
         tag.insert_after("\n")
     for cell in soup.find_all(("td", "th")):
         cell.insert_after(" ")
-    text = _ESCAPED.sub(_decode, soup.get_text())
-    text = _INVISIBLE.sub("", text)
+    text = _INVISIBLE.sub("", decode_escaped(soup.get_text()))
     lines = (" ".join(line.split()) for line in text.split("\n"))
     return "\n".join(line for line in lines if line)
 
