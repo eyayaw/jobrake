@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job
 from jobrake.sites.postings import fill_details, postings_of
-from jobrake.sites.responses import collect, json_ld, parse_postings, read_html
+from jobrake.sites.responses import collect, json_ld, nothing_read, parse_postings, read_html
 from jobrake.utils import (
     HOST_LABEL,
     as_dict,
@@ -133,6 +133,7 @@ async def _pages(
     _, origin, _ = _portal(board)
     params = {"ss": 1, **_IN_IFRAME} | ({"searchKeyword": query} if query else {})
     read, size, pages, sent = 0, 0, 0, 0
+    found = False
     while True:
         # The pager's own links drop the keyword, but a URL with both pages a keyword search
         # without a session (measured 2026-11-23 on USU's portal).
@@ -146,16 +147,19 @@ async def _pages(
         cards, number, count = read_html(result, _parse_page, site="icims")
         # An empty page or one out of order ends the search, as asking on could go on forever.
         if not cards or number != read + 1:
-            if read < (pages or count):
-                logger.warning(
-                    "iCIMS portal %s reported %d pages but sent %d", origin, pages or count, read
-                )
-            return
+            pages = pages or count
+            break
         read, pages, size, sent = number, count, size or len(cards), sent + len(cards)
         last = read >= pages
-        yield parse_postings(cards, _parse_card, site="icims"), sent if last else pages * size
+        jobs = parse_postings(cards, _parse_card, site="icims")
+        found = found or bool(jobs)
+        yield jobs, sent if last else pages * size
         if last:
-            return
+            break
+    if pages and not found:
+        raise nothing_read(f"iCIMS portal {origin}", f"{pages} pages")
+    if read < pages:
+        logger.warning("iCIMS portal %s reported %d pages but sent %d", origin, pages, read)
 
 
 def _given(value: object) -> str | None:

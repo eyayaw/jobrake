@@ -206,6 +206,11 @@ def test_a_search_cut_short_keeps_the_pages_it_read(second, match):
         # Without in_iframe=1 a portal answers with the employer's wrapper page.
         (ok("<html><body><iframe></iframe></body></html>"), "not an iCIMS search page"),
         (ok(listing(numbered(1)).replace("Page 1 of 1", "")), "which page of how many"),
+        (
+            ok(listing(numbered(1), 1, 3).replace(numbered(1)[0], "")),
+            "reported 3 pages but sent none",
+        ),
+        (ok(listing(['<li class="iCIMS_JobCardItem"></li>'])), "reported 1 pages but sent none"),
     ],
 )
 def test_a_first_page_that_is_not_a_search_page_stops_the_search(first, match):
