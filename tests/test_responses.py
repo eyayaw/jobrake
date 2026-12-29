@@ -139,20 +139,23 @@ def test_a_search_with_no_matches_is_complete():
     assert Search(0, []).run(results=10) == []
 
 
-@pytest.mark.parametrize(
-    ("pages", "where", "warning", "kept"),
-    [
-        ([["1", "2"], []], None, "acme reported 5 postings but sent 2", ["1", "2"]),
-        ([[]], "acme board 'x'", "acme board 'x' reported 5 postings but sent 0", []),
-    ],
-)
-def test_an_empty_page_before_the_reported_total_ends_the_search_with_a_warning(
-    caplog, pages, where, warning, kept
-):
+def test_an_empty_page_before_the_reported_total_ends_the_search_with_a_warning(caplog):
     caplog.set_level(logging.WARNING)
-    jobs = Search(5, *pages).run(results=10, where=where)
-    assert [job["id"] for job in jobs] == kept
-    assert [record.getMessage() for record in caplog.records] == [warning]
+    jobs = Search(5, ["1", "2"], []).run(results=10)
+    assert [job["id"] for job in jobs] == ["1", "2"]
+    messages = [record.getMessage() for record in caplog.records]
+    assert messages == ["acme reported 5 postings but sent 2"]
+
+
+@pytest.mark.parametrize("pages", [([],), ([None, None], []), ([None] * 5,)])
+def test_a_search_that_reads_none_of_its_matches_stops(pages):
+    with pytest.raises(Stopped, match=r"^acme board 'x' reported 5 postings but sent none") as stop:
+        Search(5, *pages).run(results=10, where="acme board 'x'")
+    assert stop.value.partial == []
+
+
+def test_a_search_reads_on_after_a_page_it_cannot_read():
+    assert [job["id"] for job in Search(2, [None], ["2"]).run(results=10)] == ["2"]
 
 
 def test_collect_closes_the_pages_it_stops_asking_for():

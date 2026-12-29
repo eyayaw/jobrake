@@ -25,7 +25,8 @@
 - **Breaking:** `academictransfer`: `salary_currency` and `salary_period` are gone. The API gives
   neither, and jobrake used to assume euros per month.
 - **Breaking:** A search that gets fewer postings than the site reports now returns them with a
-  warning, and the command exits with 0. It used to stop with an error and exit with 1.
+  warning, and the command exits with 0. It used to stop with an error and exit with 1, and still
+  does when it can read none of them.
 - `indeed`: descriptions are no longer searched for stray CSS to remove, which could also remove
   requirements written in braces.
 - `personio`: a posting without a description now takes it only from the English feed, not from six

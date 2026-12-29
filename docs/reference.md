@@ -249,7 +249,8 @@ dict, so calling `postings` again retries it.
 can't be read. `stop.partial` contains the `JobDict` records collected so far (`[]` if none).
 
 A site can also send fewer postings than it reports, for example because some closed during the
-search. jobrake then logs a warning and returns the ones it got.
+search. jobrake then logs a warning and returns the ones it got. If it could read none of them, it
+raises `Stopped`, because the site has probably changed.
 
 With `details=True`, jobrake collects the search results before fetching individual postings.
 If a page of results fails, `stop.partial` contains the results collected so far and `stop.failed`
