@@ -51,7 +51,7 @@ UVA = {
     "organisation": 676,
 }
 # The first vacancy's own answer, fetched the same day, with its texts cut short. It had no
-# keywords or department, so those are from vacancies 366743 and 40257.
+# keywords, department, or employer text, so those are from vacancies 366743, 40257, and 365665.
 VU_DETAILS = VU | {
     "country_code": "NL",
     "organisation_name": "Vrije Universiteit Amsterdam",
@@ -61,7 +61,7 @@ VU_DETAILS = VU | {
     "requirements": "<ul> <li>a completed PhD</li> </ul>",
     "contract_terms": "A challenging position in a socially engaged organisation.",
     "additional_info": "<strong>Procedure</strong><br>",
-    "organisation_description": "",
+    "organisation_description": "The Athena Institute addresses complex societal issues.",
     "extra_info": "",
     "contract_type": 2,
     "education_level": 2,
