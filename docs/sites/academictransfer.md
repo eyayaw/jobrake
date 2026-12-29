@@ -6,7 +6,7 @@ Searches return active vacancies newest first. Add `--details` for the descripti
 other fields:
 
 ```sh
-jobrake academictransfer search -n 1000 -o academictransfer.jsonl
+jobrake academictransfer search -n 2000 -o academictransfer.jsonl
 jobrake academictransfer search -q economics --vacancy-type scientific -n 10 --details
 ```
 
@@ -26,7 +26,7 @@ jobs = asyncio.run(
 
 `--vacancy-type` matches the tabs on AcademicTransfer's jobs page: `scientific` for academic roles,
 `non_scientific` for support and administrative roles, or `all` (the default).
-If you want the entire active board, bump `--results` up (for example `-n 1000`).
+If you want the entire active board, bump `--results` up (for example `-n 2000`).
 
 ## Fields
 
