@@ -165,7 +165,6 @@ def _place(place: Json) -> dict[str, Any]:
         "name": ", ".join(filter(None, (city, region, country))),
         "city": city,
         "region": region,
-        "country_code": country,
         "latitude": place.get("latitude"),
         "longitude": place.get("longitude"),
     }

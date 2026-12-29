@@ -15,7 +15,7 @@ def _csv(jobs: list[JobDict]) -> str:
     and ``site_data`` holds the site's fields as JSON.
     """
     buf = io.StringIO()
-    writer = csv.DictWriter(buf, fieldnames=JOB_FIELDS, restval="", lineterminator="\n")
+    writer = csv.DictWriter(buf, fieldnames=JOB_FIELDS, lineterminator="\n")
     writer.writeheader()
     writer.writerows(
         {

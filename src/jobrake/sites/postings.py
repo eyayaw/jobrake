@@ -44,7 +44,7 @@ def _merge(card: JobDict, record: JobDict) -> JobDict:
     kept = _values(record)
     if "site_data" in kept:
         # site_data holds separate fields, so the record's keys join the card's.
-        kept["site_data"] = (card.get("site_data") or {}) | kept["site_data"]
+        kept["site_data"] = card.get("site_data", {}) | kept["site_data"]
     return make_job(**(card | kept))
 
 

@@ -296,7 +296,7 @@ def _slug(label: str | None) -> str | None:
 def employment_type(label: str | None) -> str | None:
     """Return a site's employment label as a snake_case slug such as ``full_time``, or None."""
     slug = _slug(label)
-    return _EMPLOYMENT_ALIASES.get(slug, slug) if slug else None
+    return _EMPLOYMENT_ALIASES.get(slug, slug)
 
 
 # Lever's API sends onsite, where https://github.com/lever/postings-api lists on-site.

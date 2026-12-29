@@ -27,7 +27,6 @@ from jobrake.utils import (
     checked,
     cutoff,
     epoch_ms_to_iso,
-    finite,
     html_text,
     split_url,
     unrake,
@@ -61,11 +60,11 @@ def _place(card: dict[str, Any]) -> dict[str, Any]:
     if not name:
         return {}
     place = {"name": name, "country_code": as_str(card.get("country"))}
-    latitude, longitude = finite(card.get("latitude")), finite(card.get("longitude"))
+    point = card.get("latitude"), card.get("longitude")
     # StepStone sends 0, 0 for a posting without a point, single-city ones included. A single zero
     # is a real coordinate, as for a city on the prime meridian or the equator.
-    if latitude is not None and longitude is not None and (latitude, longitude) != (0, 0):
-        place["latitude"], place["longitude"] = latitude, longitude
+    if point != (0, 0):
+        place["latitude"], place["longitude"] = point
     return place
 
 
@@ -96,7 +95,7 @@ def _parse_card(listing: dict[str, Any]) -> JobDict:
         expires_at=epoch_ms_to_iso(listing.get("dateExpire"), name="expires_at", url=url),
         site_data={
             "section": listing.get("section"),
-            "labels": listing.get("listingLabels") or None,
+            "labels": listing.get("listingLabels"),
         },
     )
 
@@ -150,8 +149,8 @@ def _block_place(posting: dict[str, Any], label: str | None) -> dict[str, Any]:
         "city": city,
         "region": as_str(address.get("addressRegion")),
         "country_code": as_str(address.get("addressCountry")),
-        "latitude": finite(geo.get("latitude")),
-        "longitude": finite(geo.get("longitude")),
+        "latitude": geo.get("latitude"),
+        "longitude": geo.get("longitude"),
     }
 
 

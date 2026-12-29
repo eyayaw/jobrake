@@ -191,13 +191,11 @@ def _parse_details(payload: dict[str, Any]) -> dict[str, Any]:
         *([{"name": primary, "country_code": country.get("alpha2Code")}] if primary else []),
         *({"name": name} for name in as_list(info.get("additionalLocations"))),
     ]
-    start = as_str(info.get("startDate"))
     return {
         "url": as_str(info.get("externalUrl")),
-        "title": as_str(info.get("title")),
+        "title": info.get("title"),
         "description": html_text(as_str(info.get("jobDescription")) or ""),
-        "date": start,
-        "posted_at": start,
+        "posted_at": as_str(info.get("startDate")),
         "employment_type": employment_type(as_str(info.get("timeType"))),
         "locations": locations,
     }
