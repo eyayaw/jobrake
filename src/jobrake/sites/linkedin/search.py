@@ -21,8 +21,6 @@ MAX_START = 1000  # the guest API stops serving past this offset
 
 def _parse_page(html: str) -> tuple[list[JobDict], int]:
     """Parse card summaries, and count every card LinkedIn served, parsable or not."""
-    # Search cards contain only summary fields. posting_fields() reads the detail fields from
-    # each posting page.
     soup = parse_html(html)
     cards = soup.find_all("div", class_="base-search-card")
     jobs = []

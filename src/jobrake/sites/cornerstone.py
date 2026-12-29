@@ -37,23 +37,22 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# The API caps a page at 1,000 requisitions (measured 2026-11-24 on Henkel's board of 1,037).
+# The API caps a page at 1,000 requisitions (measured 2026-11-24).
 PAGE_SIZE = 1000
 EXAMPLE_BOARD = "https://worldbankgroup.csod.com/ux/ats/careersite/1/home?c=worldbankgroup"
 
 # A career site lives at https://<tenant>.csod.com/ux/ats/careersite/<id>/home?c=<corp>.
 # Its HTML embeds csod.context with an anonymous bearer token, the board's culture, and the
-# regional cloud API host (measured 2026-11-24: us.api.csod.com on World Bank Group and Project
-# HOPE; eu-fra.api.csod.com on Henkel).
+# regional cloud API host, such as us.api.csod.com or eu-fra.api.csod.com.
 _HOST = re.compile(rf"({HOST_LABEL})\.csod\.com")
 # The home page, or a requisition page on the same career site.
 _PATH = re.compile(
     r"/ux/ats/careersite/0*([1-9][0-9]*)/home(?:/requisition/[0-9]+)?/?", re.IGNORECASE
 )
 _CONTEXT = re.compile(r"\bcsod\.context\s*=\s*")
-# In Cornerstone's cultures 1 to 51 (measured 2026-11-24 on Henkel's board), a short date is three
-# numbers with the year first or last. The separators vary: "/", ". ", right-to-left marks, or a
-# trailing Bulgarian year mark. Thai years count in the Buddhist Era, as in 24/11/2569.
+# In Cornerstone's cultures 1 to 51 (measured 2026-11-24), a short date is three numbers with the
+# year first or last. The separators vary: "/", ". ", right-to-left marks, or a trailing Bulgarian
+# year mark. Thai years count in the Buddhist Era, as in 24/11/2569.
 _NUMBERS = re.compile(r"[0-9]+")
 _BUDDHIST_ERA = 543
 # Regions whose .NET short date format puts month before day (M/d/yyyy).
@@ -160,8 +159,7 @@ async def _fetch_context(fetcher: Fetcher, site: _CareerSite, board: str) -> _Co
     # and then pages the API host, whose robots.txt holds no rules (checked 2026-11-24), so it
     # does not wait.
     result = await fetcher.fetch(site.board_url)
-    # An unknown careerSiteId redirects to /error.aspx with HTTP 200 (measured 2026-11-24 on
-    # worldbankgroup.csod.com with careerSiteId 99999).
+    # An unknown careerSiteId redirects to /error.aspx with HTTP 200 (measured 2026-11-24).
     if result.status == 200 and split_url(result.url).path.lower().endswith("/error.aspx"):
         raise Stopped(unknown)
     return read_html(
@@ -298,7 +296,7 @@ async def search(
         "cities": [],
         "placeID": "",
         # Both radius and postingsWithinDays must be null when unfiltered; guessed numbers
-        # returned nothing (measured 2026-11-23 on the World Bank Group's board).
+        # returned nothing (measured 2026-11-23).
         "radius": None,
         # The API filters posting age in whole days (measured 2026-11-24), so hours round up.
         "postingsWithinDays": math.ceil(max_age_hours / 24) if max_age_hours is not None else None,
