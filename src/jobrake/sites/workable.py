@@ -18,11 +18,6 @@ logger = logging.getLogger(__name__)
 API_URL = "https://apply.workable.com/api/v1/widget/accounts"
 
 
-def _texts(source: dict[str, Any], keys: tuple[str, ...]) -> tuple[str, ...]:
-    """Return the stripped text under each key, using an empty string where a key holds none."""
-    return tuple((as_str(source.get(key)) or "").strip() for key in keys)
-
-
 def _parse_posting(
     posting: dict[str, Any], company: str | None, describe: Callable[[str], str]
 ) -> JobDict:
@@ -36,7 +31,11 @@ def _parse_posting(
     # so a place with a country name but no code is still kept.
     locations = [
         {
-            "name": ", ".join(filter(None, _texts(place, ("city", "region", "country")))),
+            "name": ", ".join(
+                text
+                for key in ("city", "region", "country")
+                if (text := (as_str(place.get(key)) or "").strip())
+            ),
             "city": place.get("city"),
             "region": place.get("region"),
             "country_code": place.get("countryCode"),
