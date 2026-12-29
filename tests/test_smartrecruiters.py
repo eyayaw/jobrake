@@ -20,7 +20,6 @@ CARDS = [
     {
         "id": "744000158197889",
         "name": "Product Industrialization Expert_PS_RBCW      ",
-        "uuid": "b0c659eb-1383-4fdd-a03c-24711d941217",
         "refNumber": "REF299568F",
         "company": {"identifier": "BoschGroup", "name": "Bosch Group"},
         "releasedDate": "2026-10-28T02:14:12.200Z",
@@ -41,8 +40,6 @@ CARDS = [
     {
         "id": "744000158108729",
         "name": "Roadside Assistance Territory Manager, Southwest region",
-        "uuid": "e992ef56-d16e-47bb-a0d0-0cf05b843f58",
-        "refNumber": "REF299550L",
         "company": {"identifier": "BoschGroup", "name": "Bosch Group"},
         "releasedDate": "2026-10-27T17:07:18.526Z",
         "location": {

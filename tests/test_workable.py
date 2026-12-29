@@ -19,7 +19,6 @@ POSTINGS = [
         "telecommuting": True,
         "department": "Science",
         "url": "https://apply.workable.com/j/9E2A4C02C7",
-        "shortlink": "https://apply.workable.com/j/9E2A4C02C7",
         "application_url": "https://apply.workable.com/j/9E2A4C02C7/apply",
         "published_on": "2026-09-02",
         "country": "France",
@@ -45,7 +44,6 @@ POSTINGS = [
         "telecommuting": False,
         "department": "Wild Card",
         "url": "https://apply.workable.com/j/0BD8C06DB3",
-        "shortlink": "https://apply.workable.com/j/0BD8C06DB3",
         "application_url": "https://apply.workable.com/j/0BD8C06DB3/apply",
         "published_on": "2024-10-17",
         "country": "United States",
@@ -58,7 +56,6 @@ POSTINGS = [
                 "countryCode": "US",
                 "city": "",
                 "region": None,
-                "hidden": False,
             }
         ],
         "description": "<p>Apply to this one!<br></p><p></p><p><strong>Requirements</strong></p>",
@@ -125,9 +122,6 @@ def test_a_board_parses_into_records():
     }
     london = {
         **POSTINGS[0],
-        "city": "London",
-        "state": "England",
-        "country": "United Kingdom",
         "locations": [place],
     }
     fetcher = StubFetcher({"accounts/huggingface": board([POSTINGS[0], london, POSTINGS[0]])})

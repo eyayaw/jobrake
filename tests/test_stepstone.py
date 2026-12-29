@@ -259,18 +259,18 @@ def test_a_page_whose_employer_address_does_not_parse_is_left_out() -> None:
 
 
 @pytest.mark.parametrize(
-    ("label", "street", "locality", "name"),
+    ("label", "locality", "name"),
     [
         # The first city's address under the card's label, as on posting 14611747 (2026-11-15).
-        ("Darmstadt, Bensheim ", "Rheinstr. 21", "Darmstadt", "Darmstadt, Bensheim"),
+        ("Darmstadt, Bensheim ", "Darmstadt", "Darmstadt, Bensheim"),
         # The label again in addressLocality, as on posting 10002139.
-        ("Berlin, Bonn, Hamburg", "", "Berlin, Bonn, Hamburg", "Berlin, Bonn, Hamburg"),
+        ("Berlin, Bonn, Hamburg", "Berlin, Bonn, Hamburg", "Berlin, Bonn, Hamburg"),
         # A label the page escapes, here for its quotes.
-        ('Hamburg "Hafen", Kiel', "Am Kai 1", "Hamburg", 'Hamburg "Hafen", Kiel'),
+        ('Hamburg "Hafen", Kiel', "Hamburg", 'Hamburg "Hafen", Kiel'),
     ],
 )
-def test_a_page_keeps_the_label_of_a_posting_open_in_several_cities(label, street, locality, name):
-    address = {"streetAddress": street, "addressLocality": locality, "addressCountry": "DE"}
+def test_a_page_keeps_the_label_of_a_posting_open_in_several_cities(label, locality, name):
+    address = {"addressLocality": locality, "addressCountry": "DE"}
     block = {"@type": "JobPosting", "jobLocation": {"address": address}}
     meta = json.dumps({"location": label}, separators=(",", ":"))  # as compact as the page's
     page = (

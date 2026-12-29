@@ -87,15 +87,14 @@ def shown(first, last, total, words="Results {} \N{EN DASH} {} of {}"):
     return words.format(first, last, total)
 
 
-def table(rows, count=None):
-    count = count or shown(1, 25, 9544)
+def table(rows, count):
     return page(
         f'<div class="searchResultsShell"><span class="paginationLabel">{count}</span>'
         f'<table id="searchresults"><tbody>{"".join(rows)}</tbody></table></div>'
     )
 
 
-def tiles(items, count="Showing 1 to 10 of 87 Jobs"):
+def tiles(items, count):
     return page(
         f'<span id="tile-search-results-label">{count}</span>'
         f'<ul id="job-tile-list">{"".join(items)}</ul>'

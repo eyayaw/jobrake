@@ -75,9 +75,6 @@ VU_DETAILS = VU | {
 # Two of their employers from the lookup, fetched the same day, without logos and addresses.
 EMPLOYERS_ANSWER = json.dumps(
     {
-        "count": 2,
-        "next": None,
-        "previous": None,
         "results": [
             {
                 "id": 676,

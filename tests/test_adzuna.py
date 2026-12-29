@@ -31,7 +31,6 @@ SESSION_OK = FetchResult(
 CARDS: list[dict[str, object]] = [
     {
         "id": "5575618204",
-        "numeric_id": "5575618204",
         "title": "Commodities Macro Analyst",
         "company": "DRW",
         "location_raw": "London",
@@ -43,7 +42,6 @@ CARDS: list[dict[str, object]] = [
     },
     {
         "id": "5960371925",
-        "numeric_id": "5960371925",
         "title": "Economist",
         "company": "Cameron Clarke Associates",
         "location_raw": "London, UK, WC1X 8HB",
@@ -56,7 +54,6 @@ CARDS: list[dict[str, object]] = [
     },
     {
         "id": "5960462755",
-        "numeric_id": "5960462755",
         "title": "Economist",
         "company": "International Coffee Organisation",
         "location_raw": "London",
@@ -143,30 +140,12 @@ DIRECT_HTML = (
 )
 
 
-def _search_page(
-    docs: Sequence[object], total: int, current_page: int = 1, per_page: int = 50
-) -> str:
-    return json.dumps(
-        {
-            "contract": {
-                "results": {
-                    "docs": docs,
-                    "pager": {
-                        "current_page": current_page,
-                        "entries_per_page": str(per_page),
-                        "total_entries": total,
-                    },
-                }
-            }
-        }
-    )
+def _search_page(docs: Sequence[object], total: int) -> str:
+    return json.dumps({"contract": {"results": {"docs": docs, "pager": {"total_entries": total}}}})
 
 
 def _numbered(count: int, start: int = 1) -> list[dict[str, object]]:
-    return [
-        {**CARDS[0], "id": str(5000000000 + index), "numeric_id": str(5000000000 + index)}
-        for index in range(start, start + count)
-    ]
+    return [{**CARDS[0], "id": str(5000000000 + index)} for index in range(start, start + count)]
 
 
 def _details_search(
@@ -297,8 +276,8 @@ def test_search_routes_the_edition_and_converts_radius_and_age(
 
 def test_search_asks_for_each_page_by_number() -> None:
     # One card repeats across the page boundary.
-    page1 = _search_page(_numbered(50, start=1), total=80, current_page=1)
-    page2 = _search_page(_numbered(30, start=50), total=80, current_page=2)
+    page1 = _search_page(_numbered(50, start=1), total=80)
+    page2 = _search_page(_numbered(30, start=50), total=80)
     fetcher = PagedFetcher([SESSION_OK, page1, page2])
     jobs = asyncio.run(adzuna.search(fetcher, country="gb", results=100))
     assert len(jobs) == 79
@@ -310,9 +289,7 @@ def test_search_stops_at_the_page_cap_and_warns(caplog, per_page: int, total: in
     # Adzuna answers a page past the cap with the last one again, so short pages stop at the cap
     # too, and warn though the reported total fits in 20 full pages.
     pages = [
-        _search_page(
-            _numbered(per_page, start=1 + per_page * index), total=total, current_page=index + 1
-        )
+        _search_page(_numbered(per_page, start=1 + per_page * index), total=total)
         for index in range(adzuna.MAX_PAGES)
     ]
     fetcher = PagedFetcher([SESSION_OK, *pages, pages[-1]])

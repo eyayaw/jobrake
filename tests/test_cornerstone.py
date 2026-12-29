@@ -18,18 +18,15 @@ HENKEL_API = "https://eu-fra.api.csod.com/rec-job-search/external/jobs"
 
 def board_html(
     *,
-    corp: str = "worldbankgroup",
     cloud: str = "https://us.api.csod.com/",
     token: str = "anon-token-1",
     culture_id: int = 1,
     culture_name: str = "en-US",
 ) -> str:
     context = {
-        "corp": corp,
-        "user": -100,
         "cultureID": culture_id,
         "cultureName": culture_name,
-        "endpoints": {"cloud": cloud, "api": "/"},
+        "endpoints": {"cloud": cloud},
         "token": token,
     }
     return (
@@ -75,12 +72,7 @@ HENKEL_REQUISITION = {
 
 def page(requisitions, total=None):
     total = len(requisitions) if total is None else total
-    return json.dumps(
-        {
-            "status": "Success",
-            "data": {"totalCount": total, "requisitions": requisitions, "filters": []},
-        }
-    )
+    return json.dumps({"data": {"totalCount": total, "requisitions": requisitions}})
 
 
 def numbered(count, start=1):
@@ -146,7 +138,6 @@ def test_search_uses_the_boards_regional_api_host_and_culture_dates():
         {
             "henkel.csod.com": ok(
                 board_html(
-                    corp="henkel",
                     cloud="https://eu-fra.api.csod.com/",
                     token="eu-tok",
                     culture_id=2,
@@ -213,9 +204,7 @@ def test_short_dates_read_in_every_culture(raw, culture, expected):
     fetcher = StubFetcher(
         {
             "henkel.csod.com": ok(
-                board_html(
-                    corp="henkel", cloud="https://eu-fra.api.csod.com/", culture_name=culture
-                )
+                board_html(cloud="https://eu-fra.api.csod.com/", culture_name=culture)
             ),
             HENKEL_API: ok(page([requisition], total=1)),
         }
@@ -306,7 +295,7 @@ def test_a_posting_url_names_its_career_site():
     posting_url = "https://PROJECTHOPE.csod.com/ux/ats/careersite/2/home/requisition/2001"
     fetcher = StubFetcher(
         {
-            "projecthope.csod.com": ok(board_html(corp="projecthope")),
+            "projecthope.csod.com": ok(board_html()),
             WB_API: ok(page([{**WB_REQUISITIONS[0], "requisitionId": 2001}], total=1)),
         }
     )

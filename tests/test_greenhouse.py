@@ -8,12 +8,11 @@ from fakes import StubFetcher, ok
 from jobrake.sites import greenhouse
 
 # Two postings from boards-api.greenhouse.io/v1/boards/airbnb/jobs?content=true, fetched 2026-10-28,
-# trimmed to the fields jobrake reads plus updated_at and internal_job_id, with each description cut
-# to a block or two of one short sentence.
+# trimmed to the fields jobrake reads plus updated_at, with each description cut to a block or two of
+# one short sentence.
 POSTINGS = [
     {
         "id": 8285171,
-        "internal_job_id": 3583414,
         "title": "Strategic Finance & Analytics Intern (MBA)",
         "company_name": "Airbnb",
         "location": {"name": "United States"},
@@ -29,7 +28,6 @@ POSTINGS = [
     },
     {
         "id": 8264827,
-        "internal_job_id": 3576058,
         "title": "Gestionnaire, Excellence de la prestation de services",
         "company_name": "Airbnb",
         "location": {"name": "Ontario, Canada, Quebec, Canada"},

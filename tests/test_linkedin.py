@@ -17,12 +17,12 @@ from jobrake.sites.linkedin import client
 pytestmark = pytest.mark.usefixtures("unlimited")
 
 
-def linkedin_card(job_id, title="Economist", company="Acme"):
+def linkedin_card(job_id):
     return f"""
     <div class="base-search-card">
       <a class="base-card__full-link" href="https://www.linkedin.com/jobs/view/{job_id}?trk=x"></a>
-      <span class="sr-only">{title}</span>
-      <h4 class="base-search-card__subtitle"><a>{company}</a></h4>
+      <span class="sr-only">Economist</span>
+      <h4 class="base-search-card__subtitle"><a>Acme</a></h4>
       <div class="base-search-card__metadata">
         <span class="job-search-card__location">Seattle, WA</span>
         <time datetime="2026-08-01"></time>

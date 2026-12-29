@@ -94,11 +94,11 @@ def test_company_lookup_stops_on_a_failed_or_unreadable_answer(response):
 
 def test_places_lists_edition_suggestions():
     hits = [
-        {"suggestion": "Boston, MA", "payload": {"locationType": "CITY", "population": 589141}},
+        {"suggestion": "Boston, MA"},
         {},  # a malformed candidate is omitted, keeping its siblings
-        {"suggestion": "   ", "payload": {"locationType": "CITY"}},
-        {"suggestion": "Boston Common, MA", "payload": {"locationType": {"bad": 1}}},
-        {"suggestion": "Boston Massacre Marker, MA", "payload": {"locationType": "MISC"}},
+        {"suggestion": "   "},
+        {"suggestion": "Boston Common, MA"},
+        {"suggestion": "Boston Massacre Marker, MA"},
     ]
     fetcher = StubFetcher({"suggestions/location": ok(json.dumps(hits))})
     assert asyncio.run(indeed.places(fetcher, "boston", country="us")) == [
@@ -306,19 +306,16 @@ POSTING = {
 }
 
 
-def rich_job(**overrides):
-    return POSTING | overrides
-
-
-def parse_one(job):
-    payload = {"data": {"jobSearch": {"pageInfo": {}, "results": [{"job": job}]}}}
+def parse_one(**overrides):
+    results = [{"job": POSTING | overrides}]
+    payload = {"data": {"jobSearch": {"pageInfo": {}, "results": results}}}
     fetcher = StubFetcher({"apis.indeed.com": ok(json.dumps(payload))})
     (parsed,) = asyncio.run(indeed.search(fetcher, query="x", country="us"))
     return parsed
 
 
 def test_a_posting_parses_into_a_whole_record():
-    assert parse_one(POSTING) == {
+    assert parse_one() == {
         "site": "indeed",
         "id": "7d5b43132c74afc5",
         "url": "https://www.indeed.com/viewjob?jk=7d5b43132c74afc5",
@@ -354,9 +351,7 @@ def test_a_posting_parses_into_a_whole_record():
 
 
 def test_indeed_omits_the_detail_a_posting_lacks():
-    job = parse_one(
-        rich_job(compensation=None, recruit=None, attributes=[], employer=None, language="   ")
-    )
+    job = parse_one(compensation=None, recruit=None, attributes=[], employer=None, language="   ")
     # untagged is not evidence of on-site
     assert {"salary_min", "apply_url", "employment_type", "workplace_type", "language"}.isdisjoint(
         job
@@ -377,18 +372,18 @@ def test_indeed_omits_the_detail_a_posting_lacks():
 )
 def test_indeed_single_bound_salaries(period, salary_range, salary):
     compensation = {"baseSalary": {"unitOfWork": period, "range": salary_range}}
-    job = parse_one(rich_job(compensation=compensation))
+    job = parse_one(compensation=compensation)
     assert {key: value for key, value in job.items() if key.startswith("salary_")} == salary
 
 
 def test_a_description_keeps_requirements_written_in_braces():
     text = "Required {python: 3 years; sql: 2 years}"
-    assert parse_one(rich_job(description={"html": f"<p>{text}</p>"}))["description"] == text
+    assert parse_one(description={"html": f"<p>{text}</p>"})["description"] == text
 
 
 def test_indeed_reads_the_workplace_from_its_exact_tags():
     def workplace(*labels):
-        job = parse_one(rich_job(attributes=[{"label": label} for label in labels]))
+        job = parse_one(attributes=[{"label": label} for label in labels])
         return job.get("workplace_type")
 
     assert workplace("Remote") == "remote"

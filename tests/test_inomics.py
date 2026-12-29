@@ -135,14 +135,14 @@ def test_a_search_reads_every_block_of_cards_and_sends_its_filters():
 
 
 def test_a_search_keeps_the_first_results():
-    fetcher = StubFetcher({"ajax/filter": ok(_answer("".join(CARDS[:2]), total=40))})
+    fetcher = StubFetcher({"ajax/filter": ok(_answer("".join(CARDS), total=40))})
     jobs = asyncio.run(inomics.search(fetcher, results=1))
     assert [job["id"] for job in jobs] == ["1555720"]
     assert "job=job&" in fetcher.requests[0]
 
 
 def test_a_search_sent_fewer_postings_than_counted_returns_them_with_a_warning(caplog):
-    fetcher = StubFetcher({"ajax/filter": ok(_answer("".join(CARDS[:2]), total=40))})
+    fetcher = StubFetcher({"ajax/filter": ok(_answer("".join(CARDS), total=40))})
     jobs = asyncio.run(inomics.search(fetcher, results=30))
     assert [job["id"] for job in jobs] == ["1555720", "1555749"]
     assert "reported 40 postings but sent 2" in caplog.text
