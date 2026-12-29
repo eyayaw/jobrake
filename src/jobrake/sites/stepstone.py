@@ -86,12 +86,9 @@ def _parse_card(listing: dict[str, Any]) -> JobDict:
         title=unescape(as_str(listing.get("title")) or ""),
         company=listing.get("companyName"),
         locations=[_place(listing)],
-        date=epoch_ms_to_iso(listing.get("datePosted"), name="date", url=url),
         company_logo=as_str(listing.get("companyLogoURL")),
         language=as_str(listing.get("language")),
-        posted_at=epoch_ms_to_iso(
-            listing.get("dateOriginal") or listing.get("datePosted"), name="posted_at", url=url
-        ),
+        posted_at=epoch_ms_to_iso(listing.get("datePosted"), name="posted_at", url=url),
         expires_at=epoch_ms_to_iso(listing.get("dateExpire"), name="expires_at", url=url),
         site_data={
             "section": listing.get("section"),
