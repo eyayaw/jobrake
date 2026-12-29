@@ -61,10 +61,9 @@ WINDOW = 11.6  # seconds per fabric window, with 0.1 s beyond the measured limit
 REQUESTS = 5  # requests per fabric window
 FABRICS_WANTED = len(FABRICS)  # distinct fabrics to look for before every request is pinned
 DISCOVERY = 12  # unpinned requests to spend looking for them
-# LinkedIn refuses some requests however slow the pace, and in our runs it refused a retry about as
-# often as a first attempt (measured 2026-11-11). Each retry therefore cuts the odds of a
-# persistent 429, which ends a search or leaves a posting unread. A retry waits RETRY_DELAY only
-# after every fabric refused it.
+# LinkedIn refuses some requests however slow the pace, and a retry about as often as a first
+# attempt (measured 2026-11-11). Each retry therefore cuts the odds of a persistent 429, which ends
+# a search or leaves a posting unread. A retry waits RETRY_DELAY only after every fabric refused it.
 RETRIES = 5
 
 # Match HTTPX's default: https://www.python-httpx.org/api/#asyncclient.
