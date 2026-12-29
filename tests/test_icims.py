@@ -5,7 +5,7 @@ import json
 import logging
 
 import pytest
-from fakes import PagedFetcher, StubFetcher, network_down, not_found, ok
+from fakes import PagedFetcher, StubFetcher, network_down, not_found, ok, progress
 
 from jobrake import Stopped
 from jobrake.fetchkit import FetchResult
@@ -165,8 +165,7 @@ def test_a_search_reads_each_page_up_to_the_last(caplog):
     assert [job["id"] for job in jobs] == [f"careers-usu:{n}" for n in range(5)]
     # The portal's own pager links drop the keyword, so every page's request names it.
     assert fetcher.requests == [f"{SEARCH}&searchKeyword=professor&pr={n}" for n in range(3)]
-    progress = [record.progress for record in caplog.records if hasattr(record, "progress")]
-    assert progress == [(2, 6), (4, 6), (5, 5)]
+    assert progress(caplog) == [(2, 6), (4, 6), (5, 5)]
 
 
 def test_a_search_that_matches_nothing_is_empty():

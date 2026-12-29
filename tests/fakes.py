@@ -44,6 +44,10 @@ class StubFetcher:
         self.closed += 1
 
 
+def progress(caplog):
+    return [record.progress for record in caplog.records if hasattr(record, "progress")]
+
+
 def ok(text: str) -> FetchResult:
     return FetchResult(url="stub", status=200, text=text)
 
