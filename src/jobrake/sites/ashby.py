@@ -34,10 +34,8 @@ def _salary(compensation: dict[str, Any]) -> dict[str, Any]:
 
 def _place(source: dict[str, Any]) -> dict[str, Any]:
     """Read the place of a posting or of one of its ``secondaryLocations``."""
-    address = as_dict(source.get("address"))
-    # A posting's address nests under postalAddress. Ashby documents a secondary location's address
-    # without it but nests it too, so both forms are read.
-    address = as_dict(address.get("postalAddress")) or address
+    # Ashby documents a secondary location's address without postalAddress but nests it there too.
+    address = as_dict(as_dict(source.get("address")).get("postalAddress"))
     # addressCountry is a name, such as USA, so no place carries a country code.
     return {
         "name": source.get("location"),
@@ -51,21 +49,14 @@ def _parse_posting(posting: dict[str, Any]) -> JobDict:
     Build a record from one entry of a board's ``jobs`` list.
 
     Raises:
-        TypeError: The posting lacks a ``jobUrl``, or an ID in ``id`` or at its end.
+        TypeError: The posting lacks an ``id`` or a ``jobUrl``.
     """
-    url = as_str(posting.get("jobUrl"))
-    # Ashby's documentation lists no id. Every posting carried one on 2026-10-28,
-    # and the last part of its jobUrl was the same ID, which stands in without it.
-    # Plain splitting reads that part without raising on a malformed URL.
-    posting_id = as_str(posting.get("id"))
-    if not posting_id and url:
-        posting_id = url.split("?", 1)[0].split("#", 1)[0].rstrip("/").rsplit("/", 1)[-1]
     compensation = as_dict(posting.get("compensation"))
     others = map(as_dict, as_list(posting.get("secondaryLocations")))
     return make_job(
         site="ashby",
-        id=posting_id,
-        url=url,
+        id=posting.get("id"),  # Ashby's documentation leaves it out, but every posting has one
+        url=posting.get("jobUrl"),
         title=posting.get("title"),
         company=None,  # the response never names the employer
         locations=[_place(posting), *map(_place, others)],
