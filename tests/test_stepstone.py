@@ -125,6 +125,13 @@ def test_an_escaped_title_is_decoded() -> None:
     assert job["title"] == "(Associate) Manager Data Science & AI (m/w/d)"
 
 
+def test_a_title_sent_unescaped_keeps_its_ampersand() -> None:
+    plain = {**CARDS[0], "title": "Einkauf&regionaler Vertrieb"}
+    [job] = asyncio.run(stepstone.search(PagedFetcher([_page([plain], 1)]), query="data"))
+
+    assert job["title"] == "Einkauf&regionaler Vertrieb"
+
+
 def test_a_card_on_the_prime_meridian_keeps_its_coordinates() -> None:
     greenwich = {**CARDS[0], "location": "Greenwich", "latitude": 51.48, "longitude": 0.0}
     [job] = asyncio.run(stepstone.search(PagedFetcher([_page([greenwich], 1)]), query="data"))
