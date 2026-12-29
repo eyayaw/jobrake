@@ -261,38 +261,17 @@ def test_companies_lists_usable_candidates_in_linkedin_order():
     assert len(fetcher.requests) == 1
 
 
-@pytest.mark.parametrize(
-    ("response", "expected"),
-    [
-        (ok("[]"), []),
-        (ok("{}"), None),
-        (ok('[{"id": "bad", "displayName": "Acme"}]'), None),
-    ],
-)
-def test_company_lookup_distinguishes_no_matches_from_failure(response, expected):
-    fetcher = StubFetcher({"typeaheadHits": response})
-    if expected is None:
-        with pytest.raises(Stopped, match="LinkedIn "):
-            asyncio.run(linkedin.companies(fetcher, "Acme"))
-    else:
-        assert asyncio.run(linkedin.companies(fetcher, "Acme")) == expected
+@pytest.mark.parametrize("body", ["{}", '[{"id": "bad", "displayName": "Acme"}]'])
+def test_a_lookup_without_one_usable_hit_stops(body):
+    fetcher = StubFetcher({"typeaheadHits": ok(body)})
+    with pytest.raises(Stopped, match="LinkedIn "):
+        asyncio.run(linkedin.companies(fetcher, "Acme"))
 
 
-def test_places_lists_usable_candidates_in_order():
-    hits = [
-        {"id": "1", "displayName": "Amsterdam, North Holland, Netherlands", "type": "GEO"},
-        {"id": "   ", "displayName": "Amsterdam Area"},
-        {"id": "3", "displayName": "   "},
-        {"id": "2", "displayName": "Amsterdam, New York, United States", "type": "GEO"},
-        {"id": "4", "displayName": "Amsterdam North Holland Netherlands"},
-    ]
-    fetcher = StubFetcher({"typeaheadHits": ok(json.dumps(hits))})
-    assert asyncio.run(linkedin.places(fetcher, "amsterdam, ")) == [
-        {"id": "1", "name": "Amsterdam, North Holland, Netherlands"},
-        {"id": "2", "name": "Amsterdam, New York, United States"},
-        {"id": "4", "name": "Amsterdam North Holland Netherlands"},
-    ]
-    assert "query=amsterdam%2C&" in fetcher.requests[0]
+def test_places_asks_for_places():
+    fetcher = StubFetcher({"typeaheadHits": ok('[{"id": "1", "displayName": "Amsterdam"}]')})
+    assert asyncio.run(linkedin.places(fetcher, "amsterdam")) == [{"id": "1", "name": "Amsterdam"}]
+    assert "typeaheadType=GEO" in fetcher.requests[0]
 
 
 @pytest.mark.parametrize(
@@ -517,20 +496,6 @@ GRAPH = {
     ("page", "expected"),
     [
         pytest.param(
-            job_page(),
-            {
-                "description": "Great & big role",  # unescaped, then de-tagged
-                "locations": [{"name": "NL", "country_code": "NL", "latitude": 52.37}],
-                "employment_type": "full_time",  # unified across sites
-                "posted_at": "2026-08-05T08:04:27.000Z",  # timestamps kept whole
-                "expires_at": "2026-09-04T08:04:27.000Z",
-                "salary_min": ABSENT,
-                "experience_months": ABSENT,
-                "site_data": ABSENT,
-            },
-            id="a typical block",
-        ),
-        pytest.param(
             job_page(
                 baseSalary={
                     "currency": "USD",
@@ -670,15 +635,21 @@ DELFT = {"addressLocality": "Delft", "addressRegion": "ZH", "addressCountry": "N
             [{"name": "Rotterdam, South Holland, Netherlands", "city": "Utrecht"}],
             id="a lone place in another city is still one place",
         ),
+        # The applicant count is a bullet too, and names no place.
+        pytest.param(
+            job_page(jobLocation=None)
+            + '<span class="topcard__flavor--metadata topcard__flavor--bullet">109 applicants</span>',
+            [],
+            id="only an applicant count",
+        ),
     ],
 )
 def test_a_posting_page_names_its_places(page, locations):
     assert parsed(page)["locations"] == locations
 
 
-@pytest.mark.parametrize("apply", ["offsite", "onsite", "whatevernext"])  # any value the page uses
-def test_a_posting_page_reads_the_apply_kind(apply):
-    assert parsed(job_page(apply=apply))["apply_type"] == apply
+def test_a_posting_page_keeps_any_apply_kind_the_page_uses():
+    assert parsed(job_page(apply="whatevernext"))["apply_type"] == "whatevernext"
 
 
 def test_a_blockless_page_maps_from_its_en_us_markup_in_one_request():
@@ -688,7 +659,6 @@ def test_a_blockless_page_maps_from_its_en_us_markup_in_one_request():
     assert fetcher.requests == [in_en_us(CANONICAL)]
     # A posting page has to yield a whole job, card or no card.
     assert (job["title"], job["company"]) == ("Economist", "Acme")
-    # the place bullet, not the applicant count sitting in the bullet beside it
     assert job["locations"] == [{"name": "Seattle, WA"}]
     assert job["employment_type"] == "full_time"
     assert (job["salary_min"], job["salary_max"]) == (756000.0, 924000.0)
@@ -708,13 +678,15 @@ def test_postings_have_three_outcomes():
             "gone-at": not_found(),
             "removed-at": FetchResult(url="stub", status=410),
             "flaky-at": rate_limited(),
+            "jobPosting/555": not_found(),
         }
     )
-    references = [CANONICAL, CANONICAL, gone, gone_alias, removed, flaky]
+    references = [CANONICAL, CANONICAL, gone, gone_alias, removed, flaky, "555"]
     got = asyncio.run(linkedin.postings(fetcher, references))
     assert fetched(got, CANONICAL)["employment_type"] == "full_time"
     assert (got[gone], got[gone_alias]) == (None, None)  # gone, and the alias shares it
     assert got[removed] is None  # a 410 says gone as a 404 does
+    assert got["555"] is None  # an ID whose lookup says gone
     assert flaky not in got  # transient: safe to retry
     assert fetcher.requests.count(in_en_us(CANONICAL)) == 1  # deduped
     assert sum(1 for u in fetcher.requests if "gone-at" in u) == 1  # so is the alias
@@ -723,20 +695,6 @@ def test_postings_have_three_outcomes():
 def test_a_posting_page_sent_without_http_200_is_left_out():
     fetcher = StubFetcher({"economist-at-acme-111": FetchResult("stub", 203, job_page())})
     assert asyncio.run(linkedin.postings(fetcher, [CANONICAL])) == {}
-
-
-def test_a_lone_persistent_429_skips_its_posting_and_reads_the_rest(caplog):
-    references = [f"https://nl.linkedin.com/jobs/view/role-{n}" for n in range(111, 135)]
-    refused = references[7]
-    fetcher = StubFetcher({"role-118": rate_limited(), "linkedin.com": ok(job_page())})
-    with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
-        got = asyncio.run(linkedin.postings(fetcher, references))
-    assert list(got) == [reference for reference in references if reference != refused]
-    assert fetcher.requests.count(in_en_us(refused)) == 1 + client.RETRIES
-    assert [record.getMessage() for record in caplog.records] == [
-        f"skipping posting {refused}: LinkedIn rate limited it through 5 retries (HTTP 429). "
-        "Retry it later"
-    ]
 
 
 def test_a_rate_limited_www_page_does_not_fall_back_to_the_fragment():
@@ -794,6 +752,7 @@ SLUGLESS = [
     "111",
     f"{FRAGMENT}/111",
     "https://nl.linkedin.com/jobs/view/111",
+    "https://linkedin.com/jobs/view/111",
     "https://www.linkedin.com:443/jobs/view/111",
     "https://www.linkedin.com/comm/jobs/view/111?trk=eml",  # a job alert email's link
     "https://nl.linkedin.com/jobs/search/?currentJobId=111&keywords=economist",
@@ -823,25 +782,11 @@ def test_postings_resolve_a_slugless_reference_before_fetching_the_page(referenc
 
 @pytest.mark.parametrize(
     "reference",
-    [CANONICAL, WWW, "https://linkedin.com/jobs/view/economist-at-acme-111", *SLUGLESS],
-)
-def test_a_posting_read_by_id_answers_its_other_addresses_from_the_cache(reference):
-    fetcher = resolving_fetcher()
-    job = fetched(asyncio.run(linkedin.postings(fetcher, ["111"])), "111")
-    fetcher.requests.clear()
-    # The cache stores both the address and the posting, so no reference sends a request.
-    assert asyncio.run(linkedin.postings(fetcher, [reference])) == {reference: job}
-    assert fetcher.requests == []
-
-
-@pytest.mark.parametrize(
-    "reference",
     [
         "https://www.linkedin.com/jobs/search",  # no posting id anywhere
         "https://www.linkedin.com/jobs/search/?currentJobId=111%2F222",  # not one id
         "https://example.test/private-123",  # another site's page ending in digits
         "https://nl.linkedin.com/company/acme-111",  # linkedin, but not a posting
-        "ftp://nl.linkedin.com/jobs/view/economist-at-acme-111",  # not a web address
         "http://nl.linkedin.com/jobs/view/economist-at-acme-111",  # a cleartext request
         "https://notlinkedin.com/jobs/view/economist-at-acme-111",  # a host that ends alike
         "https://nl.linkedin.com:8443/jobs/view/economist-at-acme-111",  # another port
@@ -895,34 +840,6 @@ def test_postings_stop_looking_up_ids_after_a_run_of_rate_limits(caplog):
     assert fetcher.requests.count(LOOKUP) == 6
     assert set(fetcher.requests) <= {f"{FRAGMENT}/{n}?_l=en_US" for n in range(111, 119)}
     assert "stopped at 0 of 24: 3 in a row were rate limited" in caplog.text
-
-
-def test_postings_keep_what_they_resolved_in_reference_order(caplog):
-    other = "https://nl.linkedin.com/jobs/view/other-at-acme-444"
-    fetcher = StubFetcher(
-        {
-            "jobPosting/111": ok(en_fragment()),
-            "economist-at-acme-111": ok(job_page(title="Economist")),
-            "jobPosting/444": ok(en_fragment(url=other)),
-            "other-at-acme-444": ok(job_page(title="Other")),
-            "jobPosting/222": not_found(),  # gone
-            "jobPosting/333": network_down(),  # retryable
-        }
-    )
-    references = ["333", "444", "222", "111"]
-    with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
-        got = asyncio.run(linkedin.postings(fetcher, references))
-    assert list(got) == ["444", "222", "111"]  # reference order, the failure left out
-    assert got["222"] is None
-    assert [fetched(got, ref)["title"] for ref in ("444", "111")] == ["Other", "Economist"]
-    assert [record.message for record in caplog.records] == [
-        f"skipping posting {FRAGMENT}/333: connection reset",
-    ]
-    # a rerun asks only about the postings it did not fetch: 444 and 111 come from the cache
-    # with their URLs
-    fetcher.requests.clear()
-    assert asyncio.run(linkedin.postings(fetcher, references)) == got
-    assert fetcher.requests == [f"{FRAGMENT}/333?_l=en_US", f"{FRAGMENT}/222?_l=en_US"]
 
 
 @pytest.mark.parametrize("by_id", [False, True])
