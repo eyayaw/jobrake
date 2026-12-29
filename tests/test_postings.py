@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 import pytest
-from fakes import StubFetcher
+from fakes import StubFetcher, progress
 
 from jobrake.models import JobDict, Stopped, make_job
 from jobrake.sites.postings import fill_details, postings_of, readable_url
@@ -62,10 +62,6 @@ class Reader:
         if isinstance(page, Exception):
             raise page
         return page
-
-
-def progress(caplog):
-    return [entry.progress for entry in caplog.records if hasattr(entry, "progress")]
 
 
 def test_a_filled_card_keeps_its_own_url():

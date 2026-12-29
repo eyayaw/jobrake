@@ -7,7 +7,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import pytest
-from fakes import StubFetcher, network_down, not_found, ok
+from fakes import StubFetcher, network_down, not_found, ok, progress
 
 from jobrake import Stopped
 from jobrake.fetchkit import FetchResult
@@ -52,10 +52,6 @@ class Search:
     def run(self, results: int, where: str | None = None) -> list[JobDict]:
         pages = offset_pages(self, posting, site="acme", where=where)
         return asyncio.run(collect("acme", pages, results))
-
-
-def progress(caplog):
-    return [record.progress for record in caplog.records if hasattr(record, "progress")]
 
 
 @pytest.mark.parametrize(
