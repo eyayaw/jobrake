@@ -121,8 +121,6 @@ def _parse_context(page: "BeautifulSoup") -> _Context:
         if not (match := _CONTEXT.search(text)):
             continue
         raw, _ = decoder.raw_decode(text, match.end())
-        if not isinstance(raw, dict):
-            raise TypeError("csod.context is not an object")
         token = (as_str(raw.get("token")) or "").strip()
         if not token:
             raise TypeError("csod.context holds no anonymous bearer token")

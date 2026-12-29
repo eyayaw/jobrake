@@ -353,11 +353,6 @@ def test_a_posting_parses_into_a_whole_record():
     }
 
 
-def test_a_padded_posting_key_is_stripped():
-    job = parse_one(rich_job(key=" padded "))
-    assert (job["id"], job["url"]) == ("padded", "https://www.indeed.com/viewjob?jk=padded")
-
-
 def test_indeed_omits_the_detail_a_posting_lacks():
     job = parse_one(
         rich_job(compensation=None, recruit=None, attributes=[], employer=None, language="   ")

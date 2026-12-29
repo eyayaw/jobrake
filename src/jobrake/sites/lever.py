@@ -19,11 +19,10 @@ API_URLS = ("https://api.lever.co/v0/postings", "https://api.eu.lever.co/v0/post
 def _description(posting: dict[str, Any]) -> str:
     # description already holds the opening, so the opening fields stay out.
     parts = [as_str(posting.get("description")) or ""]
-    for entry in as_list(posting.get("lists")):
-        if isinstance(entry, dict):
-            # The list name is plain text, and its content is bare <li> elements.
-            heading = escape(as_str(entry.get("text")) or "")
-            parts.append(f"<h3>{heading}</h3><ul>{as_str(entry.get('content')) or ''}</ul>")
+    for entry in map(as_dict, as_list(posting.get("lists"))):
+        # The list name is plain text, and its content is bare <li> elements.
+        heading = escape(as_str(entry.get("text")) or "")
+        parts.append(f"<h3>{heading}</h3><ul>{as_str(entry.get('content')) or ''}</ul>")
     parts += [as_str(posting.get(name)) or "" for name in ("salaryDescription", "additional")]
     # A section may be plain text, so a block of its own keeps it off its neighbor's line.
     return html_text("".join(f"<div>{part}</div>" for part in parts if part))

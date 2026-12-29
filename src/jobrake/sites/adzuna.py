@@ -260,11 +260,8 @@ def _parse_card(listing: dict[str, Any], edition: _Edition, meta: dict[str, _Car
     """
     posting_id = _card_id(listing.get("id"))
     direct = _text(listing.get("direct_link"))
-    link = split_url(direct or "")
     # A relative link to a details page names a posting Adzuna hosts. A land/ad link clicks out.
-    hosted = not (link.scheme or link.netloc) and link.path.startswith(
-        ("/details/", "/jobs/details/")
-    )
+    hosted = (direct or "").startswith(("/details/", "/jobs/details/"))
     url = f"{edition.jobs_base}/{'details' if hosted else 'land/ad'}/{posting_id}"
     employment, contract_type = _employment(listing)
     place = _text(listing.get("location_raw"))
