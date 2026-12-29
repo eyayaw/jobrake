@@ -8,7 +8,7 @@ other fields:
 ```sh
 jobrake academictransfer search -n 2000 -o academictransfer.jsonl
 jobrake academictransfer search -q economics --vacancy-type scientific -n 10 --details
-jobrake academictransfer search --function-type PhD Postdoc
+jobrake academictransfer search --function-type PhD Postdoc --company-ids 710
 ```
 
 ```python
@@ -59,11 +59,40 @@ If you want the entire active board, bump `--results` up (for example `-n 2000`)
 `PhD` and `PhD scholarship` are separate types, so ask for both to see every PhD position. A vacancy
 can have several types.
 
-Several values match vacancies of any of those types:
+`--company-ids` takes employer numbers, which the [`companies` lookup](#lookups) finds.
+`--function-type` and `--company-ids` each take several values and match any of them. Together, they
+return only vacancies that match both:
 
 ```sh
-jobrake academictransfer search --function-type PhD "PhD scholarship"
+jobrake academictransfer search --function-type PhD "PhD scholarship" --company-ids 710 676
 ```
+
+## Lookups
+
+`jobrake academictransfer companies <name>` finds employers by name, in English or Dutch:
+
+```sh
+jobrake academictransfer companies "Leiden University"
+```
+```json
+[
+  {
+    "id": "267",
+    "name": "University of Applied Sciences Leiden"
+  },
+  {
+    "id": "359",
+    "name": "Leiden University"
+  },
+  {
+    "id": "376",
+    "name": "Leiden University Medical Center (LUMC)"
+  }
+]
+```
+
+Pass the `id` you want to `--company-ids`. The lookup also finds employers with no open vacancies,
+and an employer can be listed more than once.
 
 ## Fields
 

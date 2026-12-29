@@ -4,7 +4,8 @@
 
 ### Added
 
-- `academictransfer`: `--function-type` filters by job type.
+- `academictransfer`: `--function-type` and `--company-ids` filter by job type and employer, and
+  `jobrake academictransfer companies <name>` finds an employer's ID.
 
 ### Changed
 

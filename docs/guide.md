@@ -48,7 +48,8 @@ run `jobrake wellfound search --role data-scientist -l new-york`.
 
 ## Filter by employer
 
-Indeed and LinkedIn filter by employer, and both need a lookup to turn a company name into the ID a search takes:
+AcademicTransfer, Indeed, and LinkedIn filter by employer, and each needs a lookup to turn a company
+name into the ID a search takes:
 
 ```sh
 jobrake indeed companies "ASML" -c nl
@@ -91,7 +92,8 @@ jobrake linkedin search -l "Netherlands" --company-ids 11348 215713
 
 The Indeed search returns ASML postings; the LinkedIn search returns postings from both
 Booking.com and ING Nederland (ID `215713`).
-Indeed allows one employer per search, while LinkedIn accepts several.
+Indeed allows one employer per search, while LinkedIn and
+[AcademicTransfer](sites/academictransfer.md#lookups) accept several.
 
 > [!TIP]
 > Leave out `--query` to search without keywords, on any site that takes a query.
