@@ -184,6 +184,12 @@ def test_a_count_that_stops_at_999_is_a_lower_bound():
     assert len(asyncio.run(avature.search(fetcher, board=BOARD, results=5000))) == 1800
 
 
+def test_an_empty_page_without_a_count_keeps_the_last_one(caplog):
+    fetcher = PagedFetcher([listing(numbered(2), "1-2 of 5 results"), listing([], "")])
+    assert len(asyncio.run(avature.search(fetcher, board=BOARD))) == 2
+    assert "reported 5 postings but sent 2" in caplog.text
+
+
 def test_a_search_that_matches_nothing_is_empty():
     # Avature's own portal shows no count then.
     fetcher = PagedFetcher([listing([], "")])
