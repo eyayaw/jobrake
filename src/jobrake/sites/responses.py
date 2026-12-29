@@ -222,6 +222,14 @@ def parse_postings(
     return jobs
 
 
+def nothing_read(where: str, reported: str) -> Stopped:
+    """Return the error for a search whose site reports matches but sends none jobrake can read."""
+    return Stopped(
+        f"{where} reported {reported} but sent none jobrake can read, likely a change to the site. "
+        "Run the search again, and update jobrake if that does not help"
+    )
+
+
 async def offset_pages[T](
     read: Callable[[int], Awaitable[tuple[list[T], int]]],
     parse: Callable[[T], JobDict],
