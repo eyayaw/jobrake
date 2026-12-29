@@ -40,7 +40,7 @@ async def places(
     """List the fake board's places for a name."""
     calls.append({"name": name, "region": region})
     if name == "offline":
-        raise Stopped("place lookup failed: connection reset", partial=[])
+        raise Stopped("place lookup failed: connection reset")
     return [] if name == "nowhere" else [{"id": "1", "name": name}]
 
 
@@ -50,7 +50,6 @@ async def postings(
     references: Annotated[list[str], "posting IDs or URLs"],
 ) -> dict[str, JobDict | None]:
     """Fetch known fake postings by ID or URL."""
-    references = list(references)
     calls.append({"references": references})
     ids = {ref: ref.removeprefix("https://fake.test/") for ref in references}
     # "gone" is a posting the board reports gone, and "failed" one whose request failed.

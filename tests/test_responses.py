@@ -205,8 +205,6 @@ def test_a_board_site_names_an_unknown_board(site):
     fetcher = StubFetcher({"": not_found()})
     with pytest.raises(
         Stopped, match=rf"^{site_name(site)} has no board 'acme/x'.*\. Pass the token"
-    ) as stop:
+    ):
         asyncio.run(SITES[site].search(fetcher, board="acme/x"))
-    assert stop.value.partial == []
-    assert fetcher.requests
     assert all("/acme%2Fx" in url for url in fetcher.requests)

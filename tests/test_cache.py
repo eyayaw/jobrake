@@ -225,7 +225,6 @@ def test_an_unexpandable_cache_path_disables_the_cache(monkeypatch, tmp_path, ca
 
 
 def test_unset_home_disables_default_cache_instead_of_crashing(monkeypatch, caplog):
-    monkeypatch.delenv("JOBRAKE_CACHE_PATH", raising=False)
     monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
     monkeypatch.delenv("LOCALAPPDATA", raising=False)
     monkeypatch.setattr("jobrake.cache.Path.home", mock.Mock(side_effect=RuntimeError("no home")))
