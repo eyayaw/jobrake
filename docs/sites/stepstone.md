@@ -46,7 +46,8 @@ description, `employment_type`, and `company_url`. Every supported key is listed
 - `--details` can shift `posted_at` and `date` slightly: the posting page timestamps when the ad
   went online, which can be hours after the search listing's timestamp.
 - `locations` contains a single entry with StepStone's location text as its `name`. `--details` adds
-  `city`. For a posting in several cities, `name` lists them all and `city` is usually the first.
+  `city`. For a posting in several cities, `name` lists them all and `city` is usually the first, but
+  can be the whole list.
 - `employment_type` is the working time, `full_time` or `part_time`. It is omitted when StepStone
   lists both or neither, and it doesn't tell you the kind of contract: a full-time apprenticeship is
   `full_time`.

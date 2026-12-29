@@ -174,7 +174,8 @@ Some of these fields tell you less than their names suggest:
   often comes without its dates, coordinates, and requirements.
 - With `--details`, `locations` comes from the page, with the city, region, country code, and
   coordinates. A posting open in several cities lists them all, and its search result sometimes
-  shows a different one.
+  shows a different one. For a posting in one place, `name` is the place the page shows and `city`
+  comes from its structured data, so the two can differ.
 - jobrake leaves out the number of applicants, because LinkedIn mostly shows texts such as "Be among
   the first 25 applicants" or "Over 200 applicants".
 - LinkedIn does not expose workplace type, application links, or language on these pages.
