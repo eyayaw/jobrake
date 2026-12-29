@@ -16,26 +16,23 @@ from jobrake.sites import reliefweb
 FIELDS = {
     "id": 4076200,
     "title": "Dublin Regulation Expert - Germany",
-    "status": "published",
     "body": "The **European Union Agency for Asylum (EUAA)** has issued a call.",
     "country": [
         {
             "id": 101,
             "name": "Germany",
-            "shortname": "Germany",
             "iso3": "deu",
             "location": {"lat": 51.13, "lon": 10.02},
         },
-        {"id": 254, "name": "World", "shortname": "World", "iso3": "wld"},
+        {"id": 254, "name": "World", "iso3": "wld"},
     ],
     "source": [
         {
             "id": 50873,
             "name": "European Union Agency for Asylum",
-            "shortname": "EUAA",
             "homepage": "https://euaa.europa.eu/",
         },
-        {"id": 1503, "name": "European Commission", "shortname": "EC"},
+        {"id": 1503, "name": "European Commission"},
     ],
     "theme": [{"id": 4600, "name": "Protection and Human Rights"}],
     "type": [{"id": 264, "name": "Consultancy"}],
@@ -48,7 +45,6 @@ FIELDS = {
     "how_to_apply-html": "<p>Apply on the <strong>EUAA</strong> site.</p>",
     "date": {
         "closing": "2027-03-28T00:00:00+00:00",
-        "changed": "2024-07-09T09:25:34+00:00",
         "created": "2024-07-09T09:25:34+00:00",
     },
 }

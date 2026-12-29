@@ -15,7 +15,7 @@ BOARD = "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite"
 API = "https://wd5.myworkdaysite.com/wday/cxs/nvidia/NVIDIAExternalCareerSite"
 OWN_API = "https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite"
 
-# Three cards from POST {OWN_API}/jobs on 2026-10-28.
+# Three cards from POST {OWN_API}/jobs on 2026-10-28, with bulletFields kept on the first alone.
 CARDS = [
     {
         "title": "Networking Architect",
@@ -30,14 +30,12 @@ CARDS = [
         "Principal-Architect--System-Software---Orbital-Data-Center_JR2019010",
         "locationsText": "2 Locations",
         "postedOn": "Posted Today",
-        "bulletFields": ["JR2019010"],
     },
     {
         "title": "AI Research Scientist",
         "externalPath": "/job/Singapore-Singapore-Suntec-Tower/AI-Research-Scientist_JR2018673",
         "locationsText": "2 Locations",
         "postedOn": "Posted 30+ Days Ago",
-        "bulletFields": ["JR2018673"],
     },
 ]
 
@@ -96,23 +94,19 @@ def test_a_search_page_parses_into_records():
 
 
 # GET {OWN_API}/job/US-CA-Santa-Clara/Networking-Architect_JR1996377 on 2026-10-28, trimmed to
-# jobPostingInfo and hiringOrganization, with the description cut to two short paragraphs.
+# the fields jobrake reads and a few it leaves out, with the description cut to two short paragraphs.
 DETAIL = {
     "jobPostingInfo": {
-        "id": "9683fb87cfe610016c0dba112fad0000",
         "title": "Networking Architect",
         "jobDescription": "<p>NVIDIA Networking leads.</p><p>What you will do:</p>",
         "location": "US, CA, Santa Clara",
         "postedOn": "Posted Today",
         "startDate": "2026-10-27",
         "timeType": "Full time",
-        "jobReqId": "JR1996377",
-        "jobPostingId": "Networking-Architect_JR1996377",
         "jobRequisitionLocation": {
             "descriptor": "US, CA, Santa Clara",
             "country": {
                 "descriptor": "United States of America",
-                "id": "bc33aa3152ec42d4995f4791a106ed09",
                 "alpha2Code": "US",
             },
         },

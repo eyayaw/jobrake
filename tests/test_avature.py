@@ -275,7 +275,7 @@ MAXIMUS_DETAIL = {
     "title": "Network Monitoring Engineer",
     "description": "Maximus is seeking a Network Monitoring Engineer.</br></br>Active Secret "
     "Security clearance required.</br>",
-    "hiringOrganization": {"@type": "Organization", "name": "Maximus", "logo": "maximuslogo.png"},
+    "hiringOrganization": {"@type": "Organization", "name": "Maximus"},
     "datePosted": "2026-11-23",
     "jobLocation": {
         "@type": "Place",
@@ -284,7 +284,6 @@ MAXIMUS_DETAIL = {
             "addressCountry": "USA",
             "addressRegion": "MD",
             "addressLocality": "Annapolis Junction",
-            "postalCode": "20701",
         },
     },
     "employmentType": "FULL_TIME",

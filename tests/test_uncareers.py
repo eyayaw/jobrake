@@ -12,35 +12,27 @@ from jobrake.sites import uncareers
 # An opening from careers.un.org/api/public/opening/jo/list/filteredV2/en, fetched 2026-11-16,
 # with its description cut short.
 OPENING = {
-    "_id": "6af6f1d0dca68d4334019107",
     "jobId": 287773,
-    "language": "EN",
     "categoryCode": "PD",
     "jobTitle": "HUMANITARIAN AFFAIRS OFFICER (PROGRAMME)",
     "postingTitle": "HUMANITARIAN AFFAIRS OFFICER (PROGRAMME), P3",
-    "jobCodeTitle": "HUMANITARIAN AFFAIRS OFFICER",
     "jobDescription": (
         "<div class='jobPostingDetail'>\n\r<div class='jobPostingItem'>"
         "<div class='jobPostingItemTitle'>Org. Setting and Reporting</div>"
         "<div class='jobPostingItemContent'>These positions are located in the Crisis Response "
         "Division (CRD).</div></div></div>"
     ),
-    "jobFamilyCode": "HRA",
     "jobLevel": "P-3",
     "dutyStation": [
         {"code": "2400", "description": "NAIROBI", "_id": "6afa3f67e114ae07bffbc489"},
         {"code": "4380", "description": "KAMPALA", "_id": "6afa3f67e114ae07bffbc48a"},
     ],
-    "recruitmentType": "J",
     "startDate": "2026-11-13T05:00:00.000Z",
     "endDate": "2026-11-20T04:59:59.000Z",
     "jn": {"code": "POLNET", "name": "Political, Peace and Humanitarian"},
     "jf": {"Code": "HRA", "Name": "Humanitarian Affairs"},
-    "jc": {"code": "PD", "name": "Professional and Higher Categories"},
-    "jl": {"code": "100", "name": "P-3"},
     "recrttype": {"code": "T", "name": "Temporary Opportunities"},
     "dept": {"code": "39843984", "name": "Office for the Coordination of Humanitarian Affairs"},
-    "totalCount": 448,
 }
 
 
@@ -49,11 +41,8 @@ OPENING = {
 # none under the job family filter.
 CATALOG = json.dumps(
     {
-        "status": 1,
-        "message": "Success.",
         "data": [
             {
-                "name": "Category",
                 "shortname": "jc",
                 "values": [
                     {"code": "PD", "name": "Professional and Higher Categories"},
@@ -61,7 +50,6 @@ CATALOG = json.dumps(
                 ],
             },
             {
-                "name": "Job Network",
                 "shortname": "jn",
                 "values": [
                     {
@@ -77,23 +65,17 @@ CATALOG = json.dumps(
                     }
                 ],
             },
-            {"name": "Job Family", "shortname": "jf", "values": []},
+            {"shortname": "jf", "values": []},
             {
-                "name": "Level",
                 "shortname": "jle",
                 "values": [{"code": "90", "name": "P-4"}, {"code": "100", "name": "P-3"}],
             },
             {
-                "name": "Duty Station",
                 "shortname": "ds",
                 "values": [
-                    {"code": "Geneva", "name": "Geneva", "countryName": "Switzerland"},
-                    {
-                        "code": "NEWYORK",
-                        "name": "New York",
-                        "countryName": "United States of America",
-                    },
-                    {"code": "1470", "name": "Paris", "countryName": "France"},
+                    {"code": "Geneva", "name": "Geneva"},
+                    {"code": "NEWYORK", "name": "New York"},
+                    {"code": "1470", "name": "Paris"},
                 ],
             },
         ],

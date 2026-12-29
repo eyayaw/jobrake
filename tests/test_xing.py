@@ -75,7 +75,6 @@ CARDS: list[dict[str, dict[str, Any]]] = [
                 },
             },
             "salary": {
-                "__typename": "SalaryRange",
                 "minimum": 50000,
                 "maximum": 70000,
                 "currency": "EUR",
@@ -91,7 +90,6 @@ CARDS: list[dict[str, dict[str, Any]]] = [
 STRUCTURED_POSTING = {
     **CARDS[1]["jobDetail"],
     "description": {
-        "__typename": "TemplateData",
         "genericDescription": None,
         "companyDescriptionTitle": "Ihr neues Team",
         "companyDescriptionContent": "<p>Unser Team verantwortet das Einkaufsmanagement.</p>",
@@ -107,12 +105,12 @@ STRUCTURED_POSTING = {
 }
 
 
-def _search_page(collection: list[dict[str, Any]], total: int, bound: int = 1000) -> str:
+def _search_page(collection: list[dict[str, Any]], total: int) -> str:
     return json.dumps(
         {
             "data": {
                 "response": {
-                    "boundedTotal": {"total": total, "bound": bound},
+                    "boundedTotal": {"total": total},
                     "collection": collection,
                 }
             }
@@ -358,9 +356,7 @@ def test_a_graphql_error_stops_the_search_keeping_earlier_pages() -> None:
 def test_a_graphql_error_beside_partial_data_stops_the_search() -> None:
     partial_search_error = json.dumps(
         {
-            "data": {
-                "response": {"boundedTotal": {"total": 2, "bound": 1000}, "collection": CARDS[:1]}
-            },
+            "data": {"response": {"boundedTotal": {"total": 2}, "collection": CARDS[:1]}},
             "errors": [{"message": "card resolver failed"}],
         }
     )
@@ -372,7 +368,7 @@ def test_a_graphql_error_beside_partial_data_stops_the_search() -> None:
     ("description", "selection", "expected"),
     [
         (
-            {"__typename": "TemplateData", "genericDescription": "<p>Lead <b>analysis</b>.</p>"},
+            {"genericDescription": "<p>Lead <b>analysis</b>.</p>"},
             "... on TemplateData { genericDescription ",
             "Lead analysis.",
         ),
@@ -384,12 +380,12 @@ def test_a_graphql_error_beside_partial_data_stops_the_search() -> None:
             "Vorteile\nMobiles Arbeiten\nBewerbung\nBewerben Sie sich online.",
         ),
         (
-            {"__typename": "HtmlDescription", "content": "<p>Plain <em>HTML</em> ad.</p>"},
+            {"content": "<p>Plain <em>HTML</em> ad.</p>"},
             "... on HtmlDescription { content }",
             "Plain HTML ad.",
         ),
         (
-            {"__typename": "ExternalUrlDescription", "htmlContent": "<p>External body.</p>"},
+            {"htmlContent": "<p>External body.</p>"},
             "... on ExternalUrlDescription { htmlContent }",
             "External body.",
         ),
