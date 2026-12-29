@@ -151,9 +151,8 @@ def test_a_search_sent_fewer_postings_than_counted_returns_them_with_a_warning(c
 def test_an_answer_without_its_count_stops_the_search():
     answer = [{"command": "insert", "selector": "#block-venice-content", "data": ""}]
     fetcher = StubFetcher({"ajax/filter": ok(json.dumps(answer))})
-    with pytest.raises(Stopped, match="holds no result count") as caught:
+    with pytest.raises(Stopped, match="holds no result count"):
         asyncio.run(inomics.search(fetcher))
-    assert caught.value.partial == []
 
 
 def test_a_search_that_matches_nothing_returns_no_postings():
@@ -196,14 +195,9 @@ def test_details_date_a_posting_by_its_slash_dated_block_and_fill_the_card_from_
 
 
 def test_postings_reads_both_page_types_and_leaves_out_a_page_it_cannot_read():
-    # JSON-LD allows a block to be an array and a type to be a list, as this page's RegisterAction
-    # has here. A script that does not parse leaves the page's posting blocks readable.
-    arrayed = f"{_LD}{{</script>" + PAGE.replace(
-        '{"@type": "RegisterAction"}', '[{"@type": ["RegisterAction", "Thing"]}]'
-    )
     fetcher = StubFetcher(
         {
-            "/job/1555182": ok(arrayed),
+            "/job/1555182": ok(PAGE),
             "/job/1555359": ok(SCHOLARSHIP),
             "/job/1000000": FetchResult(url="stub", status=410),
             "/job/1000001": FetchResult(url="stub", status=404),

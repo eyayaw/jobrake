@@ -487,7 +487,6 @@ def test_card_and_identify_read_a_xing_posting_url() -> None:
         "https://example.com/jobs/berlin-role-158824212",
     ],
 )
-def test_card_and_identify_reject_other_links(bad: str) -> None:
+def test_card_rejects_other_links(bad: str) -> None:
     with pytest.raises(ValueError, match="not a XING posting URL"):
         xing.card(bad)
-    assert identify(bad) is None

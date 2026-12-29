@@ -309,13 +309,6 @@ def test_a_failed_later_page_without_a_lookup_says_names_are_missing(failures, r
     assert len(fetcher.requests) == 1 + len(failures)
 
 
-def test_an_unread_employer_lookup_stops_the_search_and_keeps_its_postings():
-    fetcher = PagedFetcher([_answer(VU, count=1), FetchResult("stub", status=500)])
-    with pytest.raises(Stopped, match="Employer names may be missing") as stop:
-        asyncio.run(academictransfer.search(fetcher))
-    assert stop.value.partial == [VU_CARD | {"company": None}]
-
-
 def test_a_failed_second_lookup_keeps_the_names_of_the_first():
     # A lookup names at most 50 employers, so the 51st needs a second one.
     vacancies = [
@@ -330,7 +323,7 @@ def test_a_failed_second_lookup_keeps_the_names_of_the_first():
             FetchResult("stub", status=500),
         ]
     )
-    with pytest.raises(Stopped) as stop:
+    with pytest.raises(Stopped, match="Employer names may be missing") as stop:
         asyncio.run(academictransfer.search(fetcher))
     names = [job["company"] for job in stop.value.partial]
     assert names == [f"Employer {n}" for n in range(1, 51)] + [None]

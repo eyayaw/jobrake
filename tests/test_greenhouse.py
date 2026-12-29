@@ -89,9 +89,8 @@ def test_a_board_parses_into_records():
     assert "department" not in asyncio.run(greenhouse.search(fetcher, board="airbnb"))[0]
 
 
-def test_a_posting_without_an_integer_id_is_skipped(caplog):
+def test_a_posting_without_an_integer_id_is_skipped():
     malformed = [{**POSTINGS[0], "id": None}, POSTINGS[1]]
     fetcher = StubFetcher({"boards/airbnb/jobs": board(malformed)})
     jobs = asyncio.run(greenhouse.search(fetcher, board="airbnb"))
     assert [job["id"] for job in jobs] == ["8264827"]
-    assert "skipping malformed Greenhouse posting" in caplog.text

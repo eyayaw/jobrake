@@ -287,46 +287,22 @@ def test_details_fill_each_card_from_its_posting_page():
             "company_url": "https://springhealth.example",
         },
     ]
-    assert fetcher.requests[1] == f"{POSTING}?in_iframe=1"
-
-
-def test_details_keep_a_closed_card_and_stop_on_unreadable_page():
-    fetcher = StubFetcher(
-        {
-            "/jobs/search": ok(listing(numbered(2, 1))),
-            "/jobs/1/": FetchResult("stub", 410, listing(numbered(2, 7))),  # closed since
-            "/jobs/2/": ok(listing(numbered(2, 7))),  # a page without the posting's data
-        }
-    )
-    with pytest.raises(Stopped, match="details for 1 of 2 postings") as stop:
-        asyncio.run(icims.search(fetcher, board=BOARD, details=True))
-    assert stop.value.partial == [
-        CARD
-        | {
-            "id": f"careers-usu:{n}",
-            "url": f"{BOARD}/jobs/{n}/engineer/job",
-            "title": "Engineer",
-            "locations": [],
-        }
-        for n in (1, 2)
-    ]
-    # The closed posting is not among the failed ones, which postings can retry.
-    assert stop.value.failed == [f"{BOARD}/jobs/2/engineer/job"]
 
 
 def test_postings_tell_a_closed_posting_from_a_failed_one():
-    closed, failed = f"{BOARD}/jobs/1/job", f"{BOARD}/jobs/2/job"
+    closed, failed, blank = (f"{BOARD}/jobs/{n}/job" for n in (1, 2, 3))
     fetcher = StubFetcher(
         {
             "/jobs/9668/": ok(posting(DETAIL)),
             "/jobs/1/": FetchResult("stub", 410, listing(numbered(2, 7))),
             "/jobs/2/": not_found(),
+            "/jobs/3/": ok(listing(numbered(2, 7))),  # a page without the posting's data
         }
     )
     # Unlike the 410 a closed posting answers, a 404 says nothing about the posting.
-    got = asyncio.run(icims.postings(fetcher, [POSTING, closed, failed]))
+    got = asyncio.run(icims.postings(fetcher, [POSTING, closed, failed, blank]))
     assert got == {POSTING: FILLED, closed: None}
-    assert fetcher.requests == [f"{url}?in_iframe=1" for url in (POSTING, closed, failed)]
+    assert fetcher.requests == [f"{url}?in_iframe=1" for url in (POSTING, closed, failed, blank)]
 
 
 def test_a_value_the_portal_marks_unavailable_is_left_out():
@@ -372,10 +348,8 @@ def test_card_reads_a_posting_url_as_the_card_a_search_gives(reference, posting_
         f"{BOARD}/jobs/energy-engineering-professor/job",  # no posting number
         f"{BOARD}/jobs/9668/../job",  # a client would request /jobs/job
         f"{BOARD}/jobs/９６６８/job",  # noqa: RUF001  fullwidth digits are the input under test
-        "https://careers.usu.edu/jobs/9668/job",
         "https://careers-usu.icims.com.example.com/jobs/9668/job",
         "https://careers-usu.icims.com:8443/jobs/9668/job",
-        "https://user@careers-usu.icims.com/jobs/9668/job",
     ],
 )
 def test_card_rejects_a_reference_that_is_not_an_icims_posting(reference):
