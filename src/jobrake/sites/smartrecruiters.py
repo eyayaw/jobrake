@@ -14,6 +14,7 @@ from jobrake.sites.responses import collect, json_page, offset_pages, read_json
 from jobrake.utils import (
     as_dict,
     as_str,
+    bare_host,
     checked,
     cutoff,
     has_dot_segment,
@@ -193,9 +194,7 @@ def card(reference: str) -> JobDict:
         ValueError: The reference is not a posting URL on jobs.smartrecruiters.com.
     """
     parts = split_url(reference)
-    hosted = (
-        parts.scheme in ("http", "https") and parts.netloc.lower() == "jobs.smartrecruiters.com"
-    )
+    hosted = bare_host(parts) == "jobs.smartrecruiters.com"
     match = None if has_dot_segment(parts.path) else _POSTING_PATH.fullmatch(parts.path)
     if not (hosted and match and match[1].strip()):
         raise ValueError(

@@ -29,6 +29,7 @@ from jobrake.utils import (
     as_int,
     as_list,
     as_str,
+    bare_host,
     checked,
     html_text,
     parse_number,
@@ -476,13 +477,8 @@ def card(reference: str) -> JobDict:
         ValueError: The reference is not an Adzuna posting URL on a supported edition.
     """
     parts = split_url(reference)
-    # An edition's host alone: a port or credentials fail the lookup.
-    edition = _HOSTS.get(parts.netloc.lower())
-    if not (
-        edition
-        and parts.scheme in ("http", "https")
-        and (match := _POSTING_PATH.fullmatch(parts.path))
-    ):
+    edition = _HOSTS.get(bare_host(parts) or "")
+    if not (edition and (match := _POSTING_PATH.fullmatch(parts.path))):
         raise ValueError(
             f"{reference!r} is not an Adzuna posting URL. Pass one on an Adzuna edition, "
             "such as https://www.adzuna.co.uk/jobs/land/ad/5575618204"
