@@ -1,6 +1,5 @@
 """SQLite cache of fetched postings as whole ``JobDict`` records."""
 
-import functools
 import json
 import logging
 import math
@@ -9,9 +8,8 @@ import sqlite3
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Concatenate
 
 from jobrake.models import JobDict, make_job
 from jobrake.utils import site_name
@@ -84,17 +82,6 @@ def _locked(error: Exception) -> bool:
     return code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
 
-def _one_thread_at_a_time[**P, R](
-    method: Callable[Concatenate["Cache", P], R],
-) -> Callable[Concatenate["Cache", P], R]:
-    @functools.wraps(method)
-    def locked(self: "Cache", *args: P.args, **kwargs: P.kwargs) -> R:
-        with self._lock:
-            return method(self, *args, **kwargs)
-
-    return locked
-
-
 def _record(stored: str) -> JobDict | None:
     """Return a stored record, or None if it no longer fits ``JobDict``."""
     try:
@@ -152,12 +139,12 @@ class Cache:
             self._fail(error)
         return self._conn
 
-    @_one_thread_at_a_time
     def close(self) -> None:
         """Close the SQLite connection. A working cache reopens it on the next read or write."""
-        if self._conn is not None:
-            conn, self._conn = self._conn, None
-            conn.close()
+        with self._lock:
+            if self._conn is not None:
+                conn, self._conn = self._conn, None
+                conn.close()
 
     def _fail(self, error: Exception) -> None:
         if not _locked(error):
@@ -183,7 +170,6 @@ class Cache:
             error,
         )
 
-    @_one_thread_at_a_time
     def get(self, site: str, ids: Iterable[str]) -> dict[str, JobDict]:
         """
         Read the fresh records of one site for the requested posting IDs.
@@ -193,22 +179,23 @@ class Cache:
         Any other storage or decoding failure also returns an empty dict and disables the cache.
         """
         ids = list(dict.fromkeys(ids))
-        conn = self._connect()
-        if conn is None or not ids:
-            return {}
-        try:
-            # Pass IDs as one JSON parameter to stay below SQLite's variable limit.
-            # json_each is built in since SQLite 3.38.0 (https://sqlite.org/json1.html),
-            # and STRICT tables require 3.37.0.
-            rows = conn.execute(
-                "SELECT id, job FROM jobs"
-                " WHERE site = ? AND id IN (SELECT value FROM json_each(?)) AND stored_at >= ?",
-                [site, json.dumps(ids), time.time() - self.ttl],
-            ).fetchall()
-            records = {posting_id: _record(stored) for posting_id, stored in rows}
-        except (ValueError, sqlite3.Error) as error:
-            self._fail(error)
-            return {}
+        with self._lock:
+            conn = self._connect()
+            if conn is None or not ids:
+                return {}
+            try:
+                # Pass IDs as one JSON parameter to stay below SQLite's variable limit.
+                # json_each is built in since SQLite 3.38.0 (https://sqlite.org/json1.html),
+                # and STRICT tables require 3.37.0.
+                rows = conn.execute(
+                    "SELECT id, job FROM jobs"
+                    " WHERE site = ? AND id IN (SELECT value FROM json_each(?)) AND stored_at >= ?",
+                    [site, json.dumps(ids), time.time() - self.ttl],
+                ).fetchall()
+                records = {posting_id: _record(stored) for posting_id, stored in rows}
+            except (ValueError, sqlite3.Error) as error:
+                self._fail(error)
+                return {}
         found = {posting_id: record for posting_id, record in records.items() if record}
         if rejected := len(records) - len(found):
             rows = f"{rejected} {'row' if rejected == 1 else 'rows'}"
@@ -219,7 +206,6 @@ class Cache:
             )
         return found
 
-    @_one_thread_at_a_time
     def put(self, jobs: Iterable[JobDict]) -> None:
         """
         Store records, each under its own site and ID, replacing an older row.
@@ -227,21 +213,22 @@ class Cache:
         Skips the write if another connection holds a lock or during the pause after one; any other
         storage or serialization failure disables the cache.
         """
-        conn = self._connect()
-        if conn is None:
-            return
-        try:
-            now = time.time()
-            conn.executemany(
-                "INSERT OR REPLACE INTO jobs (site, id, job, stored_at) VALUES (?, ?, ?, ?)",
-                (
-                    (job["site"], job["id"], json.dumps(job, ensure_ascii=False), now)
-                    for job in jobs
-                ),
-            )
-            conn.commit()
-        except (sqlite3.Error, TypeError, ValueError) as error:
-            self._fail(error)
+        with self._lock:
+            conn = self._connect()
+            if conn is None:
+                return
+            try:
+                now = time.time()
+                conn.executemany(
+                    "INSERT OR REPLACE INTO jobs (site, id, job, stored_at) VALUES (?, ?, ?, ?)",
+                    (
+                        (job["site"], job["id"], json.dumps(job, ensure_ascii=False), now)
+                        for job in jobs
+                    ),
+                )
+                conn.commit()
+            except (sqlite3.Error, TypeError, ValueError) as error:
+                self._fail(error)
 
 
 def __getattr__(name: str) -> Cache:
