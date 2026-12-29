@@ -222,6 +222,34 @@ def test_an_unread_posting_stops_the_search_and_asks_for_a_rerun():
     assert stop.value.failed == []
 
 
+def test_a_failed_later_page_still_names_the_collected_employers():
+    fetcher = PagedFetcher(
+        [_answer(VU, count=2), FetchResult("stub", status=500), EMPLOYERS_ANSWER]
+    )
+    with pytest.raises(Stopped, match="HTTP 500") as stop:
+        asyncio.run(academictransfer.search(fetcher))
+    assert stop.value.partial == [VU_CARD]
+    assert "Employer names" not in str(stop.value)
+    assert fetcher.requests[2] == f"{EMPLOYERS}?id=710&limit=50"
+
+
+@pytest.mark.parametrize(
+    ("failures", "reason"),
+    [
+        ([FetchResult("stub", status=500), FetchResult("stub", status=503)], "HTTP 500"),
+        # The site refuses requests, so the lookup is not sent.
+        ([FetchResult("stub", status=429, headers={"Retry-After": "120"})], "HTTP 429"),
+    ],
+    ids=["lookup-fails-too", "rate-limited"],
+)
+def test_a_failed_later_page_without_a_lookup_says_names_are_missing(failures, reason):
+    fetcher = PagedFetcher([_answer(VU, count=2), *failures])
+    with pytest.raises(Stopped, match=f"{reason}.*Employer names may be missing") as stop:
+        asyncio.run(academictransfer.search(fetcher))
+    assert stop.value.partial == [VU_CARD | {"company": None}]
+    assert len(fetcher.requests) == 1 + len(failures)
+
+
 def test_an_unread_employer_lookup_stops_the_search_and_keeps_its_postings():
     fetcher = PagedFetcher([_answer(VU, count=1), FetchResult("stub", status=500)])
     with pytest.raises(Stopped, match="Employer names may be missing") as stop:

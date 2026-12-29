@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import AsyncGenerator
+from contextlib import suppress
 from functools import partial
 from itertools import batched
 from typing import Annotated, Any, NamedTuple
@@ -10,7 +11,15 @@ from urllib.parse import urlencode
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job
 from jobrake.sites.postings import Reader, fill_details
-from jobrake.sites.responses import Json, collect, json_list, json_page, offset_pages, read_json
+from jobrake.sites.responses import (
+    Json,
+    RateLimited,
+    collect,
+    json_list,
+    json_page,
+    offset_pages,
+    read_json,
+)
 from jobrake.utils import as_int, as_str, checked, finite, html_text, menu_codes
 
 logger = logging.getLogger(__name__)
@@ -210,7 +219,19 @@ async def search(
     logger.info("searching AcademicTransfer for %r", query)
     meta: dict[str, _CardMeta] = {}
     pages = _pages(fetcher, params, min(PAGE_SIZE, results), meta)
-    jobs = await collect("academictransfer", pages, results)
+    try:
+        jobs = await collect("academictransfer", pages, results)
+    except Stopped as stopped:
+        # A search page names no employers, so the postings kept still need the lookup. A site that
+        # is refusing requests is not sent another one.
+        if not isinstance(stopped.__cause__, RateLimited):
+            with suppress(Stopped):
+                await _name_employers(fetcher, stopped.partial, meta)
+        if any(job["company"] is None for job in stopped.partial):
+            raise Stopped(
+                f"{stopped}. Employer names may be missing", partial=stopped.partial
+            ) from stopped
+        raise
     await _name_employers(fetcher, jobs, meta)
     if details:
         return await fill_details(fetcher, jobs, _detail_reader(meta), retryable=False)
