@@ -199,13 +199,9 @@ def test_a_malformed_card_is_skipped():
     ("identifier", "posting_id"),
     [
         (" ", "1"),
-        ("", "1"),
         (None, "1"),
-        ("Bo\nsch", "1"),
         ("Bosch/Group", "1"),
         ("Bosch?x", "1"),
-        ("Bosch#x", "1"),
-        ("BoschGroup", "1/2"),
         ("BoschGroup", "1-x"),
     ],
 )

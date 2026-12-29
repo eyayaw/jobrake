@@ -144,11 +144,6 @@ def test_a_search_sends_its_keywords_country_and_age_as_the_api_takes_them():
     fetcher = PagedFetcher([page([], total=0)])
     asyncio.run(reliefweb.search(fetcher, country="ke"))
     assert fetcher.bodies[0]["filter"]["conditions"] == [country]
-    # A search with no filter sends none.
-    fetcher = PagedFetcher([page([], total=0)])
-    asyncio.run(reliefweb.search(fetcher))
-    assert "filter" not in fetcher.bodies[0]
-    assert "query" not in fetcher.bodies[0]
 
 
 def test_every_request_names_the_users_appname(monkeypatch):

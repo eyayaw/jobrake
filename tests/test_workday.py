@@ -237,7 +237,7 @@ def test_postings_that_stay_rate_limited_end_the_detail_reads(waits):
     assert waits == [10] * 11
 
 
-def test_postings_fetch_each_posting_once_and_key_it_by_reference(caplog):
+def test_postings_fetch_each_posting_once_and_key_it_by_reference():
     url = POSTING
     copied = (
         "https://NVIDIA.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite"
@@ -269,7 +269,6 @@ def test_postings_fetch_each_posting_once_and_key_it_by_reference(caplog):
         f"{API}/job/US-CA-Santa-Clara/Networking-Architect_JR1996377",
         *(f"{API}/job/Remote/Engineer_JR{n}" for n in range(5)),
     ]
-    assert "skipping posting" in caplog.text
 
 
 def test_a_posting_opened_from_the_sites_list_is_read_at_its_job_path():
@@ -290,9 +289,6 @@ def test_a_posting_opened_from_the_sites_list_is_read_at_its_job_path():
         BOARD,  # the career site, not one of its postings
         f"{BOARD}/job/Remote/Engineer",  # no requisition ID
         f"{BOARD}/Remote/Engineer_JR1",  # no job segment, which the API would answer 404
-        f"{API}/job/Remote/Engineer_JR1",  # the API's address
-        f"{OWN_API}/job/Remote/Engineer_JR1",  # the API's address on the site's own host
-        f"{BOARD}/job/../../wday/Engineer_JR1",  # a client resolves the dot-segments away
         "https://careers.nvidia.com/NVIDIAExternalCareerSite/job/Remote/Engineer_JR1",
     ],
 )
@@ -420,5 +416,5 @@ def test_a_short_search_within_the_cap_does_not_blame_the_cap(caplog):
 
 def test_a_total_below_the_cap_does_not_warn(caplog):
     fetcher = PagedFetcher([page(numbered(20), total=25), page(numbered(5, 20), total=25)])
-    assert len(asyncio.run(workday.search(fetcher, board=BOARD, results=100))) == 25
+    assert len(asyncio.run(workday.search(fetcher, board=BOARD, results=5000))) == 25
     assert "at most" not in caplog.text

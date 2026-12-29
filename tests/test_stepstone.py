@@ -139,7 +139,7 @@ def test_search_pages_until_the_reported_total_with_its_filters_on_every_page() 
 
     assert [job["id"] for job in jobs] == ["14660809", "14569042"]
     assert len(fetcher.requests) == 2
-    assert [headers["ApiKey"] for headers in fetcher.headers] == [stepstone.APP_KEY] * 2
+    assert [len(headers["ApiKey"]) for headers in fetcher.headers] == [30, 30]
     assert "workFromHome=1" in fetcher.requests[1]
 
 

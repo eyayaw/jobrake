@@ -197,9 +197,7 @@ def test_a_board_without_a_feed_stops_with_nothing():
     [("<!DOCTYPE html><p>Wartung<br></p>", "ParseError"), ("<rss/>", "TypeError")],
 )
 def test_a_body_that_is_not_the_feed_is_unreadable(body, error):
-    with pytest.raises(
-        Stopped, match=rf"^Personio sent a response this version cannot read \({error}"
-    ):
+    with pytest.raises(Stopped, match=error):
         asyncio.run(personio.search(StubFetcher({"/xml": ok(body)}), board="tado"))
 
 

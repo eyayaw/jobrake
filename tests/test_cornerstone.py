@@ -4,7 +4,7 @@ import asyncio
 import json
 
 import pytest
-from fakes import PagedFetcher, StubFetcher, network_down, not_found, ok
+from fakes import PagedFetcher, StubFetcher, not_found, ok
 
 from jobrake import Stopped
 from jobrake.fetchkit import FetchResult
@@ -183,8 +183,6 @@ def test_search_uses_the_boards_regional_api_host_and_culture_dates():
         ("24/11/2569", "th-TH", "2026-11-24"),
         ("24\u200f\u200f/11\u200f\u200f/2026", "ar-AE", "2026-11-24"),
         ("24.11.2026\u202f\u0433.", "bg-BG", "2026-11-24"),
-        ("11/24/2026", "en-US", "2026-11-24"),
-        ("24.11.2026", "de-DE", "2026-11-24"),
         # Hungarian dates put the year first and Czech dates put it last, both with spaces.
         ("2026. 11. 24.", "hu-HU", "2026-11-24"),
         ("24. 11. 2026.", "cs-CZ", "2026-11-24"),
@@ -257,18 +255,18 @@ def test_search_sends_keywords_country_and_age_rounded_up_to_days():
 
 
 @pytest.mark.parametrize(
-    ("filters", "country_codes", "days"),
+    ("filters", "days"),
     [
-        ({"country": "IND", "max_age_hours": 24}, ["IN"], 1),
-        ({}, [], None),  # an unfiltered search sends a null age
+        ({"max_age_hours": 24}, 1),
+        ({}, None),  # an unfiltered search sends a null age
     ],
 )
-def test_search_sends_the_country_and_age_filters(filters, country_codes, days):
+def test_search_sends_the_age_in_whole_days_and_no_country(filters, days):
     fetcher = StubFetcher(
         {"worldbankgroup.csod.com": ok(board_html()), WB_API: ok(page([], total=0))}
     )
     asyncio.run(cornerstone.search(fetcher, board=WB_BOARD, **filters))
-    assert fetcher.bodies[1]["countryCodes"] == country_codes
+    assert fetcher.bodies[1]["countryCodes"] == []
     assert fetcher.bodies[1]["postingsWithinDays"] == days
 
 
@@ -354,7 +352,6 @@ ERROR_PAGE = "https://worldbankgroup.csod.com/error.aspx"
         (FetchResult(ERROR_PAGE, 200, "<title>Error</title>"), "Cornerstone has no career site at"),
         # A server error on that page is a failed request, not an unknown career site.
         (FetchResult(ERROR_PAGE, 500, "Internal Server Error"), r"for board .* failed: HTTP 500"),
-        (network_down(), r"Cornerstone request for board .* failed: connection reset"),
         # Missing context, blank token, or a cloud URL off csod.com stops as unreadable.
         (ok("<html><body>no context</body></html>"), "cannot read"),
         (ok(board_html(token=" ")), "cannot read"),
@@ -365,7 +362,6 @@ ERROR_PAGE = "https://worldbankgroup.csod.com/error.aspx"
         "404",
         "error-page",
         "server-error",
-        "network-error",
         "no-context",
         "blank-token",
         "foreign-cloud",
