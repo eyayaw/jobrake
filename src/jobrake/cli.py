@@ -421,6 +421,10 @@ def main() -> int | None:
     # settle theirs before spending any requests.
     command = args.command_parser
     fmt = _settle_output(command, args) if args.command in _WRITES_POSTINGS else None
+    # Python makes stdout None when it starts with it closed, as under >&-.
+    if sys.stdout is None and (fmt is None or args.output is None):
+        logger.error("stdout is closed, so there is nowhere to write. Redirect it to a file")
+        return 1
     try:
         found, status = _run(command, args.site, function, options)
         if fmt is None:
