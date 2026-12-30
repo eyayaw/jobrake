@@ -311,12 +311,19 @@ def _fetched(
 
 def _check_output(parser: _ArgumentParser, output: Path) -> None:
     """Exit with an error unless ``output`` can be created as a new file."""
-    if output.is_dir():
-        parser.error(f"output path is a directory: {output}")
-    if not output.parent.is_dir():
-        parser.error(f"output directory does not exist: {output.parent}")
-    # lexists also sees a dangling symlink, which exclusive creation refuses.
-    if os.path.lexists(output):
+    try:
+        if output.is_dir():
+            parser.error(f"output path is a directory: {output}")
+        if not output.parent.is_dir():
+            parser.error(f"output directory does not exist: {output.parent}")
+        # lstat also sees a dangling symlink, which exclusive creation refuses.
+        output.lstat()
+    except FileNotFoundError:
+        pass
+    except OSError as error:
+        # Before Python 3.14, is_dir raises for a locked directory or a name that is too long.
+        parser.error(f"cannot use output path {output}: {error.strerror}")
+    else:
         parser.error(f"output file already exists: {output}")
     if not os.access(output.parent, os.W_OK | os.X_OK):
         parser.error(f"output directory is not writable: {output.parent}")
