@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.41.0...HEAD)
+## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.42.0...HEAD)
+
+## [0.42.0](https://github.com/eyayaw/jobrake/releases/tag/v0.42.0) - 2026-12-31
 
 ### Added
 
