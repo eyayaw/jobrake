@@ -407,9 +407,9 @@ def test_the_first_pages_total_stands_and_warns_at_the_cap(caplog):
     assert "Workday reports at most 2000 postings per search" in caplog.text
 
 
-def test_a_short_search_within_the_cap_does_not_blame_the_cap(caplog):
+def test_a_search_that_ends_before_the_cap_does_not_blame_the_cap(caplog):
     fetcher = PagedFetcher([page(numbered(20), total=2000), page([], total=2000)])
-    assert len(asyncio.run(workday.search(fetcher, board=BOARD, results=100))) == 20
+    assert len(asyncio.run(workday.search(fetcher, board=BOARD, results=5000))) == 20
     assert "reported 2000 postings but sent 20" in caplog.text
     assert "at most" not in caplog.text
 

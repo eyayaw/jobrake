@@ -121,7 +121,7 @@ async def _pages(
     """
     Yield each page's cards with the first page's total until the pages reach it.
 
-    Asking for more than ``MAX_TOTAL`` logs a warning when the total reaches it, because Workday
+    Asking for more than ``MAX_TOTAL`` logs a warning when the search reaches it, because Workday
     reports no more than that for one search.
     """
     tenant, site_url, api_url, _ = _career_site(board)
@@ -129,10 +129,10 @@ async def _pages(
         f"Workday has no career site at {board!r}. Copy the URL of the employer's "
         f"job search page, such as {EXAMPLE_BOARD}"
     )
-    total = 0
+    total = sent = 0
 
     async def read(offset: int) -> tuple[list[Any], int]:
-        nonlocal total
+        nonlocal total, sent
         body = {
             "appliedFacets": {},
             "limit": min(PAGE_SIZE, results),
@@ -156,13 +156,14 @@ async def _pages(
         # so the first page's total stands.
         if offset == 0:
             total = page_total
+        sent = offset + len(cards)
         return cards, total
 
     parse = functools.partial(_parse_card, site_url=site_url, tenant=tenant)
     where = f"Workday site {site_url}"
     async for page in offset_pages(read, parse, site="workday", where=where):
         yield page
-    if total >= MAX_TOTAL and results > MAX_TOTAL:
+    if sent >= MAX_TOTAL and results > MAX_TOTAL:
         logger.warning(
             "Workday reports at most %d postings per search, fewer than requested. "
             "Narrow the search with a query to reach the rest",

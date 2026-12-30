@@ -280,10 +280,10 @@ async def _pages(
     fetcher: Fetcher, query_input: dict[str, Any], since: str | None, results: int
 ) -> AsyncGenerator[tuple[list[JobDict], int]]:
     """Yield each page's cards with the count of matches XING can serve, for ``collect``."""
-    total = 0
+    sent = 0
 
     async def read(offset: int) -> tuple[list[Any], int]:
-        nonlocal total
+        nonlocal sent
         variables = {
             "query": query_input,
             "consumer": "jobs_search_android",
@@ -293,13 +293,14 @@ async def _pages(
         body = {"operationName": "JobSearch", "query": _SEARCH_QUERY, "variables": variables}
         result = await fetcher.fetch(API_URL, headers=API_HEADERS, json=body)
         cards, total = read_json(result, _unpack_page, site="xing")
+        sent = offset + len(cards)
         return cards, min(total, MAX_RESULTS)
 
     async for page in offset_pages(read, _parse_card, site="xing"):
         yield page
     # XING caps the total of a keyword search at 1,000, but not of a search without keywords
-    # (measured 2026-11-24), so a total at or above the cap may hide more matches.
-    if total >= MAX_RESULTS and results > MAX_RESULTS:
+    # (measured 2026-11-24), so a search that reaches the cap may hide more matches.
+    if sent >= MAX_RESULTS and results > MAX_RESULTS:
         logger.warning(
             "XING serves at most %d postings per search, fewer than requested. "
             "Split the search by place or narrow the query to reach the rest",
