@@ -383,6 +383,24 @@ def test_a_stdout_write_error_reports_and_fails(
     assert f"could not write stdout: {error}" in caplog.text
 
 
+@pytest.mark.parametrize("argv", ["indeed search -q x -c us", "fakesite places a"])
+def test_a_closed_stdout_fails_before_any_request(
+    fake_site, fetchers, stub_search, monkeypatch, caplog, argv
+):
+    stub_search("indeed", JOBS)
+    monkeypatch.setattr(sys, "argv", ["jobrake", *argv.split()])
+    monkeypatch.setattr(sys, "stdout", None)  # as Python sets it when started with >&-
+    assert cli.main() == 1
+    assert "stdout is closed" in caplog.text
+    assert fetchers == []
+
+
+def test_a_closed_stdout_does_not_stop_a_search_that_writes_a_file(run_cli, monkeypatch, tmp_path):
+    monkeypatch.setattr(sys, "stdout", None)
+    run_cli("-o", str(tmp_path / "jobs.json"))
+    assert (tmp_path / "jobs.json").exists()
+
+
 def _child_env(tmp_path):
     """Return an environment where a child process can import fakesite and has its own cache."""
     tests = str(Path(__file__).parent)
