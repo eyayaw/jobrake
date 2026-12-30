@@ -180,7 +180,9 @@ async def search(
     """
     token = board.strip()
     logger.info("reading SmartRecruiters board %r", token)
-    params = _filters(query, max_age_hours, remote=remote) | {"limit": min(PAGE_SIZE, results)}
+    params = _filters(query.strip(), max_age_hours, remote=remote) | {
+        "limit": min(PAGE_SIZE, results)
+    }
     jobs = await collect("smartrecruiters", _pages(fetcher, token, params), results)
     return await fill_details(fetcher, jobs, _posting_fields) if details else jobs
 

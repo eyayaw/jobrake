@@ -206,6 +206,12 @@ def test_an_answer_other_than_the_endpoints_200_stops_the_search_keeping_the_ear
     assert [job["id"] for job in stop.value.partial] == ["111"]
 
 
+def test_a_search_trims_its_location():
+    fetcher = PagedFetcher([linkedin_card("111")])
+    asyncio.run(linkedin.search(fetcher, location=" Seattle ", results=1))
+    assert parse_qs(urlsplit(fetcher.requests[0]).query)["location"] == ["Seattle"]
+
+
 def test_warns_on_empty_first_page(caplog):
     fetcher = StubFetcher({"seeMoreJobPostings": ok("<!DOCTYPE html>\n<!---->")})
     with caplog.at_level(logging.WARNING, logger="jobrake.sites.linkedin"):
@@ -279,7 +285,7 @@ def test_places_asks_for_places():
     [
         (
             {
-                "query": "data",
+                "query": " data ",
                 "company_ids": ["1173", "2220078"],
                 "easy_apply": True,
                 "early_applicant": True,

@@ -237,7 +237,7 @@ async def search(
         ValueError: ``board`` is not a Workday career site URL.
     """
     logger.info("searching Workday site %s for %r", _career_site(board)[1], query)
-    pages = _pages(fetcher, board, query, results)
+    pages = _pages(fetcher, board, query.strip(), results)
     jobs = await collect("workday", pages, results)
     return await fill_details(fetcher, jobs, _detail_fields) if details else jobs
 

@@ -139,7 +139,7 @@ def test_a_card_without_full_location_names_its_place_from_the_place_fields():
 def test_the_options_become_query_parameters():
     fetcher = StubFetcher({"BoschGroup/postings": page([], 0)})
     search = smartrecruiters.search(
-        fetcher, board="BoschGroup", query="data", results=5, max_age_hours=24, remote=True
+        fetcher, board="BoschGroup", query=" data ", results=5, max_age_hours=24, remote=True
     )
     asyncio.run(search)
     (request,) = fetcher.requests
@@ -174,7 +174,7 @@ def test_paging_advances_by_the_cards_each_page_sent():
 def test_an_empty_board_returns_nothing_and_names_a_misspelling(caplog):
     caplog.set_level(logging.INFO, logger="jobrake")
     fetcher = StubFetcher({"companies/BoshGroup/postings": page([], 0)})
-    assert asyncio.run(smartrecruiters.search(fetcher, board="BoshGroup")) == []
+    assert asyncio.run(smartrecruiters.search(fetcher, board="BoshGroup", query=" ")) == []
     assert "board 'BoshGroup' returned no postings" in caplog.text
     assert "check the identifier" in caplog.text
 

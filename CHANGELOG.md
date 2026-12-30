@@ -79,6 +79,8 @@
   ending in a traceback.
 - `linkedin`: a search that LinkedIn keeps rate limiting now says to wait and rerun.
 - `workday`, `xing`: a search that ends early no longer blames the site's limit on postings per search.
+- `indeed`, `linkedin`, `smartrecruiters`, `workday`: spaces around the search text and location are
+  removed, as on the other sites.
 
 ## [0.41.0](https://github.com/eyayaw/jobrake/releases/tag/v0.41.0) - 2026-12-20
 

@@ -168,6 +168,7 @@ async def search(
         ValueError: The location is missing or blank, or the geoid or a company ID uses characters
             other than digits 0-9.
     """
+    query, location = query.strip(), (location or "").strip()
     if location:
         logger.info("searching LinkedIn for %r in %r", query, location)
     else:
