@@ -32,7 +32,7 @@ name = "pytest"
 language = "system"
 entry = "uv run --locked pytest -q"
 pass_filenames = false
-files = '\.(py|pyi|toml|lock|md)$' # code, config, the lock, and the docs tests/test_docs.py checks
+files = '\.(py|pyi|toml|lock|md|yml)$' # code, config, the lock, and what tests/test_docs.py checks
 
 [[repos.hooks]]
 id = "subject-length"
