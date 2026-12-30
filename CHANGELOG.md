@@ -73,6 +73,8 @@
   contained an encoded character such as `%20`.
 - `linkedin`: a posting whose page redirects and whose lookup says it is gone now counts as gone. It
   used to count as failed.
+- A bad `--output` path, such as one in a locked directory or with a name that is too long, is now
+  refused before the search. It could end in a traceback or lose the finished search.
 
 ## [0.41.0](https://github.com/eyayaw/jobrake/releases/tag/v0.41.0) - 2026-12-20
 

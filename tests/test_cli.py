@@ -550,6 +550,12 @@ def _read_only_dir(tmp_path, monkeypatch):
     return locked / "jobs.json"
 
 
+def _locked_dir(tmp_path, monkeypatch):
+    locked = tmp_path / "locked"
+    locked.mkdir(mode=0o000)
+    return locked / "jobs.json"
+
+
 _POSIX_ONLY = pytest.mark.skipif(
     sys.platform == "win32", reason="POSIX symlinks and directory mode bits"
 )
@@ -571,6 +577,10 @@ _POSIX_ONLY = pytest.mark.skipif(
         pytest.param(
             _read_only_dir, "output directory is not writable: {out.parent}", marks=_POSIX_ONLY
         ),
+        pytest.param(
+            _locked_dir, "cannot use output path {out}: Permission denied", marks=_POSIX_ONLY
+        ),
+        (lambda tmp_path, _: tmp_path / f"{'a' * 300}.json", "cannot use output path {out}: "),
     ],
     ids=[
         "unknown-extension",
@@ -581,6 +591,8 @@ _POSIX_ONLY = pytest.mark.skipif(
         "dangling-symlink",
         "denied-access",
         "read-only-dir",
+        "locked-dir",
+        "long-name",
     ],
 )
 def test_invalid_output_fails_before_scraping(
