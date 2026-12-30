@@ -703,6 +703,12 @@ def test_a_rate_limited_www_page_does_not_fall_back_to_the_fragment():
     assert fetcher.requests == [in_en_us(WWW)] * (1 + client.RETRIES)
 
 
+def test_a_redirected_posting_whose_fragment_is_gone_is_gone():
+    expired = FetchResult("https://nl.linkedin.com/jobs/search?trk=expired_jd_redirect", 200, "")
+    fetcher = StubFetcher({"economist-at-acme-111": expired, "jobPosting/111": not_found()})
+    assert asyncio.run(linkedin.postings(fetcher, [CANONICAL])) == {CANONICAL: None}
+
+
 def test_rate_limited_fragment_fails_a_redirected_posting():
     expired = FetchResult("https://nl.linkedin.com/jobs/search?trk=expired_jd_redirect", 200, "")
     fetcher = StubFetcher({"economist-at-acme-111": expired, "jobPosting/111": rate_limited()})

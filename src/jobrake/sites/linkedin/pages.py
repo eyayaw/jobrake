@@ -396,7 +396,7 @@ async def posting_fields(
         if fragment is None:
             fragment = await _request(fetcher, f"{FRAGMENT_URL}/{posting_id}{EN_US_QUERY}")
         if fragment is None:
-            raise Stopped("its en-US fragment is gone")
+            return None
         # The fragment is the only source left, so it must name this posting.
         _fragment_url(fragment.text, posting_id)
         if not (fields := _parse_posting(parse_html(fragment.text))):
