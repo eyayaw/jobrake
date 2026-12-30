@@ -182,7 +182,7 @@ def test_a_first_page_without_one_readable_card_stops_the_search():
 def test_a_failed_page_stops_the_search_keeping_the_earlier_pages():
     refusals = [rate_limited() for _ in range(1 + client.RETRIES)]
     fetcher = PagedFetcher([ok(linkedin_card("111") + linkedin_card("222")), *refusals])
-    with pytest.raises(Stopped, match=r"HTTP 429\. Kept the 2 postings") as stop:
+    with pytest.raises(Stopped, match=r"HTTP 429.*then rerun\. Kept the 2") as stop:
         asyncio.run(linkedin.search(fetcher, query="x", location="Seattle", results=5))
     assert [job["id"] for job in stop.value.partial] == ["111", "222"]
     assert len(fetcher.requests) == 1 + (1 + client.RETRIES)  # the second page's retries

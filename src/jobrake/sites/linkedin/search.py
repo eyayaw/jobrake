@@ -11,7 +11,7 @@ from jobrake.sites.postings import fill_details
 from jobrake.sites.responses import collect, failure
 from jobrake.utils import checked, parse_html
 
-from .client import SEARCH_URL, numeric, paced_fetch
+from .client import RETRIES, SEARCH_URL, numeric, paced_fetch
 from .pages import WORKERS, card, posting_fields
 
 logger = logging.getLogger(__name__)
@@ -68,6 +68,11 @@ async def _pages(
     while start < MAX_START:
         page = {k: v for k, v in (params | {"start": start}).items() if v is not None}
         result = await paced_fetch(fetcher, f"{SEARCH_URL}?{urlencode(page)}")
+        if result.status == 429:
+            raise Stopped(
+                f"LinkedIn rate limited the search through {RETRIES} retries (HTTP 429). "
+                "Wait a while, then rerun"
+            )
         if result.error or result.status is None:
             raise Stopped(f"LinkedIn request failed: {failure(result)}")
         # A page without cards ends the search as complete, so only the search endpoint's HTTP 200

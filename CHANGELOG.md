@@ -77,6 +77,7 @@
   refused before the search. It could end in a traceback or lose the finished search.
 - A command that writes to stdout now reports a closed stdout before it sends any request, instead of
   ending in a traceback.
+- `linkedin`: a search that LinkedIn keeps rate limiting now says to wait and rerun.
 
 ## [0.41.0](https://github.com/eyayaw/jobrake/releases/tag/v0.41.0) - 2026-12-20
 
