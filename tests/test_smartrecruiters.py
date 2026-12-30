@@ -315,6 +315,17 @@ def test_postings_tell_gone_postings_from_failed_ones():
     assert len(fetcher.requests) == 5
 
 
+@pytest.mark.parametrize("company", ["Bosch%20Group", "Bosch Group"])
+def test_a_company_name_in_a_posting_url_is_encoded_once(company):
+    fetcher = StubFetcher({"postings/1": not_found()})
+    asyncio.run(
+        smartrecruiters.postings(fetcher, [f"https://jobs.smartrecruiters.com/{company}/1"])
+    )
+    assert fetcher.requests == [
+        "https://api.smartrecruiters.com/v1/companies/Bosch%20Group/postings/1"
+    ]
+
+
 @pytest.mark.parametrize(
     "reference",
     [
@@ -337,6 +348,7 @@ def test_card_reads_a_posting_url_with_a_slug_or_an_upper_case_host(reference):
         "https://jobs.smartrecruiters.com:8443/BoschGroup/744000158197889",
         "https://user@jobs.smartrecruiters.com/BoschGroup/744000158197889",
         "https://jobs.smartrecruiters.com/../744000158197889",  # a client resolves the segment away
+        "https://jobs.smartrecruiters.com/%2e%2E/744000158197889",  # and so do some when encoded
     ],
 )
 def test_card_rejects_a_reference_that_is_not_a_smartrecruiters_posting(reference):

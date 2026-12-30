@@ -5,7 +5,7 @@ import re
 from collections.abc import AsyncGenerator
 from html import escape
 from typing import Annotated, Any
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, employment_type, make_job
@@ -109,7 +109,8 @@ async def _posting_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     that belongs to another board.
     """
     company, posting_id = urlsplit(url).path.strip("/").split("/")
-    result = await fetcher.fetch(f"{API_URL}/{quote(company, safe='')}/postings/{posting_id}")
+    # A URL copied from a browser is already encoded, so its percent signs stay.
+    result = await fetcher.fetch(f"{API_URL}/{quote(company, safe='%')}/postings/{posting_id}")
     if result.status == 404:
         return None
     return read_json(result, _parse_posting, site="smartrecruiters")
@@ -193,7 +194,9 @@ def card(reference: str) -> JobDict:
     """
     parts = split_url(reference)
     hosted = bare_host(parts) == "jobs.smartrecruiters.com"
-    match = None if has_dot_segment(parts.path) else _POSTING_PATH.fullmatch(parts.path)
+    # The path goes on to the API as it is, where some clients resolve an encoded dot segment too.
+    dotted = has_dot_segment(unquote(parts.path))
+    match = None if dotted else _POSTING_PATH.fullmatch(parts.path)
     if not (hosted and match and match[1].strip()):
         raise ValueError(
             f"{reference!r} is not a SmartRecruiters posting URL. Pass one such "
