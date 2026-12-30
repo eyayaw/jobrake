@@ -309,18 +309,23 @@ def _fetched(
     return list({(job["site"], job["id"]): job for job in jobs}.values()), status
 
 
+def _check_output(parser: _ArgumentParser, output: Path) -> None:
+    """Exit with an error unless ``output`` can be created as a new file."""
+    if output.is_dir():
+        parser.error(f"output path is a directory: {output}")
+    if not output.parent.is_dir():
+        parser.error(f"output directory does not exist: {output.parent}")
+    # lexists also sees a dangling symlink, which exclusive creation refuses.
+    if os.path.lexists(output):
+        parser.error(f"output file already exists: {output}")
+    if not os.access(output.parent, os.W_OK | os.X_OK):
+        parser.error(f"output directory is not writable: {output.parent}")
+
+
 def _settle_output(parser: _ArgumentParser, args: argparse.Namespace) -> str:
     """Validate the output path and choose the render format before any request."""
     if args.output is not None:
-        if args.output.is_dir():
-            parser.error(f"output path is a directory: {args.output}")
-        if not args.output.parent.is_dir():
-            parser.error(f"output directory does not exist: {args.output.parent}")
-        # lexists also sees a dangling symlink, which exclusive creation refuses.
-        if os.path.lexists(args.output):
-            parser.error(f"output file already exists: {args.output}")
-        if not os.access(args.output.parent, os.W_OK | os.X_OK):
-            parser.error(f"output directory is not writable: {args.output.parent}")
+        _check_output(parser, args.output)
     if args.format:
         fmt = args.format
     elif args.output:
