@@ -71,6 +71,8 @@
   still overrides it.
 - `smartrecruiters`: `postings` could report a live posting as gone when the company name in its URL
   contained an encoded character such as `%20`.
+- `linkedin`: a posting whose page redirects and whose lookup says it is gone now counts as gone. It
+  used to count as failed.
 
 ## [0.41.0](https://github.com/eyayaw/jobrake/releases/tag/v0.41.0) - 2026-12-20
 
