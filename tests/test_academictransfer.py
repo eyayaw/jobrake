@@ -51,7 +51,8 @@ UVA = {
     "organisation": 676,
 }
 # The first vacancy's own answer, fetched the same day, with its texts cut short. It had no
-# keywords, department, or employer text, so those are from vacancies 366743, 40257, and 365665.
+# keywords or department, so those are from vacancies 366743 and 40257. Its last two texts were
+# empty, so those are from vacancy 366831, fetched 2026-12-29.
 VU_DETAILS = VU | {
     "country_code": "NL",
     "organisation_name": "Vrije Universiteit Amsterdam",
@@ -61,8 +62,10 @@ VU_DETAILS = VU | {
     "requirements": "<ul> <li>a completed PhD</li> </ul>",
     "contract_terms": "A challenging position in a socially engaged organisation.",
     "additional_info": "<strong>Procedure</strong><br>",
-    "organisation_description": "The Athena Institute addresses complex societal issues.",
-    "extra_info": "",
+    "organisation_description": "Erasmus University Rotterdam (EUR) is an internationally oriented "
+    "university with a strong social orientation in its education and research.",
+    "extra_info": "Please submit your application no later than <strong>Friday, January 15, 2027 "
+    "before 23:59 CET</strong>.<br><br>",
     "contract_type": 2,
     "education_level": 2,
     "min_salary": 3706,
@@ -226,7 +229,8 @@ def test_details_fill_each_card_and_keep_a_gone_one():
         "description": "The Athena Institute of Vrije Universiteit Amsterdam is looking for a "
         "researcher for one year, starting 1 February 2027.\n\n"
         "a completed PhD\n\n"
-        "A challenging position in a socially engaged organisation.\n\nProcedure",
+        "A challenging position in a socially engaged organisation.\n\nProcedure\n\n"
+        "Please submit your application no later than Friday, January 15, 2027 before 23:59 CET.",
         "department": "KVI-Center for Advanced Radiation Technology",
         "employment_type": "temporary",
         "education": "University graduate",
