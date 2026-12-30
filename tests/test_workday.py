@@ -56,7 +56,7 @@ def numbered(count, start=0):
 
 def test_a_search_page_parses_into_records():
     fetcher = StubFetcher({"/jobs": ok(page(CARDS))})
-    jobs = asyncio.run(workday.search(fetcher, board=BOARD, query="architect"))
+    jobs = asyncio.run(workday.search(fetcher, board=BOARD, query=" architect "))
     assert jobs == [
         {
             "site": "workday",

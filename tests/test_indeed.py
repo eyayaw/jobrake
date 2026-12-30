@@ -37,16 +37,16 @@ def indeed_payload(keys, cursor=None):
     }
 
 
-def test_query_escapes_graphql_strings_as_json():
+def test_query_trims_its_text_and_escapes_graphql_strings_as_json():
     tricky = 'key\\"quoted'
     first = indeed_payload(["a"], cursor='next\\"')
     fetcher = PagedFetcher([json.dumps(first), json.dumps(indeed_payload([]))])
     asyncio.run(
         indeed.search(
             fetcher,
-            query='C:\\jobs "quoted"',
+            query=' C:\\jobs "quoted" ',
             country="us",
-            location='Brussels "center"',
+            location=' Brussels "center" ',
             radius=0,
             company_ids=[tricky],
             attributes=[tricky],

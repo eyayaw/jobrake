@@ -366,6 +366,7 @@ async def search(
         ValueError: Indeed has no edition for the country, ``company_ids`` holds more than one
             ID, or ``language`` is not two ASCII letters.
     """
+    query, location = query.strip(), (location or "").strip()
     base_url = f"https://{indeed_domain(country)}.indeed.com"
     headers = {**API_HEADERS, "indeed-co": country}
     logger.info(
