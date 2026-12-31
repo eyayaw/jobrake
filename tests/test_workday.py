@@ -3,11 +3,12 @@
 import asyncio
 import json
 
+import httpx
 import pytest
 from fakes import PagedFetcher, StubFetcher, network_down, not_found, ok, rate_limited
 
 from jobrake import Stopped
-from jobrake.fetchkit import FetchResult
+from jobrake.fetchkit import FetchResult, HttpxFetcher
 from jobrake.sites import workday
 
 BOARD = "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite"
@@ -218,6 +219,42 @@ def test_details_fill_each_card_and_stop_when_one_fails(caplog):
     assert caplog.text.count("skipping posting") == 2
 
 
+@pytest.mark.parametrize(
+    "read",
+    [
+        lambda fetcher: workday.search(fetcher, board=BOARD, details=True),
+        lambda fetcher: workday.postings(
+            fetcher, [f"{BOARD}{card['externalPath']}" for card in numbered(6)]
+        ),
+    ],
+    ids=["search", "postings"],
+)
+def test_four_postings_are_read_at_a_time_without_session_cookies(read):
+    # Workday answers some overlapping requests that share a session's cookies with HTTP 500.
+    reading = most = 0
+    cookies = []
+
+    async def respond(request):
+        nonlocal reading, most
+        session = {"Set-Cookie": "PLAY_SESSION=abc"}
+        if request.url.path.endswith("/jobs"):
+            return httpx.Response(200, headers=session, text=page(numbered(6)))
+        cookies.append(request.headers.get("cookie"))
+        reading += 1
+        most = max(most, reading)
+        await asyncio.sleep(0)  # lets the other workers start their reads
+        reading -= 1
+        return httpx.Response(200, headers=session, text=json.dumps(DETAIL))
+
+    async def run():
+        async with HttpxFetcher(transport=httpx.MockTransport(respond)) as fetcher:
+            return await read(fetcher)
+
+    assert len(asyncio.run(run())) == 6
+    assert most == 4
+    assert cookies == [""] * 6
+
+
 def test_postings_that_stay_rate_limited_end_the_detail_reads(waits):
     fetcher = StubFetcher(
         {
@@ -229,8 +266,8 @@ def test_postings_that_stay_rate_limited_end_the_detail_reads(waits):
     with pytest.raises(Stopped) as stop:
         asyncio.run(workday.search(fetcher, board=BOARD, details=True))
     assert stop.value.failed == [f"{BOARD}/job/Remote/Engineer_JR{n}" for n in range(1, 6)]
-    # Each refused posting is tried four times, and three in a row end the reads, so the last two
-    # are never requested. Every request after the first refusal waits 10 seconds.
+    # This fetcher never waits, so one worker reads every posting. Each refused one is tried four
+    # times, and three in a row end the reads, so the last two are never requested. Every request after the first refusal waits 10 seconds.
     assert fetcher.requests[1:] == [
         f"{API}/job/Remote/Engineer_JR{n}" for n in (0, *[1] * 4, *[2] * 4, *[3] * 4)
     ]

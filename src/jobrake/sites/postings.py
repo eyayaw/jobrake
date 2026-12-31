@@ -10,7 +10,7 @@ from jobrake import cache
 from jobrake.fetchkit import Fetcher
 from jobrake.models import IDENTITY_FIELDS, JobDict, Stopped, make_job
 from jobrake.sites.responses import UNREADABLE, RateLimited
-from jobrake.utils import Checked, checked, report_progress, site_name
+from jobrake.utils import Checked, bare_host, checked, report_progress, site_name, split_url
 
 # A site's reader of the posting at a card's URL: the posting's fields, or None when the site
 # reports the posting gone. It raises Stopped for a posting it could not read, as RateLimited
@@ -173,6 +173,14 @@ async def fill_details(
             failed=failed if retryable else [],
         )
     return filled
+
+
+def posting_path(reference: str, domain: str) -> str:
+    """Return the path for HTTP(S) on the bare domain or its www host, else an empty string."""
+    parts = split_url(reference)
+    if bare_host(parts) in (domain, f"www.{domain}"):
+        return parts.path
+    return ""
 
 
 def readable_url(card: Callable[[str], JobDict], posting_id: object, url: str) -> str:

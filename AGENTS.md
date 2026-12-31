@@ -102,10 +102,12 @@ automatically.
   must honor `follow_redirects=False` (used by LinkedIn, SuccessFactors, and Wellfound). `@checked`
   wraps the fetcher in a `RetryingFetcher`: requests run at full speed until a site answers HTTP 429,
   then retry up to 3 times after `Retry-After` or 10 seconds, with 10 seconds before each later
-  request of that call. A `Retry-After` of more than a minute is not retried. Only LinkedIn is paced
-  from the start, and it opts out of the `RetryingFetcher`: `paced_fetch` pins fabrics, paces
-  process-wide, retries 429s up to 5 times, and handles HTTPS-only LinkedIn redirects hop-by-hop.
-  Posting-page reads use 2 workers per fabric, with each concurrent call running its own pool.
+  request of that call, overlapping ones included. A `Retry-After` of more than a minute is not
+  retried. Only LinkedIn is paced from the start, and it opts out of the `RetryingFetcher`:
+  `paced_fetch` pins fabrics, paces process-wide, retries 429s up to 5 times, and handles
+  HTTPS-only LinkedIn redirects hop-by-hop. Posting-page reads use 2 workers per fabric, with each
+  concurrent call running its own pool. Workday reads 4 postings at a time and sends them without
+  cookies, and every other site reads one.
 - **Caching:** Only the posting loop (`sites/postings.py`) uses `cache.CACHE`, transparently,
   configured via `JOBRAKE_CACHE_PATH` and `JOBRAKE_CACHE_TTL` (no per-call cache flags). Cached
   rows carry no version and pass through `make_job` on read; rows rejected by the current schema

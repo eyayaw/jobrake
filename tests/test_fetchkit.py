@@ -8,6 +8,7 @@ import httpx
 import pytest
 from fakes import PagedFetcher, ok, rate_limited
 
+from jobrake import fetchkit
 from jobrake.fetchkit import FetchResult, HttpxFetcher, RetryingFetcher
 
 
@@ -183,3 +184,24 @@ def test_a_wait_of_more_than_a_minute_is_not_retried_and_slows_the_next_requests
     assert (requests, statuses) == (["0", "1", "2"], [429, 200, 200])
     assert waits == [10, 10]
     assert "Acme is rate limiting requests" in caplog.text
+
+
+def test_overlapping_requests_wait_one_after_another(monkeypatch):
+    log = []
+    sleep = asyncio.sleep
+
+    async def record(seconds):
+        log.append("wait")
+        await sleep(0)  # lets the other requests run
+        log.append("waited")
+
+    monkeypatch.setattr(fetchkit.asyncio, "sleep", record)
+    fetcher = PagedFetcher([*[rate_limited()] * 3, *[ok("")] * 3])
+
+    async def run():
+        retrying = RetryingFetcher(fetcher, "Acme")
+        await asyncio.gather(*(retrying.fetch(f"https://acme.test/{n}") for n in range(3)))
+
+    asyncio.run(run())
+    # Each of the six requests but the first waits, and no two waits overlap.
+    assert log == ["wait", "waited"] * 5

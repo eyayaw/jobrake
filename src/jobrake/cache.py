@@ -33,6 +33,16 @@ CREATE TABLE IF NOT EXISTS jobs (
     PRIMARY KEY (site, id)
 ) STRICT"""
 
+# Every write gives its row the highest rowid, so the rows before the first fresh one have expired.
+# When a clock moves back, an expired row can follow a fresh one. It stays until that one expires,
+# and get() skips it. SQLite reads a row's whole job to reach stored_at, so a scan
+# of every row would read the whole file while it locks out other processes.
+_PURGE = """
+DELETE FROM jobs WHERE rowid < ifnull(
+    (SELECT rowid FROM jobs WHERE stored_at >= ? ORDER BY rowid LIMIT 1),
+    9223372036854775807
+)"""
+
 
 def _env_seconds(name: str, default: float) -> float:
     """
@@ -133,7 +143,7 @@ class Cache:
             # Allow short commits without blocking the event loop for SQLite's default five seconds.
             self._conn = sqlite3.connect(self.path, timeout=0.05, check_same_thread=False)
             self._conn.execute(_SCHEMA)
-            self._conn.execute("DELETE FROM jobs WHERE stored_at < ?", (time.time() - self.ttl,))
+            self._conn.execute(_PURGE, (time.time() - self.ttl,))
             self._conn.commit()
         except (sqlite3.Error, OSError) as error:
             self._fail(error)

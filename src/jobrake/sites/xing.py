@@ -8,7 +8,7 @@ from typing import Annotated, Any
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, WorkplaceType, employment_type, make_job
-from jobrake.sites.postings import fill_details, postings_of, readable_url
+from jobrake.sites.postings import fill_details, posting_path, postings_of, readable_url
 from jobrake.sites.responses import Json, collect, json_page, offset_pages, read_json
 from jobrake.utils import (
     as_dict,
@@ -18,7 +18,6 @@ from jobrake.utils import (
     cutoff,
     finite,
     html_text,
-    split_url,
     unrake,
 )
 
@@ -39,7 +38,6 @@ API_HEADERS = {
 PAGE_SIZE = 20
 MAX_RESULTS = 1000
 
-_HOSTS = {"xing.com", "www.xing.com"}
 # A posting's web URL ends in -<id>. /jobs/<id> without a slug opens a search page on xing.com.
 _JOB_PATH = re.compile(r"/jobs/([^/\s]+-([0-9]+))/?")
 # Search cards carry a client-specific scrambled suffix such as 158291337_dbef63; the numeric
@@ -342,9 +340,8 @@ def card(reference: str) -> JobDict:
     Raises:
         ValueError: The reference is not a XING posting URL on xing.com.
     """
-    parts = split_url(reference)
-    hosted = parts.scheme in ("http", "https") and parts.netloc.lower() in _HOSTS
-    if not (hosted and (match := _JOB_PATH.fullmatch(parts.path))):
+    path = posting_path(reference, "xing.com")
+    if not (match := _JOB_PATH.fullmatch(path)):
         raise ValueError(
             f"{reference!r} is not a XING posting URL. Pass one such as "
             "https://www.xing.com/jobs/berlin-referent-strategische-datenanalyse-158824212"

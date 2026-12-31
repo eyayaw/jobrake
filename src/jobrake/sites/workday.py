@@ -28,6 +28,10 @@ logger = logging.getLogger(__name__)
 PAGE_SIZE = 20
 # Workday reports at most this many postings for one search, however many the site lists.
 MAX_TOTAL = 2000
+WORKERS = 4  # postings read at a time
+# Workday answers some overlapping requests of one session with HTTP 500, so posting reads send no
+# session cookies. An empty header keeps httpx from adding the ones an earlier response set.
+_NO_COOKIES = {"Cookie": ""}
 
 EXAMPLE_BOARD = "https://zillow.wd5.myworkdayjobs.com/Zillow_Group_External"
 # A career site has a host of its own, <tenant>.wd<n>.myworkdayjobs.com/<site>,
@@ -205,7 +209,7 @@ def _parse_details(payload: dict[str, Any]) -> dict[str, Any]:
 async def _detail_fields(fetcher: Fetcher, url: str) -> dict[str, Any] | None:
     """Fetch a posting's detail fields by URL, or None when Workday reports it gone or withdrawn."""
     _, _, api_url, path = _career_site(url)
-    result = await fetcher.fetch(api_url + path)
+    result = await fetcher.fetch(api_url + path, headers=_NO_COOKIES)
     if result.status == 404 or (result.status == 403 and _withdrawn(result.text)):
         return None
     return read_json(result, _parse_details, site="workday")
@@ -239,7 +243,9 @@ async def search(
     logger.info("searching Workday site %s for %r", _career_site(board)[1], query)
     pages = _pages(fetcher, board, query.strip(), results)
     jobs = await collect("workday", pages, results)
-    return await fill_details(fetcher, jobs, _detail_fields) if details else jobs
+    if details:
+        return await fill_details(fetcher, jobs, _detail_fields, workers=WORKERS)
+    return jobs
 
 
 def card(reference: str) -> JobDict:
@@ -268,7 +274,7 @@ def card(reference: str) -> JobDict:
     return make_job(site="workday", id=f"{tenant}:{match.group(1)}", url=site_url + path)
 
 
-postings = postings_of(card, _detail_fields)
+postings = postings_of(card, _detail_fields, workers=WORKERS)
 
 
 __all__ = ["postings", "search"]

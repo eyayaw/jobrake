@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, make_job, workplace_type
-from jobrake.sites.postings import fill_details, postings_of
+from jobrake.sites.postings import fill_details, posting_path, postings_of
 from jobrake.sites.responses import json_ld, nothing_read, parse_postings, read_html, read_json
 from jobrake.utils import as_dict, as_str, checked, html_text, menu_codes, parse_html, split_url
 
@@ -75,7 +75,6 @@ JEL_FIELDS = {
 _POSTING_TYPES = {"JobPosting", "EducationalOccupationalProgram"}
 _JOB_PATH = re.compile(r"/job/(?:[^/]*-)?([0-9]+)/?")
 _DAY = re.compile(r"^\d\d-\d\d-\d{4}$")  # a card's posted day, such as 16-11-2026
-_HOSTS = {"inomics.com", "www.inomics.com"}
 _TOP_JOBS_PATH = "/top/jobs"
 # INOMICS answers an unknown value with no results, so a search refuses one before its request.
 # JEL_FIELDS maps each letter to the site's slug, so its keys alone are the spellings to match.
@@ -284,9 +283,8 @@ def card(reference: str) -> JobDict:
     Raises:
         ValueError: The reference is not a posting URL on inomics.com.
     """
-    parts = split_url(reference)
-    hosted = parts.scheme in ("http", "https") and parts.netloc.lower() in _HOSTS
-    if not (hosted and (match := _JOB_PATH.fullmatch(parts.path))):
+    path = posting_path(reference, "inomics.com")
+    if not (match := _JOB_PATH.fullmatch(path)):
         raise ValueError(
             f"{reference!r} is not an INOMICS posting URL. Pass one such as "
             "https://inomics.com/job/1554582"
