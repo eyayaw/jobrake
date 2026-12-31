@@ -68,7 +68,8 @@ POSTING = (
     ' "geo": {"latitude": 50.09116, "longitude": 8.28064}},'
     ' "description": "<p>Join us <b>today</b></p>"}</script>'
     '<script>window.JobAdContent = { props: {"offerLanguage":"de",'
-    ' "metaData":{"workType":"Full Time","location":"Wiesbaden"}} }</script>'
+    ' "metaData":{"contractType":"Permanent contract","workType":"Full Time",'
+    ' "location":"Wiesbaden"}} }</script>'
     "</head><body></body></html>"
 )
 
@@ -203,6 +204,8 @@ def test_details_fill_the_description_and_employment_type() -> None:
 
     assert job["description"] == "Join us today"
     assert job["employment_type"] == "full_time"
+    # The page's key joins the ones the card filled.
+    assert job["site_data"].keys() == {"section", "labels", "contract_type"}
 
 
 def test_postings_builds_a_whole_record_from_a_url_with_no_card() -> None:
@@ -233,6 +236,7 @@ def test_postings_builds_a_whole_record_from_a_url_with_no_card() -> None:
             "company_logo": "https://www.stepstone.de/logo/kbv.gif",
             "posted_at": "2026-11-14T14:03:07.607Z",
             "expires_at": "2026-11-29T13:50:48.89Z",
+            "site_data": {"contract_type": "Permanent contract"},
         }
     }
 

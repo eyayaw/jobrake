@@ -2,6 +2,11 @@
 
 ## [Unreleased](https://github.com/eyayaw/jobrake/compare/v0.42.0...HEAD)
 
+### Added
+
+- `stepstone`: `--details` and `postings` return the kind of contract, such as `Permanent contract`,
+  in `site_data.contract_type`.
+
 ## [0.42.0](https://github.com/eyayaw/jobrake/releases/tag/v0.42.0) - 2026-12-31
 
 ### Added
