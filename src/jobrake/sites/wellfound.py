@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job, workplace_type
-from jobrake.sites.postings import fill_details, postings_of, readable_url
+from jobrake.sites.postings import fill_details, posting_path, postings_of, readable_url
 from jobrake.sites.responses import (
     Json,
     RateLimited,
@@ -29,7 +29,6 @@ from jobrake.utils import (
     epoch_ms_to_iso,
     finite,
     html_text,
-    split_url,
 )
 
 if TYPE_CHECKING:
@@ -38,7 +37,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 BASE = "https://wellfound.com"
-_HOSTS = {"wellfound.com", "www.wellfound.com"}
 _POSTING = re.compile(r"/jobs/([0-9]+)-[a-z0-9-]+/?")
 # Cloudflare answers requests from data center IPs with a challenge under HTTP 403.
 _CHALLENGED = (
@@ -68,14 +66,13 @@ def _path(role: str | None, location: str | None, *, remote: bool) -> str:
 
 def card(reference: str) -> JobDict:
     """Read the posting ID and URL, keeping the title slug that Wellfound requires."""
-    parts = split_url(reference)
-    hosted = parts.scheme in ("http", "https") and parts.netloc.lower() in _HOSTS
-    if not (hosted and (match := _POSTING.fullmatch(parts.path))):
+    path = posting_path(reference, "wellfound.com")
+    if not (match := _POSTING.fullmatch(path)):
         raise ValueError(
             f"{reference!r} is not a Wellfound posting URL. Pass one such as "
             "https://wellfound.com/jobs/5276420-data-scientist"
         )
-    return make_job(site="wellfound", id=match[1], url=BASE + parts.path.rstrip("/"))
+    return make_job(site="wellfound", id=match[1], url=BASE + path.rstrip("/"))
 
 
 def _parse_card(item: tuple[Json, Json]) -> JobDict:

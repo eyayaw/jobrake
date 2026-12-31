@@ -10,7 +10,7 @@ from urllib.parse import urlencode, urljoin
 
 from jobrake.fetchkit import Fetcher
 from jobrake.models import JobDict, Stopped, employment_type, make_job
-from jobrake.sites.postings import fill_details, postings_of, readable_url
+from jobrake.sites.postings import fill_details, posting_path, postings_of, readable_url
 from jobrake.sites.responses import (
     collect,
     json_ld,
@@ -28,7 +28,6 @@ from jobrake.utils import (
     decode_escaped,
     epoch_ms_to_iso,
     html_text,
-    split_url,
     unrake,
 )
 
@@ -51,7 +50,6 @@ PAGE_SIZE = 50  # the page size the app requests
 # StepStone resets a plain client's request for a slug URL, so card() maps it to /job/<id>.
 _JOB_PATH = re.compile(r"/job/([0-9]+)/?")
 _SLUG_PATH = re.compile(r"/(?:stellenangebote|jobs)--.*--([0-9]+)-inline\.html")
-_HOSTS = {"stepstone.de", "www.stepstone.de"}
 
 
 def _place(card: dict[str, Any]) -> dict[str, Any]:
@@ -265,10 +263,8 @@ def card(reference: str) -> JobDict:
     Raises:
         ValueError: The reference is not a StepStone posting URL on stepstone.de.
     """
-    parts = split_url(reference)
-    hosted = parts.scheme in ("http", "https") and parts.netloc.lower() in _HOSTS
-    path = parts.path
-    if not (hosted and (match := _JOB_PATH.fullmatch(path) or _SLUG_PATH.fullmatch(path))):
+    path = posting_path(reference, "stepstone.de")
+    if not (match := _JOB_PATH.fullmatch(path) or _SLUG_PATH.fullmatch(path)):
         raise ValueError(
             f"{reference!r} is not a StepStone posting URL. Pass one such as "
             "https://www.stepstone.de/job/14816324"
