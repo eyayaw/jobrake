@@ -40,8 +40,8 @@ the results can also include remote roles from the rest of Germany, under `regio
 
 Search results include `title`, `company`, `locations`, dates, `language` (such as `de`),
 `company_logo`, and StepStone's tags. Adding `--details` fetches each posting page for the
-description, `employment_type`, and `company_url`. Every supported key is listed in the
-[reference](../reference.md#fields-by-site).
+description, `employment_type`, `company_url`, and the contract type. Every supported key is listed
+in the [reference](../reference.md#fields-by-site).
 
 - `--details` can shift `posted_at` and `date` slightly: the posting page timestamps when the ad
   went online, which can be hours after the search listing's timestamp.
@@ -49,8 +49,9 @@ description, `employment_type`, and `company_url`. Every supported key is listed
   `city`. For a posting in several cities, `name` lists them all and `city` is usually the first, but
   can be the whole list.
 - `employment_type` is the working time, `full_time` or `part_time`. It is omitted when StepStone
-  lists both or neither, and it doesn't tell you the kind of contract: a full-time apprenticeship is
-  `full_time`.
+  lists both or neither. A full-time apprenticeship is `full_time` too.
+- `site_data.contract_type` is the kind of contract in StepStone's words, such as
+  `Permanent contract` or `Temporary contract`. It can name several, as in `Apprenticeship, Studies`.
 - `site_data.labels` keeps StepStone's badges (`REMOTE`, `EASY_APPLY`, `NO_COVER_LETTER`, etc.).
   `REMOTE` indicates home-office eligibility, though not every eligible role includes the badge.
 - Salary fields are omitted because StepStone's API only returns its own salary estimates.
@@ -61,8 +62,8 @@ description, `employment_type`, and `company_url`. Every supported key is listed
 ### Looking up known URLs
 
 `jobrake stepstone postings` accepts short URLs (`https://www.stepstone.de/job/14816324`) or the
-longer `--<id>-inline.html` form. Because it reads only the posting page, `site_data` (which only
-comes from search results) is absent.
+longer `--<id>-inline.html` form. Because it reads only the posting page, `site_data` has no
+`section` or `labels`, which only come from search results.
 
 ## Terms
 

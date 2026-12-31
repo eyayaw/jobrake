@@ -99,7 +99,7 @@ def _parse_card(listing: dict[str, Any]) -> JobDict:
 
 # JobAdContent, a JS literal elsewhere on the page, carries what the schema.org block omits: the
 # posting's own language, and in its first metaData object the location label of the posting's
-# search card and its working times (checked 2026-11-15).
+# search card, its working times, and its kind of contract (checked 2026-11-15).
 _OFFER_LANGUAGE = re.compile(r'"offerLanguage":"(\w+)"')
 _META_DATA = '"metaData":'
 _WORKING_TIMES = {"Full Time", "Part time"}
@@ -174,6 +174,7 @@ def _parse_posting(posting: dict[str, Any], html: str) -> dict[str, Any]:
         "language": language[1] if language else None,
         "posted_at": as_str(posting.get("datePosted")),
         "expires_at": as_str(posting.get("validThrough")),
+        "site_data": {"contract_type": as_str(meta.get("contractType"))},
     }
 
 
