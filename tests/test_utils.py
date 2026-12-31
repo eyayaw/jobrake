@@ -68,6 +68,9 @@ def test_html_text_decodes_only_whole_twice_escaped_characters(html, text):
         '<div style="opacity:0">x<span style="opacity:1">y</span></div>',
         '<p style="display:/**/none">x</p>',
         "<p>&#8203;</p>",  # an invisible character written as an entity
+        "<!-- x -->",
+        "<template>x</template>",
+        "<ruby><rt>x</rt></ruby>",  # the reading aid beside a ruby base text
     ],
 )
 def test_html_text_drops_text_a_reader_never_sees(hidden):

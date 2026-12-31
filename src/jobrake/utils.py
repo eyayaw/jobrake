@@ -7,7 +7,7 @@ import itertools
 import logging
 import math
 import re
-from collections.abc import Awaitable, Callable, Collection, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from html import unescape
@@ -20,7 +20,7 @@ from jobrake.fetchkit import RetryingFetcher
 
 if TYPE_CHECKING:
     from bs4 import BeautifulSoup
-    from bs4.element import Tag
+    from bs4.element import PageElement, Tag
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +114,37 @@ def _zero(value: str | None) -> bool:
     return number is not None and float(number[1]) == 0
 
 
+def _hidden(tag: "Tag") -> bool:
+    """Return whether ``html_text`` leaves out a tag with everything inside it."""
+    if tag.name in ("style", "script") or tag.has_attr("hidden"):
+        return True
+    if not tag.has_attr("style"):
+        return False
+    style = _style(tag)
+    return style.get("display") == "none" or _zero(style.get("opacity"))
+
+
+def _visible(soup: "BeautifulSoup") -> Iterator[str]:
+    """Yield the text a reader sees, with a line break on each side of a block tag."""
+    from bs4.element import CData, NavigableString, Tag  # noqa: PLC0415  deferred for CLI startup
+
+    # Inserting the breaks into the tree would search a tag's siblings each time, which is slow in
+    # a long description. An explicit stack also reads tags nested past the recursion limit.
+    stack: list[PageElement | str] = [soup]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, Tag):
+            if _hidden(node):
+                continue
+            around = "\n" if node.name in _BLOCK_TAGS else ""
+            yield around
+            stack.append(" " if node.name in ("td", "th") else around)
+            stack.extend(reversed(node.contents))
+        # Comments, templates, and ruby annotations are subclasses of NavigableString.
+        elif type(node) in (str, NavigableString, CData):
+            yield str(node)
+
+
 def html_text(html: str) -> str:
     """
     Extract the text a reader sees from an HTML fragment.
@@ -128,23 +159,7 @@ def html_text(html: str) -> str:
     if not html:
         return ""
     soup = parse_html(_CLOSING_BR.sub("<br>", html))
-    for tag in soup.find_all(True):
-        if tag.decomposed:  # inside an element removed earlier in this loop
-            continue
-        style = _style(tag)
-        if (
-            tag.name in ("style", "script")
-            or tag.has_attr("hidden")
-            or style.get("display") == "none"
-            or _zero(style.get("opacity"))
-        ):
-            tag.decompose()
-    for tag in soup.find_all(_BLOCK_TAGS):
-        tag.insert_before("\n")
-        tag.insert_after("\n")
-    for cell in soup.find_all(("td", "th")):
-        cell.insert_after(" ")
-    text = _INVISIBLE.sub("", decode_escaped(soup.get_text()))
+    text = _INVISIBLE.sub("", decode_escaped("".join(_visible(soup))))
     lines = (" ".join(line.split()) for line in text.split("\n"))
     return "\n".join(line for line in lines if line)
 

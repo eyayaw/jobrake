@@ -7,6 +7,11 @@
 - `stepstone`: `--details` and `postings` return the kind of contract, such as `Permanent contract`,
   in `site_data.contract_type`.
 
+### Changed
+
+- Turning descriptions into text is faster, most of all when they have many tags or line breaks. It
+  shows on boards that send every description with the search, such as large Greenhouse boards.
+
 ## [0.42.0](https://github.com/eyayaw/jobrake/releases/tag/v0.42.0) - 2026-12-31
 
 ### Added
