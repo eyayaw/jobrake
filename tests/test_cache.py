@@ -91,12 +91,14 @@ def test_a_lookup_past_sqlites_parameter_limit_finds_its_records_and_keeps_the_c
 
 def test_expired_rows_miss_and_are_deleted_when_the_cache_opens(make_cache):
     cache = make_cache()
-    cache.put([JOB])
+    # The posting read again is fresh, although it was stored first.
+    cache.put([{**JOB, "id": posting} for posting in ("again", "old")])
     run_sql(cache, "UPDATE jobs SET stored_at = stored_at - ?", (TTL + 1,))
-    assert cache.get("linkedin", ["111"]) == {}
+    cache.put([{**JOB, "id": "again"}])
+    assert cache.get("linkedin", ["again", "old"]).keys() == {"again"}
     reopened = make_cache()
-    reopened.get("linkedin", ["111"])
-    assert run_sql(reopened, "SELECT count(*) FROM jobs") == [(0,)]
+    reopened.get("linkedin", ["again"])
+    assert run_sql(reopened, "SELECT id FROM jobs") == [("again",)]
 
 
 def test_a_row_that_no_longer_fits_job_dict_is_a_miss(make_cache, caplog):

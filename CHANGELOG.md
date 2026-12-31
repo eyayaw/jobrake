@@ -11,6 +11,7 @@
 
 - Turning descriptions into text is faster, most of all when they have many tags or line breaks. It
   shows on boards that send every description with the search, such as large Greenhouse boards.
+- Opening a large cache reads only the expired postings to delete them, not the whole file.
 
 ## [0.42.0](https://github.com/eyayaw/jobrake/releases/tag/v0.42.0) - 2026-12-31
 
