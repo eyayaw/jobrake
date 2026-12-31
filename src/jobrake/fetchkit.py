@@ -154,8 +154,9 @@ class RetryingFetcher:
 
     Requests go out without a wait until then. A refused request is sent again up to ``RETRIES``
     times, each after the wait its ``Retry-After`` header asks for, or ``RATE_LIMIT_WAIT`` seconds.
-    Every later request waits ``RATE_LIMIT_WAIT`` seconds first. A 429 that persists, or that asks
-    for more than ``MAX_WAIT`` seconds, is returned.
+    Every later request waits ``RATE_LIMIT_WAIT`` seconds first. Overlapping requests take
+    their waits one after another. A 429 that persists, or that asks for more than ``MAX_WAIT``
+    seconds, is returned.
     """
 
     def __init__(self, fetcher: Fetcher, site: str) -> None:
@@ -163,6 +164,11 @@ class RetryingFetcher:
         self.fetcher = fetcher
         self._site = site
         self._slowed = False
+        self._turn = asyncio.Lock()  # held through each wait
+
+    async def _wait(self, seconds: int) -> None:
+        async with self._turn:
+            await asyncio.sleep(seconds)
 
     async def fetch(
         self,
@@ -178,7 +184,7 @@ class RetryingFetcher:
             )
 
         if self._slowed:
-            await asyncio.sleep(RATE_LIMIT_WAIT)
+            await self._wait(RATE_LIMIT_WAIT)
         result = await send()
         for _ in range(RETRIES):
             if result.status != 429:
@@ -194,6 +200,6 @@ class RetryingFetcher:
             wait = RATE_LIMIT_WAIT if asked is None else asked
             if wait > MAX_WAIT:
                 break
-            await asyncio.sleep(wait)
+            await self._wait(wait)
             result = await send()
         return result

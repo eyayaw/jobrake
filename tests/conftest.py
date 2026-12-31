@@ -1,5 +1,6 @@
 """Shared pytest fixtures for test isolation, LinkedIn pacing, and a fake site."""
 
+import asyncio
 import itertools
 from types import SimpleNamespace
 
@@ -43,7 +44,7 @@ def waits(monkeypatch):
     async def sleep(wait: float) -> None:
         seconds.append(wait)
 
-    monkeypatch.setattr(fetchkit, "asyncio", SimpleNamespace(sleep=sleep))
+    monkeypatch.setattr(fetchkit, "asyncio", SimpleNamespace(sleep=sleep, Lock=asyncio.Lock))
     return seconds
 
 
